@@ -397,7 +397,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 .panel-toggle {
     background: none;
     border: none;
-    color: black;
+    color: inherit;
     font-family: inherit;
     font-weight: bold;
     cursor: pointer;
@@ -445,6 +445,43 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: -0.05em;
+}
+
+/* Window minimize / expand button (placed before the title) */
+.panel-minimize-btn {
+    background: none;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+    font-weight: bold;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+    flex-shrink: 0;
+}
+
+.panel-minimize-btn:hover {
+    background: rgba(128, 128, 128, 0.25);
+}
+
+/* Keep the title next to the minimize button instead of centering it */
+#handle-color > .panel-title,
+#handle-images > .panel-title,
+#handle-layers > .panel-title {
+    margin-right: auto;
+}
+
+/* A minimized window shows only its title bar */
+.ui-panel.panel-minimized > :not(.panel-handle) {
+    display: none !important;
+}
+
+#panel-color.panel-minimized,
+#panel-images.panel-minimized,
+#panel-layers.panel-minimized {
+    height: auto !important;
+    max-height: none !important;
 }
 
 /* BUTTONS */
@@ -7700,3 +7737,96 @@ textarea::-moz-selection,
 
 
 
+
+/* =====================================================================
+   DARK GREY TOOL WINDOWS
+   ---------------------------------------------------------------------
+   The persistent floating tools (Colour Box, Reference, Layers, Brushes
+   and the tool-settings panels) use a dark grey surface instead of white,
+   which is easier on the eyes while painting. Modal dialogs (whose ids
+   start with "modal-") keep their existing look.
+   ===================================================================== */
+:root {
+    --window-bg: #333333;
+    --window-chrome-bg: #262626;
+    --window-fg: #e8e8e8;
+    --window-fg-dim: #a1a1aa;
+}
+
+/* Window surface + title bar */
+.ui-panel:not([id^="modal-"]) {
+    background-color: var(--window-bg);
+    color: var(--window-fg);
+}
+
+.ui-panel:not([id^="modal-"]) > .panel-handle {
+    background-color: var(--window-chrome-bg);
+    color: var(--window-fg);
+}
+
+/* Keep title-bar controls readable (inherit the light title-bar text) */
+.ui-panel:not([id^="modal-"]) > .panel-handle .panel-title,
+.ui-panel:not([id^="modal-"]) > .panel-handle .panel-toggle,
+.ui-panel:not([id^="modal-"]) > .panel-handle .panel-minimize-btn {
+    color: inherit;
+}
+
+/* Light surfaces inside a dark window keep dark, readable text */
+.ui-panel:not([id^="modal-"]) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+.ui-panel:not([id^="modal-"]) select,
+.ui-panel:not([id^="modal-"]) textarea,
+.ui-panel:not([id^="modal-"]) .zoom-container,
+.ui-panel:not([id^="modal-"]) .image-item,
+.ui-panel:not([id^="modal-"]) .ref-camera-slot,
+.ui-panel:not([id^="modal-"]) .gi-drawer-body,
+.ui-panel:not([id^="modal-"]) .layer-drawer-body,
+.ui-panel:not([id^="modal-"]) #texture-settings,
+.ui-panel:not([id^="modal-"]) .info-guide-card,
+.ui-panel:not([id^="modal-"]) .hotkey-list,
+.ui-panel:not([id^="modal-"]) .settings-category,
+.ui-panel:not([id^="modal-"]) .ref-mini-palette,
+.ui-panel:not([id^="modal-"]) .color-slider-pack.compact,
+.ui-panel:not([id^="modal-"]) .status-indicator,
+.ui-panel:not([id^="modal-"]) .tip-swatch {
+    color: #000;
+}
+
+/* Inline light backgrounds written into the markup keep dark text too */
+.ui-panel:not([id^="modal-"]) [style*="background: white"],
+.ui-panel:not([id^="modal-"]) [style*="background: #fff;"],
+.ui-panel:not([id^="modal-"]) [style*="background: #ffffff"],
+.ui-panel:not([id^="modal-"]) [style*="background-color: #ffffff"],
+.ui-panel:not([id^="modal-"]) [style*="background: #f0f0f0"],
+.ui-panel:not([id^="modal-"]) [style*="background: #f5f5f5"],
+.ui-panel:not([id^="modal-"]) [style*="background: #f6f6f6"],
+.ui-panel:not([id^="modal-"]) [style*="background: #f4f4f4"],
+.ui-panel:not([id^="modal-"]) [style*="background: #e0e0e0"],
+.ui-panel:not([id^="modal-"]) [style*="background: #e5e5e5"],
+.ui-panel:not([id^="modal-"]) [style*="background: #eef"],
+.ui-panel:not([id^="modal-"]) [style*="background: #ddf"],
+.ui-panel:not([id^="modal-"]) [style*="background: #dfd"],
+.ui-panel:not([id^="modal-"]) [style*="background: #fcc"],
+.ui-panel:not([id^="modal-"]) [style*="background: #fbb"] {
+    color: #000;
+}
+
+/* Labels that were hard-coded dark now sit directly on a dark surface */
+.ui-panel:not([id^="modal-"]) .color-slider-pack-title,
+.ui-panel:not([id^="modal-"]) .lazy-slider-hdr,
+.ui-panel:not([id^="modal-"]) .lazy-color-label,
+.ui-panel:not([id^="modal-"]) .lazy-check-row {
+    color: inherit;
+}
+
+.ui-panel:not([id^="modal-"]) .lazy-mode-hint {
+    color: var(--window-fg-dim);
+}
+
+/* Reference title-bar controls sit on the dark title bar */
+.ui-panel:not([id^="modal-"]) .ref-hdr-lazy-btn {
+    color: var(--window-fg-dim);
+}
+
+.ui-panel:not([id^="modal-"]) .ref-hdr-lazy-btn:hover {
+    color: #ffffff;
+}

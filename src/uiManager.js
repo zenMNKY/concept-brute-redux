@@ -1753,6 +1753,19 @@ export function setupUI(app) {
     app._makeDraggable(app.settingsPanel, document.getElementById('handle-settings'));
     app._makeDraggable(document.getElementById('panel-brush-tips'), document.getElementById('handle-brush-tips'));
     app._makeDraggable(document.getElementById('panel-advanced-brush'), document.getElementById('handle-advanced-brush'));
+
+    // Window minimize / expand buttons shown in the left of a panel title bar.
+    // Clicking one collapses the panel down to its title bar (and expands it back).
+    document.querySelectorAll('.panel-minimize-btn').forEach(btn => {
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            const panel = btn.closest('.ui-panel');
+            if (!panel) return;
+            const minimized = panel.classList.toggle('panel-minimized');
+            btn.innerText = minimized ? '+' : '_';
+            btn.title = minimized ? 'Expand window' : 'Minimize window';
+        };
+    });
     app._makeDraggable(document.getElementById('panel-touch-shortcuts'), document.getElementById('handle-touch-shortcuts'));
     app._makeDraggable(document.getElementById('modal-new-project'), document.getElementById('handle-new-project'));
     const modalProjectDetails = document.getElementById('modal-project-details');
