@@ -100,9 +100,15 @@ jobs:
 
       - name: Prepare signing keystore
         id: keystore
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           KS="${RUNNER_TEMP}/concept-brute-release.keystore"
+          ALIAS="conceptbrute"
+          PASS="conceptbrute"
+          KEYPASS="conceptbrute"
+
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "Using keystore from repository secrets."
             printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "$KS"
@@ -110,18 +116,32 @@ jobs:
             PASS="${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD secret is required when a keystore is provided}"
             KEYPASS="${KEY_PASSWORD:-$PASS}"
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret found - generating a temporary keystore."
-            echo "Add the signing secrets for a stable, upgradeable signature."
-            ALIAS="conceptbrute"
-            PASS="conceptbrute"
-            KEYPASS="conceptbrute"
-            keytool -genkeypair -v \
-              -keystore "$KS" \
-              -alias "$ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$PASS" -keypass "$KEYPASS" \
-              -dname "CN=Concept Brute, OU=Android, O=Concept Brute, L=Unknown, ST=Unknown, C=Unknown"
+            # No secrets configured. Reuse one keystore persisted as a release
+            # asset so every build is signed with the SAME key - otherwise
+            # Android refuses to update an already-installed app.
+            echo "No signing secrets found; resolving the persisted CI keystore."
+            mkdir -p "${RUNNER_TEMP}/ks-src"
+            if gh release download android-signing --pattern 'release.keystore' \
+                 --dir "${RUNNER_TEMP}/ks-src" >/dev/null 2>&1; then
+              mv "${RUNNER_TEMP}/ks-src/release.keystore" "$KS"
+              echo "Reused the existing CI signing key (in-place app updates will work)."
+            else
+              echo "First run: generating the CI signing key and storing it for future builds."
+              keytool -genkeypair -v \
+                -keystore "$KS" \
+                -alias "$ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$PASS" -keypass "$KEYPASS" \
+                -dname "CN=Concept Brute, OU=Android, O=Concept Brute, L=Unknown, ST=Unknown, C=Unknown"
+              gh release view android-signing >/dev/null 2>&1 || \
+                gh release create android-signing \
+                  --title "Android signing keystore" \
+                  --notes "Keystore used to sign Concept Brute APKs. Do not delete: removing it breaks in-place app updates." \
+                  --prerelease
+              gh release upload android-signing "$KS" --clobber
+            fi
           fi
+
           {
             echo "path=${KS}"
             echo "alias=${ALIAS}"

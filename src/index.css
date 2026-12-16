@@ -468,7 +468,8 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 /* Keep the title next to the minimize button instead of centering it */
 #handle-color > .panel-title,
 #handle-images > .panel-title,
-#handle-layers > .panel-title {
+#handle-layers > .panel-title,
+#handle-brush-tips > .panel-title {
     margin-right: auto;
 }
 
@@ -7737,96 +7738,168 @@ textarea::-moz-selection,
 
 
 
-
 /* =====================================================================
-   DARK GREY TOOL WINDOWS
+   DARK GREY UI THEME
    ---------------------------------------------------------------------
-   The persistent floating tools (Colour Box, Reference, Layers, Brushes
-   and the tool-settings panels) use a dark grey surface instead of white,
-   which is easier on the eyes while painting. Modal dialogs (whose ids
-   start with "modal-") keep their existing look.
+   One consistent dark-grey surface for the top toolbar and every floating
+   tool window, with light text/icons and no hard window drop shadow.
+   Modal dialogs (ids beginning with "modal-") keep their own look.
+
+   `:where()` is used for the scope prefixes on purpose: it matches the
+   same elements but contributes no specificity, so the existing
+   hover/active/selected rules keep working (the per-state overrides at
+   the bottom re-tint the ones that would otherwise flash white).
    ===================================================================== */
 :root {
-    --window-bg: #333333;
-    --window-chrome-bg: #262626;
-    --window-fg: #e8e8e8;
-    --window-fg-dim: #a1a1aa;
+    --win-bg: #333333;          /* window + control surface       */
+    --win-bg-hover: #3f3f3f;    /* hovered control                */
+    --win-chrome: #262626;      /* title bar / sunken areas       */
+    --win-fg: #e8e8e8;          /* primary text + icons           */
+    --win-fg-dim: #a1a1aa;      /* secondary text                 */
+    --win-border: #5a5a5a;      /* interior outlines              */
 }
 
-/* Window surface + title bar */
+/* ---------- No hard window drop shadow ---------- */
+.ui-panel { box-shadow: none !important; }
+
+/* ---------- Top toolbar ---------- */
+#top-bar, #top-bar-ref {
+    background-color: var(--win-bg);
+    border-bottom-color: #111111;
+    color: var(--win-fg);
+}
+
+:where(#top-bar, #top-bar-ref) :is(.tool-btn, .brutal-btn) {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+
+:where(#top-bar, #top-bar-ref) .tool-btn.with-shadow { box-shadow: none; }
+:where(#top-bar, #top-bar-ref) .dots-btn { color: var(--win-fg); }
+:where(#top-bar, #top-bar-ref) .dots-btn:hover { background-color: var(--win-bg-hover); }
+:where(#top-bar, #top-bar-ref) :is(.tool-btn, .brutal-btn):hover { background-color: var(--win-bg-hover); }
+:where(#top-bar, #top-bar-ref) .toolbar-divider { background-color: var(--win-border); }
+:where(#top-bar, #top-bar-ref) :is(.slider-label, .slider-value, .slider-header) { color: var(--win-fg); }
+
+:where(#top-bar, #top-bar-ref) .brutal-range {
+    background: var(--win-bg);
+    border-color: var(--win-border);
+}
+:where(#top-bar, #top-bar-ref) .brutal-range::-webkit-slider-thumb { background: var(--win-fg); }
+:where(#top-bar, #top-bar-ref) .brutal-range::-moz-range-thumb { background: var(--win-fg); }
+
+/* ---------- Floating tool windows ---------- */
 .ui-panel:not([id^="modal-"]) {
-    background-color: var(--window-bg);
-    color: var(--window-fg);
+    background-color: var(--win-bg);
+    color: var(--win-fg);
 }
 
-.ui-panel:not([id^="modal-"]) > .panel-handle {
-    background-color: var(--window-chrome-bg);
-    color: var(--window-fg);
+:where(.ui-panel:not([id^="modal-"])) > .panel-handle {
+    background-color: var(--win-chrome);
+    color: var(--win-fg);
+    border-bottom-color: #111111;
 }
 
-/* Keep title-bar controls readable (inherit the light title-bar text) */
-.ui-panel:not([id^="modal-"]) > .panel-handle .panel-title,
-.ui-panel:not([id^="modal-"]) > .panel-handle .panel-toggle,
-.ui-panel:not([id^="modal-"]) > .panel-handle .panel-minimize-btn {
+:where(.ui-panel:not([id^="modal-"])) > .panel-handle :is(.panel-title, .panel-toggle, .panel-minimize-btn) {
     color: inherit;
 }
 
-/* Light surfaces inside a dark window keep dark, readable text */
-.ui-panel:not([id^="modal-"]) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-.ui-panel:not([id^="modal-"]) select,
-.ui-panel:not([id^="modal-"]) textarea,
-.ui-panel:not([id^="modal-"]) .zoom-container,
-.ui-panel:not([id^="modal-"]) .image-item,
-.ui-panel:not([id^="modal-"]) .ref-camera-slot,
-.ui-panel:not([id^="modal-"]) .gi-drawer-body,
-.ui-panel:not([id^="modal-"]) .layer-drawer-body,
-.ui-panel:not([id^="modal-"]) #texture-settings,
-.ui-panel:not([id^="modal-"]) .info-guide-card,
-.ui-panel:not([id^="modal-"]) .hotkey-list,
-.ui-panel:not([id^="modal-"]) .settings-category,
-.ui-panel:not([id^="modal-"]) .ref-mini-palette,
-.ui-panel:not([id^="modal-"]) .color-slider-pack.compact,
-.ui-panel:not([id^="modal-"]) .status-indicator,
-.ui-panel:not([id^="modal-"]) .tip-swatch {
-    color: #000;
+/* Interior surfaces all share the window grey */
+:where(.ui-panel:not([id^="modal-"])) :is(
+    .mini-btn, .brutal-btn, .shortcut-toggle-btn, .mini-gen-btn, .slider-reset-arrow,
+    .ref-mini-palette, .hotkey-list, .info-guide-card, .settings-category, .settings-group,
+    .zoom-container, .image-item, .ref-camera-slot, .gi-drawer-body, .gi-drawer-header,
+    .gi-controls-box, .gi-skybox-list, .layer-drawer-body, .layer-drawer-header,
+    .layer-drawer-content, .layer-btn, .tip-swatch, .tip-editor-container, .status-indicator,
+    .checkbox-custom, .layer-drawer-input, .lazy-master-btn, .lazy-seg-group, .lazy-color-input,
+    .gi-toggle-btn, .layer-drawer-toggle-btn, .import-area, .btn-del-img
+) {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
 }
 
-/* Inline light backgrounds written into the markup keep dark text too */
-.ui-panel:not([id^="modal-"]) [style*="background: white"],
-.ui-panel:not([id^="modal-"]) [style*="background: #fff;"],
-.ui-panel:not([id^="modal-"]) [style*="background: #ffffff"],
-.ui-panel:not([id^="modal-"]) [style*="background-color: #ffffff"],
-.ui-panel:not([id^="modal-"]) [style*="background: #f0f0f0"],
-.ui-panel:not([id^="modal-"]) [style*="background: #f5f5f5"],
-.ui-panel:not([id^="modal-"]) [style*="background: #f6f6f6"],
-.ui-panel:not([id^="modal-"]) [style*="background: #f4f4f4"],
-.ui-panel:not([id^="modal-"]) [style*="background: #e0e0e0"],
-.ui-panel:not([id^="modal-"]) [style*="background: #e5e5e5"],
-.ui-panel:not([id^="modal-"]) [style*="background: #eef"],
-.ui-panel:not([id^="modal-"]) [style*="background: #ddf"],
-.ui-panel:not([id^="modal-"]) [style*="background: #dfd"],
-.ui-panel:not([id^="modal-"]) [style*="background: #fcc"],
-.ui-panel:not([id^="modal-"]) [style*="background: #fbb"] {
-    color: #000;
+:where(.ui-panel:not([id^="modal-"])) :is(.color-slider-pack.compact, #texture-settings) {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
 }
 
-/* Labels that were hard-coded dark now sit directly on a dark surface */
-.ui-panel:not([id^="modal-"]) .color-slider-pack-title,
-.ui-panel:not([id^="modal-"]) .lazy-slider-hdr,
-.ui-panel:not([id^="modal-"]) .lazy-color-label,
-.ui-panel:not([id^="modal-"]) .lazy-check-row {
-    color: inherit;
+/* Nested surfaces that need matching specificity */
+:where(.ui-panel:not([id^="modal-"])) :is(.image-item .btn-del-img, .tip-editor-toolbar .mini-btn) {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
 }
 
-.ui-panel:not([id^="modal-"]) .lazy-mode-hint {
-    color: var(--window-fg-dim);
+/* Inputs / selects */
+:where(.ui-panel:not([id^="modal-"])) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+:where(.ui-panel:not([id^="modal-"])) select,
+:where(.ui-panel:not([id^="modal-"])) textarea {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
 }
 
-/* Reference title-bar controls sit on the dark title bar */
-.ui-panel:not([id^="modal-"]) .ref-hdr-lazy-btn {
-    color: var(--window-fg-dim);
+/* Sliders */
+:where(.ui-panel:not([id^="modal-"])) .brutal-range {
+    background: var(--win-bg);
+    border-color: var(--win-border);
+}
+:where(.ui-panel:not([id^="modal-"])) .brutal-range::-webkit-slider-thumb { background: var(--win-fg); }
+:where(.ui-panel:not([id^="modal-"])) .brutal-range::-moz-range-thumb { background: var(--win-fg); }
+:where(.ui-panel:not([id^="modal-"])) .minimal-range::-webkit-slider-runnable-track { background: var(--win-border); }
+:where(.ui-panel:not([id^="modal-"])) .minimal-range::-moz-range-track { background: var(--win-border); }
+:where(.ui-panel:not([id^="modal-"])) .minimal-range::-webkit-slider-thumb { background: var(--win-fg); }
+:where(.ui-panel:not([id^="modal-"])) .minimal-range::-moz-range-thumb { background: var(--win-fg); }
+
+/* Hover feedback (matches the original per-state specificity, so it wins later) */
+:where(.ui-panel:not([id^="modal-"])) :is(
+    .mini-btn, .brutal-btn, .shortcut-toggle-btn, .mini-gen-btn, .slider-reset-arrow,
+    .gi-toggle-btn, .layer-drawer-toggle-btn, .import-area, .btn-del-img
+):hover {
+    background-color: var(--win-bg-hover);
+    color: var(--win-fg);
+}
+:where(.ui-panel:not([id^="modal-"])) :is(.image-item, .ref-camera-slot):hover {
+    background-color: var(--win-bg-hover);
 }
 
-.ui-panel:not([id^="modal-"]) .ref-hdr-lazy-btn:hover {
-    color: #ffffff;
+/* Labels that were hard-coded dark now sit directly on the dark surface */
+:where(.ui-panel:not([id^="modal-"])) :is(
+    .info-guide-title, .info-guide-text, .gi-slider-hdr, .layer-drawer-row-hdr,
+    .ref-camera-label, .settings-label, .settings-value, .setting-label,
+    .color-slider-pack-title, .lazy-slider-hdr, .lazy-color-label, .lazy-check-row,
+    .surface-custom-mini-btn, .surface-group-toggle, .ref-hdr-lazy-btn
+) {
+    color: var(--win-fg);
+}
+:where(.ui-panel:not([id^="modal-"])) .ref-hdr-lazy-btn:hover { color: #ffffff; }
+:where(.ui-panel:not([id^="modal-"])) .lazy-mode-hint { color: var(--win-fg-dim); }
+
+/* Inline light backgrounds baked into the markup */
+:where(.ui-panel:not([id^="modal-"])) [style*="background: white"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #fff;"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #ffffff"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background-color: #ffffff"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #f0f0f0"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #f5f5f5"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #f6f6f6"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #f4f4f4"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #e0e0e0"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #e5e5e5"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #eef"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #ddf"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #dfd"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #fcc"],
+:where(.ui-panel:not([id^="modal-"])) [style*="background: #fbb"] {
+    background-color: var(--win-bg) !important;
+    color: var(--win-fg) !important;
+}
+
+/* Invert black brush stamps / bristle previews so they read on the dark surface */
+:where(.ui-panel:not([id^="modal-"])) :where(#tip-editor-canvas, .tip-swatch canvas,
+    #oil-bristle-preview, #sumi-bristle-preview) {
+    filter: invert(1);
 }

@@ -911,13 +911,6 @@ export class TipManager {
       document.getElementById('btn-tip-eraser').classList.toggle('active-btn', this.isEraser);
     };
 
-    document.getElementById('btn-tips-collapse').onclick = () => {
-      const content = document.getElementById('tips-content');
-      const isHidden = content.style.display === 'none';
-      content.style.display = isHidden ? '' : 'none';
-      document.getElementById('btn-tips-collapse').innerText = isHidden ? '_' : '+';
-    };
-
     document.getElementById('btn-tip-capture').onclick = () => {
       if (this.onCaptureRequest) this.onCaptureRequest();
     };

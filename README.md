@@ -122,7 +122,11 @@ The build produces a signed, installable **64-bit (`arm64-v8a`)** APK.
 
 ### Signing (optional, but recommended)
 
-Without extra configuration the workflow generates a throwaway keystore, so every build has a different signature and you must uninstall the previous app before installing a new one. To keep a stable signature (so the app can be updated in place), add these repository secrets under **Settings -> Secrets and variables -> Actions**:
+By default the workflow keeps **one stable signing key** across builds, so a newly downloaded APK installs straight over the already-installed app (no uninstall needed). On the first run it generates a keystore and stores it as a private release asset named **`android-signing`**; every later build downloads and reuses it. Do not delete that release, or the signature will change and you'll have to uninstall once before installing again.
+
+When switching from an older APK that was signed with a different (temporary) key, the very first install of the stable-key APK still needs one uninstall. After that, updates work in place.
+
+To use your own key instead (more secure than a key stored in the repo's release assets), add these repository secrets under **Settings -> Secrets and variables -> Actions** — when present they take priority over the persisted CI key:
 
 | Secret | Value |
 | --- | --- |
@@ -138,6 +142,8 @@ keytool -genkeypair -v -keystore release.jks -alias conceptbrute \
   -keyalg RSA -keysize 2048 -validity 10000
 base64 -w0 release.jks   # paste this into ANDROID_KEYSTORE_BASE64
 ```
+
+**Google Play Protect** still scans any app installed from outside the Play Store — that prompt is normal for sideloaded APKs and can't be turned off by the app. If it blocks an install, tap **Install anyway** (or turn off *Scan apps with Play Protect* in the Play Store settings for that one install).
 
 ### Building the APK manually
 
