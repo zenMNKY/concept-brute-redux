@@ -30,7 +30,9 @@ Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry
 - `src/wasm/` – prebuilt Rust WASM (`canvas_core.wasm`, `wasmBinary.js`, `wasmBridge.js`) and Rust source in `src/wasm/src/lib.rs`. Do not rebuild.
 - `STANDALONE_v.1.1.html` – pre-built single-file bundle. Do not edit or rebuild.
 - `imgs/`, `README.md`, `package.json` – images, docs, and npm scripts (Vite only).
-- `.gitignore` – excludes `node_modules/`, `build/`, `dist/`, `coverage/`, `*.log`, `tsconfig.json`, `vite.config.ts`, `package-lock.json`, `ref`, `public`.
+- `capacitor.config.json` – [Capacitor](https://capacitorjs.com) config (`appId`, `webDir: dist`) used to package the web build as an Android app.
+- `.github/workflows/release.yml` – GitHub Actions workflow that builds the signed, 64-bit Android APK. The native `android/` project is generated during CI (by `npx cap add android`), so it is not committed.
+- `.gitignore` – excludes `node_modules/`, `build/`, `dist/`, `coverage/`, `*.log`, `tsconfig.json`, `vite.config.ts`, `package-lock.json`, `ref`, `public`, `android/`, `ios/`, `*.keystore`, `*.jks`, `keystore.properties`.
 
 ## Workflow
 

@@ -110,6 +110,47 @@ Open STANDALONE.html with any browser
 
 On a request I also baked everything into 1 single .html -> download -> open the thing -> should work. [But if updates come in, single file version will be lagging behind.]
 
+## Android APK
+
+The app is packaged for Android with [Capacitor](https://capacitorjs.com) so it installs as a native app. The APK is compiled on GitHub by `.github/workflows/release.yml`; the native `android/` project is generated during the build, so nothing native needs to be committed.
+
+- Push to `main` -> an APK is produced and attached to the workflow run as a downloadable artifact.
+- Push a tag (e.g. `v1.0.1`) -> the APK is attached to a GitHub Release.
+- Or run the **Build Android APK** workflow manually from the Actions tab.
+
+The build produces a signed, installable **64-bit (`arm64-v8a`)** APK.
+
+### Signing (optional, but recommended)
+
+Without extra configuration the workflow generates a throwaway keystore, so every build has a different signature and you must uninstall the previous app before installing a new one. To keep a stable signature (so the app can be updated in place), add these repository secrets under **Settings -> Secrets and variables -> Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | output of `base64 -w0 release.jks` |
+| `KEYSTORE_PASSWORD` | your keystore password |
+| `KEY_ALIAS` | your key alias |
+| `KEY_PASSWORD` | your key password (optional, defaults to the keystore password) |
+
+Create a keystore with:
+
+```bash
+keytool -genkeypair -v -keystore release.jks -alias conceptbrute \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 release.jks   # paste this into ANDROID_KEYSTORE_BASE64
+```
+
+### Building the APK manually
+
+```bash
+npm install
+npm run build
+npx cap add android      # only once, if android/ does not exist yet
+npx cap sync android
+cd android && ./gradlew assembleRelease
+```
+
+The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+
 ## Inspiration
 
 - [Fluid Paint by David Li](https://david.li/paint/) — inspiration for the fluid-paint interaction (ctrl+1 brush).

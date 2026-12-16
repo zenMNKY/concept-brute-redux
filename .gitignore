@@ -11,3 +11,8 @@ vite.config.ts
 package-lock.json
 ref
 public
+android/
+ios/
+*.keystore
+*.jks
+keystore.properties

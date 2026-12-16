@@ -6,12 +6,18 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleRelease"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "vite": "^6.2.0"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
