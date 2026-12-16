@@ -7903,3 +7903,14 @@ textarea::-moz-selection,
     #oil-bristle-preview, #sumi-bristle-preview) {
     filter: invert(1);
 }
+
+/* Speed sliders (".s-range") ship an !important white/black centre-line
+   gradient; re-tint it so it matches the dark surfaces. */
+:where(#top-bar, #top-bar-ref) .brutal-range.s-range,
+:where(.ui-panel:not([id^="modal-"])) .brutal-range.s-range {
+    background: linear-gradient(to right,
+        var(--win-bg) calc(50% - 1px),
+        var(--win-border) calc(50% - 1px),
+        var(--win-border) calc(50% + 1px),
+        var(--win-bg) calc(50% + 1px)) !important;
+}
