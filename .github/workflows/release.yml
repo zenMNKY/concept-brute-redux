@@ -187,9 +187,27 @@ jobs:
           KEY_ALIAS: ${{ steps.keystore.outputs.alias }}
           KEY_PASSWORD: ${{ steps.keystore.outputs.key_password }}
         run: |
+          # Be tolerant of flaky dependency downloads on CI runners.
+          mkdir -p "$HOME/.gradle"
+          cat >> "$HOME/.gradle/gradle.properties" <<'GRADLEPROPS'
+          org.gradle.internal.repository.max.retries=5
+          org.gradle.internal.repository.initial.backoff=1000
+          systemProp.org.gradle.internal.http.connectionTimeout=120000
+          systemProp.org.gradle.internal.http.socketTimeout=120000
+          GRADLEPROPS
+
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then
+              echo "Gradle build succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            echo "::warning::Gradle attempt ${attempt} failed (often a transient Maven/SDK download error); retrying in 20s..."
+            sleep 20
+          done
+          echo "::error::Gradle build failed after 3 attempts."
+          exit 1
 
       - name: Collect APK
         run: |
