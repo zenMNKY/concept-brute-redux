@@ -306,8 +306,8 @@ function showSelectionContextMenu(e, engine) {
     menu.style.position = 'fixed';
     menu.style.left = `${e.clientX}px`;
     menu.style.top = `${e.clientY}px`;
-    menu.style.backgroundColor = '#ebebeb';
-    menu.style.border = '2px solid black';
+    menu.style.backgroundColor = '#333333';
+    menu.style.border = '2px solid #5a5a5a';
     menu.style.padding = '4px';
     menu.style.display = 'flex';
     menu.style.flexDirection = 'column';
@@ -321,9 +321,9 @@ function showSelectionContextMenu(e, engine) {
     header.style.fontFamily = 'monospace';
     header.style.fontWeight = 'bold';
     header.style.padding = '2px 4px';
-    header.style.borderBottom = '1px solid black';
+    header.style.borderBottom = '1px solid #5a5a5a';
     header.style.marginBottom = '2px';
-    header.style.color = '#555555';
+    header.style.color = '#a1a1aa';
     header.textContent = 'SELECTION OPTIONS';
     menu.appendChild(header);
 
@@ -337,17 +337,17 @@ function showSelectionContextMenu(e, engine) {
         btn.style.textAlign = 'left';
         btn.style.padding = '3px 6px';
         btn.style.cursor = 'pointer';
-        btn.style.border = '1px solid black';
-        btn.style.backgroundColor = '#ffffff';
-        btn.style.color = '#000000';
+        btn.style.border = '1px solid #5a5a5a';
+        btn.style.backgroundColor = '#333333';
+        btn.style.color = '#e8e8e8';
         btn.style.boxShadow = '1px 1px 0px 0px black';
         btn.style.marginBottom = '1px';
         
         btn.onmouseenter = () => {
-            btn.style.backgroundColor = '#ffff00';
+            btn.style.backgroundColor = '#3f3f3f';
         };
         btn.onmouseleave = () => {
-            btn.style.backgroundColor = '#ffffff';
+            btn.style.backgroundColor = '#333333';
         };
         btn.onclick = (event) => {
             event.stopPropagation();

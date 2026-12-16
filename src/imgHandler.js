@@ -371,8 +371,8 @@ export class ImgHandler {
         tabBtn.style.background = 'black';
         tabBtn.style.color = 'white';
       } else {
-        tabBtn.style.background = 'white';
-        tabBtn.style.color = 'black';
+        tabBtn.style.background = '#333333';
+        tabBtn.style.color = '#e8e8e8';
       }
     });
 

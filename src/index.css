@@ -7914,3 +7914,986 @@ textarea::-moz-selection,
         var(--win-border) calc(50% + 1px),
         var(--win-bg) calc(50% + 1px)) !important;
 }
+/* =====================================================================
+   FULL DARK GREY THEME - auto-generated mirror of every light surface
+   ===================================================================== */
+html, body {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+button { color: var(--win-fg); }
+select {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#top-bar, #top-bar-ref {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#top-bar-ref {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#canvas-container {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#tip-editor-container {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tip-swatch {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tip-swatch.active-swatch.is-interactive::after {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ui-panel {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.panel-handle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tool-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tool-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tool-btn.tool-unloaded {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tool-btn.tool-unloaded:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.brutal-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ref-mini-palette {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.hotkey-list {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.info-guide-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.info-guide-title { color: var(--win-fg); }
+.info-guide-text { color: var(--win-fg); }
+.brutal-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.mini-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.mini-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.dots-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.dots-btn:active {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.brutal-range {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.slider-reset-arrow {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#color-selector {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#palette-hex-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.color-slider-pack.compact {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.color-slider-pack-title { color: var(--win-fg); }
+.cs-mode-card.active-mode .cs-mode-badge {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-section-box {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-check-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-check-card:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-check-box {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-mix-proof {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-row-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-mini-num input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cs-preset-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-lock-btn, .layer-vis-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.status-indicator {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.zoom-container {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#save-status {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ref-camera-slot {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ref-camera-slot:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ref-camera-slot.is-on {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.ref-camera-label { color: var(--win-fg); }
+.ref-hdr-lazy-btn:hover { color: var(--win-fg); }
+.ref-scroll-edge.is-disabled {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.image-item {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.image-item.drag-over {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.image-item:hover, .image-item.active-ref {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.image-item .btn-del-img {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.import-area {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.checkbox-custom {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#texture-settings {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.shortcut-toggle-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.settings-tab {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-item {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-item:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-slot-badge {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-rename-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-context-menu {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.project-ctx-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.proj-det-head {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.proj-det-rename-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.proj-det-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.proj-det-section {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.proj-det-bar {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+::-webkit-scrollbar-track {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.settings-category {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-debris-toggle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-debris-toggle:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-debris-menu {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.perf-log-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gizmo-handle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gizmo-handle.skew-handle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lasso-mod-badge {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gizmo-prompt {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gizmo-prompt[data-accent="muted"] {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-color-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-color-btn:hover::after {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cc-mode-switch {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cc-mode-switch-half {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cc-space-tab.active {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#ref-color-curves-pane .cc-ch-pill, #ref-color-curves-pane .cc-preset-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#ref-color-curves-pane .cc-space-tab.active {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-screen-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-canvas-stage {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-stage-tag {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-footer {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#loading-live-timer {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-progress-track {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.loading-compile-note {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-picker-toggle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-picker-toggle:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-picker-menu {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-picker-item {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-picker-item:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-group-toggle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-group-menu {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-group-menu .surface-picker-item {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.surface-custom-mini-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-view-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-controls-col {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-family-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-family-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-random-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-random-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-select, .sc-text-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-tab-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.sc-section-title {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lv-cell {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lv-tree-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lv-tree-btn.has-nodes {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lv-slot-btn.is-empty:hover::after { color: var(--win-fg); }
+.lb-modal-body {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-top-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-top-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-top-btn.is-primary:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-top-slot-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-node-state-tag.is-head {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-node-add-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-graph-empty {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-sidebar-col {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-section-heading { color: var(--win-fg); }
+.lb-hist-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-selected-label { color: var(--win-fg); }
+.lb-dup-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-slot-manage-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-slot-clear-x {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lb-slot-assign-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-lib-grid {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-swatch {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-sub-box {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-spot-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-spot-close:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.stencil-corner-handle {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-toggle-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-toggle-btn:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-drawer-body {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-drawer-header {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-controls-box {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.gi-slider-hdr { color: var(--win-fg); }
+.gi-skybox-list {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#ref-color-curves-pane .cc-gi-subpane {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+#ref-color-curves-pane .cc-gi-select {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lazy-master-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lazy-slider-hdr { color: var(--win-fg); }
+.lazy-mode-hint { color: var(--win-fg); }
+.lazy-color-label { color: var(--win-fg); }
+.lazy-seg-group {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lazy-seg-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lazy-color-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.lazy-check-row { color: var(--win-fg); }
+.cam-modal-shell {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-mini-dark:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-controls-col {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-preset-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-check-pill {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-thirds-orient-label { color: var(--win-fg); }
+.cam-thirds-orient-btns {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-thirds-orient-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-color-pick-wrap {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.cam-select {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-head-toggle.is-active {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-top-select {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-slot-card canvas {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-slot-card-foot { color: var(--win-fg); }
+.tb-blocks-empty {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-hat-head, .tb-cond-head { color: var(--win-fg); }
+.tb-act-block {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-inline-sel, .tb-inline-num {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-mini-act {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-sidebar-col {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-inspector-card {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.tb-gif-strip canvas {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-search-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-act-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-gesture-chips {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-gchip {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-capture-preview {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-view-pane {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-cat-pill {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-row {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-row:hover {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-action-note { color: var(--win-fg); }
+.kb-slot-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-slot-btn.is-open {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-slot-clear {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-ignore-sub { color: var(--win-fg); }
+.kb-auto-ignore-label {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-auto-ignore-preview {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-ignore-row {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-ignore-row.is-core {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.kb-ignore-key { color: var(--win-fg); }
+.kb-ignore-desc { color: var(--win-fg); }
+.layer-drawer-body {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-header {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-content {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-row-hdr { color: var(--win-fg); }
+.layer-drawer-mini-link {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-input {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-toggle-btn {
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+.layer-drawer-info { color: var(--win-fg); }
+
+/* Inline light backgrounds anywhere in the app (windows + dialogs + toolbars) */
+[style*="background: white"],
+[style*="background: #fff;"],
+[style*="background: #ffffff"],
+[style*="background-color: #ffffff"],
+[style*="background: #f0f0f0"],
+[style*="background: #f5f5f5"],
+[style*="background: #f6f6f6"],
+[style*="background: #f4f4f4"],
+[style*="background: #e0e0e0"],
+[style*="background: #e5e5e5"],
+[style*="background: #eef"],
+[style*="background: #ddf"],
+[style*="background: #dfd"],
+[style*="background: #fcc"],
+[style*="background: #fbb"] {
+    background-color: var(--win-bg) !important;
+    color: var(--win-fg) !important;
+}
+
+/* Tip/stencil preview canvases read better inverted on the dark surface */
+:where(#tip-editor-canvas, .tip-swatch canvas, #oil-bristle-preview, #sumi-bristle-preview,
+    .tb-slot-card canvas, .tb-gif-strip canvas) {
+    filter: invert(1);
+}
+.stencil-swatch img { filter: invert(1); }

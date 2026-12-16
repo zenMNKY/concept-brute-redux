@@ -552,7 +552,7 @@ export class TimelapseRecorder {
         mainBtn.style.color = 'white';
       } else {
         mainBtn.innerHTML = '● RECORD';
-        mainBtn.style.background = '#fff';
+        mainBtn.style.background = '#333333';
         mainBtn.style.color = 'red';
       }
     }

@@ -2923,8 +2923,8 @@ export function updateSelectionPreview(engine) {
         toolbar.style.display = 'flex';
         toolbar.style.gap = '3px';
         toolbar.style.padding = '3px';
-        toolbar.style.backgroundColor = '#ebebeb';
-        toolbar.style.border = '2px solid black';
+        toolbar.style.backgroundColor = '#333333';
+        toolbar.style.border = '2px solid #5a5a5a';
         toolbar.style.boxShadow = 'none';
         toolbar.style.zIndex = '115';
 
@@ -2943,10 +2943,10 @@ export function updateSelectionPreview(engine) {
             b.style.padding = '2px 6px';
             b.style.height = '20px';
             b.style.cursor = 'pointer';
-            b.style.color = '#000000';
-            b.style.border = '1px solid black';
-            b.style.boxShadow = '1px 1px 0px 0px black';
-            b.style.backgroundColor = '#ffffff';
+            b.style.color = '#e8e8e8';
+            b.style.border = '1px solid #5a5a5a';
+            b.style.boxShadow = 'none';
+            b.style.backgroundColor = '#333333';
             return b;
         };
 
@@ -3001,7 +3001,9 @@ export function updateSelectionPreview(engine) {
             const modeBtns = toolbar._modeBtns || Array.from(toolbar.querySelectorAll('button[data-mode]'));
             for (let i = 0; i < modeBtns.length; i++) {
                 const b = modeBtns[i];
-                b.style.backgroundColor = (b.dataset.mode === activeModeKey) ? '#ffff00' : '#ffffff';
+                const isActive = b.dataset.mode === activeModeKey;
+                b.style.backgroundColor = isActive ? '#e8e8e8' : '#333333';
+                b.style.color = isActive ? '#111111' : '#e8e8e8';
             }
         }
 
