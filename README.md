@@ -22,9 +22,6 @@ If you are looking for a way to paint and have fun while doing it. That's the ap
 
 ![img](./imgs/OKLCH_spaces.jpg)
 
-- Procedural Color Palette. Global Illumination calculation based on an image data. [similar to a skybox affecting environment. RTX on/off]
-
-![img](./imgs/RTX_ON_OFF.jpg)
 
 - Procedural Canvas generation with Height Map, Pores, Fibers.
 
@@ -46,9 +43,6 @@ If you are looking for a way to paint and have fun while doing it. That's the ap
 
 ![img](./imgs/settings.jpg)
 
-- Layer version control. Even though I'm one layer andy, I still like to make backups. So layers 'checkpoint' system and branches.
-
-![img](./imgs/layer_control.jpg)
 
 - Smart palette extraction from an image. Colors have epic battle royale behind the scenes and give you the most important and unique 12 colors from a picture.
 

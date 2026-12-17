@@ -71,8 +71,6 @@ export class SketchStorage {
       shortKey === 'referenceImages' ||
       shortKey === 'canvasSurface' ||
       shortKey === 'sumiPores' ||
-      shortKey === 'layerVersions' ||
-      shortKey.startsWith('lv_node_') ||
       shortKey.startsWith('timelapse')
     );
   }
@@ -787,7 +785,7 @@ export class SketchStorage {
 
   async saveSetting(id, value, explicitProjectId = null, immediate = false) {
     const key = this._getSettingKey(id, explicitProjectId);
-    // Keep heavyweight keys (historyStack, referenceImages, canvasSurface, sumiPores, layerVersions, lv_node_*, timelapse) immediate and un-cached
+    // Keep heavyweight keys (historyStack, referenceImages, canvasSurface, sumiPores, timelapse) immediate and un-cached
     const isHeavy = immediate || this._isHeavySettingKey(key);
     return this._putCompartment('settings', key, { id: key, value }, isHeavy);
   }
@@ -1104,7 +1102,6 @@ export class SketchStorage {
       totalBytes: 0,
       breakdown: {
         canvasBytes: 0,
-        layerVersionsBytes: 0,
         refsBytes: 0,
         recordingBytes: 0,
         historyBytes: 0,
@@ -1116,7 +1113,6 @@ export class SketchStorage {
       historyCount: 0,
       redoCount: 0,
       refs: [],
-      layerVersions: null,
       recording: null,
       canvasSurface: null
     };
@@ -1153,22 +1149,6 @@ export class SketchStorage {
           result.refs = val.map((r, idx) => ({
             name: (r && r.name) ? String(r.name) : `REF_${idx + 1}`
           }));
-        }
-      } else if (shortKey === 'layerVersions' || shortKey.startsWith('lv_node_')) {
-        result.breakdown.layerVersionsBytes += bytes;
-        if (!light && shortKey === 'layerVersions' && val && typeof val === 'object' && val.layers) {
-          const layersSummary = {};
-          let totalNodes = 0;
-          let nonEmptyNodes = 0;
-          for (const lKey of Object.keys(val.layers)) {
-            const layerData = val.layers[lKey];
-            const nodes = Array.isArray(layerData?.nodes) ? layerData.nodes : [];
-            const activeCount = nodes.filter(n => n && !n.isEmpty).length;
-            layersSummary[lKey] = { total: nodes.length, nonEmpty: activeCount };
-            totalNodes += nodes.length;
-            nonEmptyNodes += activeCount;
-          }
-          result.layerVersions = { totalNodes, nonEmptyNodes, layers: layersSummary };
         }
       } else if (shortKey === 'timelapse_data' || shortKey.startsWith('timelapse_page_') || shortKey.startsWith('timelapse')) {
         result.breakdown.recordingBytes += bytes;
@@ -1238,7 +1218,7 @@ export class SketchStorage {
       }
 
       const b = result.breakdown;
-      result.totalBytes = b.canvasBytes + b.layerVersionsBytes + b.refsBytes + b.recordingBytes + b.historyBytes + b.surfaceBytes + b.otherBytes;
+      result.totalBytes = b.canvasBytes + b.refsBytes + b.recordingBytes + b.historyBytes + b.surfaceBytes + b.otherBytes;
       return result;
     }
 
@@ -1285,7 +1265,7 @@ export class SketchStorage {
 
       const finalize = () => {
         const b = result.breakdown;
-        result.totalBytes = b.canvasBytes + b.layerVersionsBytes + b.refsBytes + b.recordingBytes + b.historyBytes + b.surfaceBytes + b.otherBytes;
+        result.totalBytes = b.canvasBytes + b.refsBytes + b.recordingBytes + b.historyBytes + b.surfaceBytes + b.otherBytes;
         resolve(result);
       };
       tx.oncomplete = finalize;

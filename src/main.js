@@ -36,10 +36,8 @@ import { wasmCore } from './wasm/wasmBridge.js';
 import { PerfMonitor } from './perfMonitor.js';
 import { runPhantomToolsPrewarm, runSingleToolPrewarm } from './tools/prewarm.js';
 import { LayerColorController } from './colorCorrection.js';
-import { LayerVersionManager } from './layerVersions.js';
 import { StencilManager } from './stencils.js';
 import { initSelectionPanel, activateSelectionPanel, deactivateSelectionPanel, cloneSelectionPath } from './tools/selection.js';
-import { GiEngine } from './giEngine.js';
 import { CameraPerspectiveEngine } from './cameraPerspective.js';
 import { CameraEditorController } from './cameraEditorUi.js';
 import { LazyMouseUi } from './lazyMouseUi.js';
@@ -68,7 +66,6 @@ class App {
     };
     this.engine.onStatus = (text) => this._status(text);
     this.engine.onDrawEnd = () => {
-        this.layerVersions?.markLayerDirty?.(this.engine?.activeLayer);
         if (this.layerDrawerOpen) this._updateLayerDrawerInfo?.();
         if (this.autosaveEnabled) this._triggerAutoSave();
     };
@@ -121,12 +118,8 @@ class App {
     } catch (_) {}
     this.storage = new SketchStorage();
     this.engine.storage = this.storage;
-    this.giEngine = new GiEngine();
-    this.giEngine.setStorage(this.storage);
     this.palette = new PaletteManager();
     this.palette.setStorage(this.storage, this.currentProjectId);
-    this.palette.setGiEngine(this.giEngine);
-    this.giEngine.onChange = (meta) => this._onGiChanged(meta);
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
     this.paletteStudio = new PaletteStudio(this);
     this.imgHandler = new ImgHandler(this.engine, () => {
@@ -134,7 +127,6 @@ class App {
         this._triggerAutoSave();
     });
     this.layerColorController = new LayerColorController(this);
-    this.layerVersions = new LayerVersionManager(this);
     this.stencilManager = new StencilManager(this, this.engine, this.storage);
     this.engine.stencilManager = this.stencilManager;
     this.cameraPerspective = new CameraPerspectiveEngine();
@@ -1456,10 +1448,7 @@ class App {
             this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'PROJECT', status: 'INITIALIZING PROJECT & PALETTE...', pct: 8.5 });
             await this.initProjectSystem();
             this.palette.setProjectId(this.currentProjectId);
-            await Promise.all([
-                this.palette.hydrateFromStorage(this.currentProjectId),
-                this.giEngine.hydrateFromStorage()
-            ]);
+            await this.palette.hydrateFromStorage(this.currentProjectId);
         } catch (e) {
             console.error("Storage init failed", e);
             this._status('STORAGE ERROR');
@@ -1528,7 +1517,6 @@ class App {
     this.engine.onDrawMove = null;
     this.engine.onDrawEnd = () => {
         this._lastCanvasActivityTime = performance.now();
-        this.layerVersions?.markLayerDirty?.(this.engine?.activeLayer);
         if (this.layerDrawerOpen) this._updateLayerDrawerInfo?.();
         this._triggerAutoSave();
     };
@@ -2615,7 +2603,7 @@ class App {
       e.preventDefault();
       e.stopPropagation();
       
-      if (el.id === 'modal-ref-editor' || el.id === 'modal-surface-creator' || el.id === 'modal-color-studio' || el.id === 'modal-layer-color' || el.id === 'modal-layer-branches' || el.id === 'modal-tip-branches' || el.id === 'modal-camera-editor' || el.id === 'modal-keybinds' || el.id === 'modal-new-project' || el.id === 'modal-project-details' || el.id === 'modal-export') {
+      if (el.id === 'modal-ref-editor' || el.id === 'modal-surface-creator' || el.id === 'modal-color-studio' || el.id === 'modal-layer-color' || el.id === 'modal-tip-branches' || el.id === 'modal-camera-editor' || el.id === 'modal-keybinds' || el.id === 'modal-new-project' || el.id === 'modal-project-details' || el.id === 'modal-export') {
         const rect = el.getBoundingClientRect();
         el.style.transform = 'none';
         el.style.left = rect.left + 'px';
@@ -2641,8 +2629,11 @@ class App {
       pos2 = pos4 - e.clientY;
       pos3 = e.clientX;
       pos4 = e.clientY;
-      el.style.top = (el.offsetTop - pos2) + "px";
-      el.style.left = (el.offsetLeft - pos1) + "px";
+      // Panels are rendered with CSS zoom (interface scale); pointer deltas
+      // are in visual pixels, so convert them back to layout pixels.
+      const uiScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+      el.style.top = (el.offsetTop - pos2 / uiScale) + "px";
+      el.style.left = (el.offsetLeft - pos1 / uiScale) + "px";
       el.style.right = 'auto'; 
       el.style.bottom = 'auto'; 
     }
@@ -2658,7 +2649,7 @@ class App {
         }
       } catch (_) {}
       
-      if (el.id !== 'modal-ref-editor' && el.id !== 'modal-surface-creator' && el.id !== 'modal-color-studio' && el.id !== 'modal-layer-branches' && el.id !== 'modal-tip-branches' && el.id !== 'modal-camera-editor' && el.id !== 'modal-keybinds' && el.id !== 'modal-new-project' && el.id !== 'modal-project-details' && el.id !== 'modal-export') {
+      if (el.id !== 'modal-ref-editor' && el.id !== 'modal-surface-creator' && el.id !== 'modal-color-studio' && el.id !== 'modal-tip-branches' && el.id !== 'modal-camera-editor' && el.id !== 'modal-keybinds' && el.id !== 'modal-new-project' && el.id !== 'modal-project-details' && el.id !== 'modal-export') {
         self.windowPositions[el.id] = {
             top: el.offsetTop,
             left: el.offsetLeft
@@ -3388,7 +3379,6 @@ class App {
     // 4. RENDER UI STATE
     this._renderPalette();
     this._initColorSelector();
-    this._initGiDrawer();
     this._initLayerDrawer();
 
     if (this.cameraPerspective) {
@@ -3408,11 +3398,9 @@ class App {
     const baseActive = this.palette.baseColors[this.palette.activeIndex] || this.palette.baseColors[0];
     const effectiveActive = this.palette.getEffectiveHex(baseActive);
     const savedLast = (settings && settings['lastColor']) ? normalizeHex(settings['lastColor'], null) : null;
-    const lastColor = this.giEngine?.isEnabled()
-        ? effectiveActive
-        : (savedLast || effectiveActive);
-    const initPickerHex = this.giEngine?.isEnabled() ? baseActive : lastColor;
-    const isDetached = !this.giEngine?.isEnabled() && Boolean(savedLast && savedLast !== normalizeHex(baseActive, '#000000'));
+    const lastColor = savedLast || effectiveActive;
+    const initPickerHex = lastColor;
+    const isDetached = Boolean(savedLast && savedLast !== normalizeHex(baseActive, '#000000'));
     this.setColor(lastColor, { skipSave: true, baseHex: initPickerHex, detachedFromAnchor: isDetached });
     
     // 5. RESTORE LAST SELECTED TOOL & APPLY BRUSH (Sync UI sliders)
@@ -3451,7 +3439,7 @@ class App {
 
   _restoreWindowPositions() {
       Object.keys(this.windowPositions).forEach(id => {
-          if (id === 'modal-ref-editor' || id === 'modal-surface-creator' || id === 'modal-color-studio' || id === 'modal-layer-color' || id === 'modal-layer-branches' || id === 'modal-tip-branches' || id === 'modal-camera-editor' || id === 'modal-keybinds' || id === 'modal-new-project' || id === 'modal-project-details' || id === 'modal-export') return;
+          if (id === 'modal-ref-editor' || id === 'modal-surface-creator' || id === 'modal-color-studio' || id === 'modal-layer-color' || id === 'modal-tip-branches' || id === 'modal-camera-editor' || id === 'modal-keybinds' || id === 'modal-new-project' || id === 'modal-project-details' || id === 'modal-export') return;
           const el = document.getElementById(id);
           if (!el) return;
 
@@ -3610,30 +3598,6 @@ class App {
         if (e.key === 'Escape') {
           e.preventDefault();
           this.layerColorController.cancel();
-        }
-        return;
-      }
-      if (this.layerVersions && this.layerVersions.isOpen) {
-        const key = e.key.toLowerCase();
-        const hasCtrl = e.ctrlKey || e.metaKey;
-        if (key === 'z' && hasCtrl) {
-          e.preventDefault();
-          if (e.shiftKey) this.layerVersions.redoInModal();
-          else this.layerVersions.undoInModal();
-        } else if (key === 'y' && hasCtrl) {
-          e.preventDefault();
-          this.layerVersions.redoInModal();
-        } else if (key === 'delete' || key === 'backspace') {
-          if (
-            document.activeElement?.tagName !== 'INPUT' &&
-            document.activeElement?.tagName !== 'TEXTAREA'
-          ) {
-            e.preventDefault();
-            this.layerVersions._deleteSelectedNodeInModal?.();
-          }
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          this.layerVersions.cancelModal();
         }
         return;
       }
@@ -4375,152 +4339,6 @@ class App {
     this.paletteStudio?.init();
   }
 
-  _initGiDrawer() {
-    if (this._giDrawerBound) {
-      this._syncGiDrawerUI();
-      return;
-    }
-    this._giDrawerBound = true;
-
-    const drawerEl = document.getElementById('panel-gi-drawer');
-    const toggleArrowEl = drawerEl?.querySelector('.gi-handle-arrow');
-    const btnHandle = document.getElementById('btn-gi-drawer-toggle');
-    const btnBanner = document.getElementById('btn-gi-bar-banner');
-    const btnGiToggle = document.getElementById('btn-gi-toggle');
-    const btnGiDrawerToggle = document.getElementById('btn-gi-drawer-toggle-state');
-    const btnUpload = document.getElementById('btn-gi-upload-skybox');
-    const fileInput = document.getElementById('input-gi-skybox-file');
-    const chkShowBar = document.getElementById('chk-gi-show-bar');
-
-    const toggleDrawer = (e) => {
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      if (!drawerEl || !this.giEngine) return;
-      this.giEngine.drawerOpen = !this.giEngine.drawerOpen;
-      drawerEl.classList.toggle('open', this.giEngine.drawerOpen);
-      if (toggleArrowEl) toggleArrowEl.textContent = this.giEngine.drawerOpen ? '▸' : '◂';
-    };
-
-    if (btnHandle) btnHandle.addEventListener('click', toggleDrawer);
-    if (btnBanner) btnBanner.addEventListener('click', toggleDrawer);
-
-    if (btnGiToggle) {
-      btnGiToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.giEngine?.toggleEnabled();
-      });
-    }
-    if (btnGiDrawerToggle) {
-      btnGiDrawerToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.giEngine?.toggleEnabled();
-      });
-    }
-
-    if (btnUpload && fileInput) {
-      btnUpload.addEventListener('click', (e) => {
-        e.stopPropagation();
-        fileInput.value = '';
-        fileInput.click();
-      });
-      fileInput.addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file || !this.giEngine) return;
-        try {
-          await this.giEngine.addCustomSkyboxFromFile(file);
-          this._renderGiSkyboxList();
-          this._status?.('SKYBOX IMPORTED');
-        } catch (err) {
-          console.error('Skybox import failed:', err);
-          this._status?.('INVALID SKYBOX IMAGE');
-        }
-      });
-    }
-
-    if (chkShowBar) {
-      chkShowBar.addEventListener('change', () => {
-        this.giEngine?.setShowGiBar(chkShowBar.checked);
-      });
-    }
-
-    const sliders = [
-      { id: 'slider-gi-strength', valId: 'val-gi-strength', key: 'strength' },
-      { id: 'slider-gi-haze', valId: 'val-gi-haze', key: 'haze' },
-      { id: 'slider-gi-sun', valId: 'val-gi-sun', key: 'sunInfluence' },
-      { id: 'slider-gi-chroma-clamp', valId: 'val-gi-chroma-clamp', key: 'chromaClamp' }
-    ];
-    sliders.forEach(s => {
-      const inp = document.getElementById(s.id);
-      const valEl = document.getElementById(s.valId);
-      if (!inp) return;
-      inp.addEventListener('input', () => {
-        const v = Number(inp.value) || 0;
-        if (valEl) valEl.textContent = `${Math.round(v)}%`;
-        this.giEngine?.setSliderValue(s.key, v, { persist: false });
-      });
-      inp.addEventListener('change', () => {
-        const v = Number(inp.value) || 0;
-        this.giEngine?.setSliderValue(s.key, v, { persist: true });
-      });
-    });
-
-    this._renderGiSkyboxList();
-    this._syncGiDrawerUI();
-  }
-
-  _syncGiDrawerUI() {
-    if (!this.giEngine) return;
-    const gi = this.giEngine;
-    const sky = gi.getActiveSkybox();
-
-    const bar = document.getElementById('palette-gi-bar');
-    if (bar) bar.classList.toggle('hidden', !gi.showGiBar);
-
-    const img = document.getElementById('img-gi-bar-thumb');
-    const lbl = document.getElementById('lbl-gi-bar-name');
-    if (sky) {
-      const src = sky.dataUrl || sky.url;
-      if (img && img.src !== src) img.src = src;
-      if (lbl) lbl.textContent = `${sky.num}. ${sky.name}`;
-    }
-
-    const btnToggle = document.getElementById('btn-gi-toggle');
-    if (btnToggle) {
-      btnToggle.classList.toggle('gi-on', gi.isEnabled());
-      btnToggle.textContent = gi.isEnabled() ? 'GI: ON' : 'GI: OFF';
-    }
-    const btnDrawerToggle = document.getElementById('btn-gi-drawer-toggle-state');
-    if (btnDrawerToggle) {
-      btnDrawerToggle.classList.toggle('gi-on', gi.isEnabled());
-      btnDrawerToggle.textContent = gi.isEnabled() ? 'GI: ON' : 'GI: OFF';
-    }
-
-    const chkShowBar = document.getElementById('chk-gi-show-bar');
-    if (chkShowBar) chkShowBar.checked = !!gi.showGiBar;
-
-    const sliderPairs = [
-      ['slider-gi-strength', 'val-gi-strength', gi.strength],
-      ['slider-gi-haze', 'val-gi-haze', gi.haze],
-      ['slider-gi-sun', 'val-gi-sun', gi.sunInfluence],
-      ['slider-gi-chroma-clamp', 'val-gi-chroma-clamp', gi.chromaClamp]
-    ];
-    sliderPairs.forEach(([sid, vid, v]) => {
-      const inp = document.getElementById(sid);
-      const valEl = document.getElementById(vid);
-      if (inp && document.activeElement !== inp) inp.value = String(Math.round(v));
-      if (valEl) valEl.textContent = `${Math.round(v)}%`;
-    });
-
-    const cards = document.querySelectorAll('#gi-skybox-list .gi-skybox-card');
-    if (cards.length) {
-      cards.forEach(c => {
-        c.classList.toggle('active', c.dataset.skyboxId === gi.activeSkyboxId);
-      });
-    }
-  }
-
   _initLayerDrawer() {
     if (this._layerDrawerBound) {
       this.syncLayerDrawerUI();
@@ -4736,9 +4554,7 @@ class App {
     } else {
       const memStr = stats.memKB >= 1024 ? `${(stats.memKB / 1024).toFixed(1)}MB` : `${stats.memKB}KB`;
       primaryEl.textContent = `CHUNKS: ${stats.chunks} (${memStr})`;
-      const tree = this.layerVersions?.trees?.get(idx);
-      const verCount = tree && tree.nodes ? tree.nodes.size : 0;
-      secondaryEl.textContent = `VER: ${verCount}`;
+      secondaryEl.textContent = `LAYER ${idx}`;
     }
   }
 
@@ -4772,102 +4588,6 @@ class App {
     if (btnCanvasBw) btnCanvasBw.classList.toggle('active', !!this.engine.valueCheck);
 
     this._updateLayerDrawerInfo(layerIdx);
-  }
-
-  _renderGiSkyboxList() {
-    const list = document.getElementById('gi-skybox-list');
-    if (!list || !this.giEngine) return;
-    const all = this.giEngine.getAllSkyboxes();
-    list.innerHTML = '';
-
-    all.forEach(sky => {
-      const card = document.createElement('div');
-      card.className = 'gi-skybox-card' + (sky.id === this.giEngine.activeSkyboxId ? ' active' : '');
-      card.dataset.skyboxId = sky.id;
-      card.title = `${sky.num}. ${sky.name}`;
-
-      const thumb = document.createElement('img');
-      thumb.src = sky.dataUrl || sky.url;
-      thumb.alt = sky.name;
-
-      const scrim = document.createElement('span');
-      scrim.className = 'gi-skybox-card-scrim';
-
-      const name = document.createElement('span');
-      name.className = 'gi-skybox-card-name';
-      name.textContent = `${sky.num}. ${sky.name}`;
-
-      const right = document.createElement('span');
-      right.className = 'gi-skybox-card-right';
-      const swatches = sky.stats?.swatches || sky.fallback?.swatches || [];
-      swatches.slice(0, 4).forEach(hex => {
-        const chip = document.createElement('i');
-        chip.className = 'gi-skybox-chip';
-        chip.style.backgroundColor = hex;
-        right.appendChild(chip);
-      });
-
-      if (sky.custom) {
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'gi-skybox-del';
-        delBtn.textContent = '×';
-        delBtn.title = 'Remove Custom Skybox';
-        delBtn.onclick = (e) => {
-          e.stopPropagation();
-          this.giEngine?.removeCustomSkybox(sky.id);
-          this._renderGiSkyboxList();
-        };
-        right.appendChild(delBtn);
-      }
-
-      card.append(thumb, scrim, name, right);
-      card.onclick = () => {
-        this.giEngine?.setActiveSkybox(sky.id);
-      };
-      list.appendChild(card);
-    });
-  }
-
-  _updateGiSkyboxCardSwatches(entryId) {
-    if (!entryId || !this.giEngine) return;
-    const sky = this.giEngine.getSkyboxById(entryId);
-    const list = document.getElementById('gi-skybox-list');
-    if (!sky || !list) return;
-    const card = list.querySelector(`.gi-skybox-card[data-skybox-id="${CSS.escape(entryId)}"]`);
-    if (!card) return;
-    const chips = card.querySelectorAll('.gi-skybox-chip');
-    const swatches = sky.stats?.swatches || sky.fallback?.swatches || [];
-    for (let i = 0; i < chips.length && i < swatches.length; i++) {
-      chips[i].style.backgroundColor = swatches[i];
-    }
-  }
-
-  _onGiChanged(meta = {}) {
-    if (meta?.swatchesUpdated) {
-      if (meta.entryId) {
-        this._updateGiSkyboxCardSwatches(meta.entryId);
-      } else {
-        this._renderGiSkyboxList();
-      }
-    }
-    this._syncGiDrawerUI();
-    const shouldUpdatePalette = !!(
-      meta?.toggled ||
-      meta?.activeAffected ||
-      (!meta || Object.keys(meta).length === 0)
-    );
-    if (!shouldUpdatePalette) return;
-
-    this._renderPalette();
-    if (!this.paletteStudio?._pickerDetachedFromAnchor) {
-      const baseActive = this.palette.baseColors[this.palette.activeIndex] || this.palette.baseColors[0];
-      const effActive = this.palette.getEffectiveHex(baseActive);
-      this.setColor(effActive, { skipSave: true, baseHex: baseActive, detachedFromAnchor: false });
-    }
-    if (this.paletteStudio?.isOpen()) {
-      this.paletteStudio.renderStudioDynamicSections({ includeHeavy: false });
-    }
   }
 
   _applyHSV() {
@@ -6303,7 +6023,6 @@ class App {
         if (mainToolbar) mainToolbar.classList.remove('hidden');
     }
 
-    this.layerVersions?.ensureQuickStripMounted?.();
     this.syncLayerDrawerUI?.();
   }
 

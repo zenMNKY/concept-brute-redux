@@ -916,7 +916,7 @@ export class PerfMonitor {
     if (fpsVal) {
       fpsVal.innerText = `${this.currentFps.toFixed(1)}`;
       if (this.currentFps < 55) {
-        fpsVal.style.color = '#ff3333';
+        fpsVal.style.color = '#F15B85';
       } else if (this.currentFps < 59.5) {
         fpsVal.style.color = '#ff9900';
       } else {
@@ -930,12 +930,12 @@ export class PerfMonitor {
 
     if (minFpsVal) {
       minFpsVal.innerText = `${this.minFps.toFixed(1)}`;
-      minFpsVal.style.color = this.minFps < 59.5 ? '#ff4444' : '#00aa33';
+      minFpsVal.style.color = this.minFps < 59.5 ? '#F15B85' : '#00aa33';
     }
 
     if (dropsVal) {
       dropsVal.innerText = `${this.dropsCount}`;
-      dropsVal.style.backgroundColor = this.dropsCount > 0 ? '#ff3333' : '#00aa33';
+      dropsVal.style.backgroundColor = this.dropsCount > 0 ? '#F15B85' : '#00aa33';
     }
   }
 
@@ -1045,7 +1045,7 @@ export class PerfMonitor {
         </div>
 
         <!-- Alert flash banner -->
-        <div id="perf-drop-alert" style="display: none; background: #ff2222; color: #fff; font-size: 8px; font-weight: 900; padding: 4px 8px; text-align: center; border-bottom: 2px solid #000; text-transform: uppercase;">
+        <div id="perf-drop-alert" style="display: none; background: #F15B85; color: #fff; font-size: 8px; font-weight: 900; padding: 4px 8px; text-align: center; border-bottom: 2px solid #000; text-transform: uppercase;">
           🚨 DROP DETECTED
         </div>
 

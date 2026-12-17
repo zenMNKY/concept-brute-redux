@@ -21,7 +21,7 @@ Never do any of the following:
 
 ## Project overview
 
-Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry media / watercolors / wireframe / default stamp brushes, smudges, procedural palettes, timelapse, camera perspective helpers, programmable ("scratch"-like) brushes, layer version control, IndexDB project storage). It runs in the browser; no toolchain is required to run it.
+Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry media / watercolors / wireframe / default stamp brushes, smudges, procedural color spaces, timelapse, camera perspective helpers, programmable ("scratch"-like) brushes, IndexDB project storage). It runs in the browser; no toolchain is required to run it.
 
 ## Repository layout
 

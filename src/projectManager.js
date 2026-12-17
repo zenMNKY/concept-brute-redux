@@ -947,13 +947,12 @@ export async function openProjectDetails(app, projId) {
         stats = {
             projectId: projId,
             totalBytes: 0,
-            breakdown: { canvasBytes: 0, layerVersionsBytes: 0, refsBytes: 0, recordingBytes: 0, historyBytes: 0, surfaceBytes: 0, otherBytes: 0 },
+            breakdown: { canvasBytes: 0, refsBytes: 0, recordingBytes: 0, historyBytes: 0, surfaceBytes: 0, otherBytes: 0 },
             sectors: 0,
             chunks: 0,
             historyCount: 0,
             redoCount: 0,
             refs: [],
-            layerVersions: null,
             recording: null,
             canvasSurface: null
         };
@@ -979,7 +978,6 @@ export async function openProjectDetails(app, projId) {
     let historyCount = stats.historyCount;
     let redoCount = stats.redoCount;
     let refs = stats.refs || [];
-    let layerVersions = stats.layerVersions;
     let recording = stats.recording;
     let canvasSurface = stats.canvasSurface;
 
@@ -990,19 +988,6 @@ export async function openProjectDetails(app, projId) {
             refs = app.engine.referenceImages.map((r, idx) => ({
                 name: r?.name || `REF_${idx + 1}`
             }));
-        }
-        if (app.layerVersions?.trees && app.layerVersions.trees.size > 0) {
-            const layersSummary = {};
-            let totalNodes = 0;
-            let nonEmptyNodes = 0;
-            app.layerVersions.trees.forEach((tree, lIdx) => {
-                const nodes = Array.from(tree.nodes.values());
-                const activeCount = nodes.filter(n => n && !n.isEmpty).length;
-                layersSummary[lIdx] = { total: nodes.length, nonEmpty: activeCount };
-                totalNodes += nodes.length;
-                nonEmptyNodes += activeCount;
-            });
-            layerVersions = { totalNodes, nonEmptyNodes, layers: layersSummary };
         }
         if (app.recorder && Array.isArray(app.recorder.frames) && app.recorder.frames.length > 0) {
             const frameCount = app.recorder.frames.length;
@@ -1036,15 +1021,6 @@ export async function openProjectDetails(app, projId) {
     const createdText = proj.createdAt ? _formatTimestamp(proj.createdAt) : 'PRE-TRACKING';
     const saveCount = Number(proj.saveCount) || 0;
 
-    let lvText = 'NONE';
-    if (layerVersions && layerVersions.totalNodes > 0) {
-        const perLayer = Object.keys(layerVersions.layers)
-            .sort((a, b) => Number(a) - Number(b))
-            .map(l => `L${l}:${layerVersions.layers[l].total}`)
-            .join(' · ');
-        lvText = `${layerVersions.totalNodes} VERSIONS (${perLayer})`;
-    }
-
     let refsText = 'NONE';
     if (refs.length > 0) {
         const previewNames = refs.slice(0, 3).map(r => r.name).join(', ');
@@ -1072,9 +1048,8 @@ export async function openProjectDetails(app, projId) {
     const totalSafe = Math.max(1, stats.totalBytes);
     const segments = [
         { label: 'PAINT', bytes: bd.canvasBytes, color: '#000000' },
-        { label: 'VERSIONS', bytes: bd.layerVersionsBytes, color: '#2563eb' },
         { label: 'REFS', bytes: bd.refsBytes, color: '#059669' },
-        { label: 'REC', bytes: bd.recordingBytes, color: '#dc2626' },
+        { label: 'REC', bytes: bd.recordingBytes, color: '#F15B85' },
         { label: 'HISTORY', bytes: bd.historyBytes, color: '#d97706' },
         { label: 'SURFACE', bytes: bd.surfaceBytes, color: '#7c3aed' },
         { label: 'OTHER', bytes: bd.otherBytes, color: '#6b7280' }
@@ -1133,7 +1108,6 @@ export async function openProjectDetails(app, projId) {
             <div class="proj-det-section-title">
                 <span>ASSETS &amp; GENERATED CANVAS</span>
             </div>
-            <div class="proj-det-row"><span>LAYER VERSIONS</span><span class="proj-det-row-val">${_escapeHtml(lvText)}</span></div>
             <div class="proj-det-row"><span>REFERENCE IMAGES</span><span class="proj-det-row-val">${_escapeHtml(refsText)}</span></div>
             <div class="proj-det-row"><span>RECORDING</span><span class="proj-det-row-val">${_escapeHtml(recText)}</span></div>
             <div class="proj-det-row"><span>GENERATED CANVAS</span><span class="proj-det-row-val">${_escapeHtml(surfText)}</span></div>
@@ -1146,7 +1120,6 @@ export async function openProjectDetails(app, projId) {
             </div>
             <div class="proj-det-bar">${barHtml}</div>
             <div class="proj-det-row"><span>PAINT CHUNKS</span><span class="proj-det-row-val">${_formatBytesShort(bd.canvasBytes)}</span></div>
-            <div class="proj-det-row"><span>LAYER VERSIONS</span><span class="proj-det-row-val">${_formatBytesShort(bd.layerVersionsBytes)}</span></div>
             <div class="proj-det-row"><span>REFERENCES / REC</span><span class="proj-det-row-val">${_formatBytesShort(bd.refsBytes)} / ${_formatBytesShort(bd.recordingBytes)}</span></div>
             <div class="proj-det-row"><span>HISTORY / SURFACE / META</span><span class="proj-det-row-val">${_formatBytesShort(bd.historyBytes)} / ${_formatBytesShort(bd.surfaceBytes)} / ${_formatBytesShort(bd.otherBytes)}</span></div>
         </div>
@@ -1432,9 +1405,6 @@ export async function switchProject(app, id, options = {}) {
     if (app.layerColorController?.isOpen) {
         try { app.layerColorController.cancel(); } catch (_) {}
     }
-    if (app.layerVersions?.isOpen) {
-        try { app.layerVersions.cancelModal(); } catch (_) {}
-    }
     if (app.imgHandler?.modal && !app.imgHandler.modal.classList.contains('hidden')) {
         try { app.imgHandler.closeEditor(); } catch (_) {}
     }
@@ -1505,8 +1475,7 @@ export async function switchProject(app, id, options = {}) {
             const hasDirtyRefs = !!(app.engine && app.engine.refsDirty);
             const hasDirtyLayerOrder = !!(app.engine && app.engine.layerOrderDirty);
             const hasDirtyLayerSettings = !!(app.engine && app.engine.layerSettingsDirty);
-            const hasDirtyLayerVersions = !!(app.layerVersions && app.layerVersions._dirtyPersist);
-            const isDirty = hasDirtyChunks || hasDirtyRefs || hasDirtyLayerOrder || hasDirtyLayerSettings || hasDirtyLayerVersions;
+            const isDirty = hasDirtyChunks || hasDirtyRefs || hasDirtyLayerOrder || hasDirtyLayerSettings;
             const currentProj = app.projects ? app.projects.find(p => p.id === outgoingId) : null;
             const outgoingReady = app._projectLoadedCompletely !== false;
             const existingThumb = (app._projectThumbsCache && app._projectThumbsCache.get(outgoingId)) || currentProj?.thumbnail;
@@ -1542,9 +1511,6 @@ export async function switchProject(app, id, options = {}) {
 
             if (outgoingReady && app.engine && app.engine.saveViewport) {
                 app.engine.saveViewport(outgoingId);
-            }
-            if (app.layerVersions?.flushOutgoingProject) {
-                await app.layerVersions.flushOutgoingProject(outgoingId);
             }
         }
 
@@ -1620,9 +1586,6 @@ export async function switchProject(app, id, options = {}) {
 
         if (isNewProject) {
             // Fast-path: brand-new project has 0 chunks, 0 refs, 0 history, 0 timelapse frames!
-            if (app.layerVersions?.resetForProject) {
-                app.layerVersions.resetForProject();
-            }
             if (app.recorder && typeof app.recorder.resetSession === 'function') {
                 app.recorder.resetSession();
             }
@@ -1637,7 +1600,6 @@ export async function switchProject(app, id, options = {}) {
                     console.warn('[NEW PROJECT] Chunk pre-warming notice:', err);
                 }
             }
-            app.layerVersions?.ensureQuickStripMounted?.({ allowDefaultInit: true });
             await metaSavePromise;
         } else {
             // Load incoming project data with live progress updates on the slot card
@@ -1776,6 +1738,19 @@ async function runInBatches(tasks, batchSize = 12, onProgress = null, shouldAbor
         // Yield to the main/UI thread with a microtask break to ensure the browser paints intermediate frames and processes inputs!
         await new Promise(resolve => setTimeout(resolve, 4));
     }
+}
+
+// Layer versions were removed: strip any saved version trees / node blobs
+// from storage the first time an older project is loaded.
+async function purgeLayerVersionData(app, projId) {
+    try {
+        if (!app?.storage) return;
+        await app.storage.deleteSetting('layerVersions', projId);
+        const nodeKeys = await app.storage.listSettingKeysByPrefix('lv_node_', projId);
+        for (const key of (nodeKeys || [])) {
+            await app.storage.deleteSetting(key, projId);
+        }
+    } catch (_) {}
 }
 
 export async function loadProject(app, targetProjectId = null, switchToken = null, onProgress = null) {
@@ -2021,9 +1996,7 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
         if (app.engine && app.engine.loadHistoryStackFromStorage) {
             await app.engine.loadHistoryStackFromStorage(projId);
         }
-        if (app.layerVersions?.loadFromStorage) {
-            await app.layerVersions.loadFromStorage(projId);
-        }
+        await purgeLayerVersionData(app, projId);
         if (switchToken !== null && switchToken !== app._switchProjectGeneration) return;
         const savedSumiPores = app.storage.isFallback ? null : await app.storage.loadSetting('sumiPores', projId);
         if (switchToken !== null && switchToken !== app._switchProjectGeneration) return;
@@ -2088,8 +2061,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
     const hasPendingTimelapse = !!(app.recorder && typeof app.recorder.hasPendingSave === 'function' && app.recorder.hasPendingSave());
     const sumiHasCpuDirty = !!(sumi && sumi.active && ((sumi.hasCpuDirtyTiles && sumi.hasCpuDirtyTiles()) || (sumi.hasPendingSyncs && sumi.hasPendingSyncs())));
     const sumiHasDirtyPores = !!(!app.storage.isFallback && sumi && sumi.hasDirtyPassiveForProject && sumi.hasDirtyPassiveForProject(projId, engine));
-    const hasDirtyLayerVersions = !!(app.layerVersions && (app.layerVersions._dirtyPersist || app.layerVersions._dirtyActiveLayers?.size > 0));
-    const preDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasDirtyLayerVersions || hasPendingTimelapse || sumiHasCpuDirty || sumiHasDirtyPores;
+    const preDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasPendingTimelapse || sumiHasCpuDirty || sumiHasDirtyPores;
     if (!preDirty && !force) {
         app._status('SAVED');
         app._showSaved();
@@ -2167,8 +2139,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         }
 
         const sumiPoresDirtyNow = !!(!app.storage.isFallback && sumi && sumi.hasDirtyPassiveForProject && sumi.hasDirtyPassiveForProject(projId, engine));
-        const hasDirtyLayerVersionsNow = !!(app.layerVersions && (app.layerVersions._dirtyPersist || app.layerVersions._dirtyActiveLayers?.size > 0));
-        const isDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasDirtyLayerVersionsNow || hasPendingTimelapse || sumiPoresDirtyNow;
+        const isDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasPendingTimelapse || sumiPoresDirtyNow;
         if (!isDirty && !force) {
             app._status('SAVED');
             app._showSaved();
@@ -2238,9 +2209,6 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         if (engine.layerSettingsDirty && engine.serializeLayerSettings) {
             await app.storage.saveSetting('layerSettings', engine.serializeLayerSettings(), projId);
             engine.layerSettingsDirty = false;
-        }
-        if (app.layerVersions && (app.layerVersions._dirtyPersist || app.layerVersions._dirtyActiveLayers?.size > 0)) {
-            await app.layerVersions.saveToStorage(projId);
         }
 
         if (force) {

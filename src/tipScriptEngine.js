@@ -502,7 +502,7 @@ export const BLOCK_CATALOG = [
   { kind: 'cond', type: 'if_random', label: 'RANDOM CHANCE %', color: '#fb7185', cmp: '>', val: 35, ease: 'linear', tweenSpeed: 'fast', elseMode: 'glide' },
 
   // Shape & Tip Flow Actions
-  { kind: 'act', category: 'shape', type: 'switch_tip', label: 'SWITCH TO TIP', color: '#38bdf8', mode: 'set', targetSlot: 1 },
+  { kind: 'act', category: 'shape', type: 'switch_tip', label: 'SWITCH TO TIP', color: '#0071BD', mode: 'set', targetSlot: 1 },
   { kind: 'act', category: 'shape', type: 'next_frame', label: 'NEXT GIF FRAME', color: '#0ea5e9', mode: 'add', val: 1 },
   { kind: 'act', category: 'shape', type: 'rotate', label: 'ROTATE °', color: '#0284c7', mode: 'add', val: 4 },
   { kind: 'act', category: 'shape', type: 'scale', label: 'SCALE %', color: '#22d3ee', mode: 'set', val: 135 },

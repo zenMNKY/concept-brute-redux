@@ -250,7 +250,7 @@
             </div>
         </div>
         <div class="toolbar-divider"></div>
-        <button id="btn-ref-delete" class="brutal-btn" style="background: #ff4444; color: white;">DELETE</button>
+        <button id="btn-ref-delete" class="brutal-btn" style="background: #F15B85; color: white;">DELETE</button>
       </div>
 
       <!-- WORKSPACE -->
@@ -264,68 +264,12 @@
         
         <!-- FLOATING PANELS -->
         <div id="panel-color" class="ui-panel">
-          <!-- LEFT SLIDE-OUT GLOBAL ILLUMINATION DRAWER -->
-          <div id="panel-gi-drawer" class="gi-drawer-shell">
-            <div class="gi-drawer-viewport">
-              <div id="gi-drawer-body" class="gi-drawer-body">
-              <div class="gi-drawer-header">
-                <span class="panel-title">GLOBAL ILLUMINATION</span>
-                <button id="btn-gi-upload-skybox" type="button" class="mini-btn gi-upload-btn" title="Import custom skybox panorama image">+ SKYBOX</button>
-                <input type="file" id="input-gi-skybox-file" accept="image/*" class="hidden">
-              </div>
-              <div class="gi-controls-box">
-                <div class="gi-slider-row">
-                  <div class="gi-slider-hdr">
-                    <span>GI STRENGTH</span>
-                    <span id="val-gi-strength" class="gi-slider-val">80%</span>
-                  </div>
-                  <input type="range" id="slider-gi-strength" min="0" max="100" value="80" class="minimal-range gi-range">
-                </div>
-                <div class="gi-slider-row">
-                  <div class="gi-slider-hdr">
-                    <span>ATMOSPHERE HAZE</span>
-                    <span id="val-gi-haze" class="gi-slider-val">35%</span>
-                  </div>
-                  <input type="range" id="slider-gi-haze" min="0" max="100" value="35" class="minimal-range gi-range">
-                </div>
-                <div class="gi-slider-row">
-                  <div class="gi-slider-hdr">
-                    <span>SUNLIGHT INFLUENCE</span>
-                    <span id="val-gi-sun" class="gi-slider-val">65%</span>
-                  </div>
-                  <input type="range" id="slider-gi-sun" min="0" max="100" value="65" class="minimal-range gi-range">
-                </div>
-                <div class="gi-slider-row">
-                  <div class="gi-slider-hdr">
-                    <span>CHROMA CLAMP</span>
-                    <span id="val-gi-chroma-clamp" class="gi-slider-val">60%</span>
-                  </div>
-                  <input type="range" id="slider-gi-chroma-clamp" min="0" max="100" value="60" class="minimal-range gi-range">
-                </div>
-                <div class="settings-row gi-showbar-row">
-                  <label class="settings-label gi-showbar-lbl" for="chk-gi-show-bar">SHOW GI BAR</label>
-                  <div class="gi-showbar-right">
-                    <button id="btn-gi-drawer-toggle-state" type="button" class="gi-toggle-btn gi-drawer-switch-btn" title="Toggle Global Illumination ON/OFF">GI: OFF</button>
-                    <div class="checkbox-wrapper">
-                      <input type="checkbox" id="chk-gi-show-bar" class="settings-input-check" checked>
-                      <span class="checkbox-custom"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div id="gi-skybox-list" class="gi-skybox-list"></div>
-              </div>
-            </div>
-            <button id="btn-gi-drawer-toggle" type="button" class="gi-drawer-handle" title="Toggle Global Illumination Skybox Drawer" aria-label="Toggle Global Illumination Skybox Drawer">
-              <span class="gi-handle-arrow">◂</span>
-            </button>
-          </div>
           <div id="handle-color" class="panel-handle">
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Color Palette" aria-label="Minimize or expand Color Palette">_</button>
-            <span class="panel-title">COLOR PALETTE</span>
+            <span class="panel-title">COLOR</span>
             <div style="display: flex; align-items: center; gap: 6px;">
               <button id="btn-toggle-texture" class="shortcut-toggle-btn" title="Toggle Texture Reveal Mode" aria-label="Toggle Texture Reveal Mode"></button>
-              <button id="current-color-preview" type="button" title="Color Square — Click to open Color Space &amp; Palette Studio" aria-label="Open Color Space &amp; Palette Studio"></button>
+              <button id="current-color-preview" type="button" title="Color Square — Click to open Color Space Studio" aria-label="Open Color Space Studio"></button>
             </div>
           </div>
           
@@ -382,19 +326,8 @@
              <!-- HEX + STUDIO TRIGGER -->
              <div id="palette-hex-row">
                 <input type="text" id="palette-hex-input" maxlength="7" value="#B91C1C" spellcheck="false" title="Active Color Hex">
-                <button id="btn-open-color-studio" class="mini-btn" type="button" title="Open Color Space &amp; Palette Studio">LAB</button>
+                <button id="btn-open-color-studio" class="mini-btn" type="button" title="Open Color Space Studio">LAB</button>
              </div>
-             <!-- GLOBAL ILLUMINATION SKYBOX BAR -->
-             <div id="palette-gi-bar">
-                <button id="btn-gi-bar-banner" type="button" class="gi-bar-banner" title="Open Skybox Selector">
-                  <img id="img-gi-bar-thumb" class="gi-bar-thumb" alt="">
-                  <span class="gi-bar-scrim"></span>
-                  <span id="lbl-gi-bar-name" class="gi-bar-name">07. SCARLET ROT SKY</span>
-                </button>
-                <button id="btn-gi-toggle" type="button" class="gi-toggle-btn" title="Toggle Global Illumination lighting on Palette">GI: OFF</button>
-             </div>
-             <!-- SWATCHES -->
-             <div id="palette"></div>
           </div>
         </div>
 
@@ -408,7 +341,7 @@
                   <line x1="5" y1="1.5" x2="5" y2="10.5"/>
                 </svg>
               </button>
-              <button id="btn-open-recording" class="panel-toggle" title="Timelapse Recording" style="color: red; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; background: transparent; border: none; cursor: pointer;">●</button>
+              <button id="btn-open-recording" class="panel-toggle" title="Timelapse Recording" style="color: #F15B85; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; background: transparent; border: none; cursor: pointer;">●</button>
             </div>
           </div>
           <div class="panel-content ref-panel-content">
@@ -766,7 +699,7 @@
           </div>
           <div class="panel-content" style="padding: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 900; background: #e0e0e0; padding: 4px; border: 2px solid #000;">
-              <span>SESSION ID: <strong id="rec-session-id" style="color: blue;">NONE</strong></span>
+              <span>SESSION ID: <strong id="rec-session-id" style="color: #0071BD;">NONE</strong></span>
               <span>FRAMES: <strong id="rec-frame-count">0</strong></span>
             </div>
             
@@ -810,7 +743,7 @@
                 <!-- Quality slider / setting -->
                 <div style="display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; align-items: center;">
                   <span>RESOLUTION</span>
-                  <span id="rec-quality-val" style="color: blue;">1/4 SIZE</span>
+                  <span id="rec-quality-val" style="color: #0071BD;">1/4 SIZE</span>
                 </div>
                 <div style="display: flex; gap: 3px;">
                   <button id="btn-rec-res-14" class="mini-btn active-btn" style="flex: 1; font-size: 8px; padding: 2px 0;">1/4 (FAST)</button>
@@ -884,7 +817,7 @@
                   <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 4px; border-top: 1px dashed #999;">
                     <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900; color: #000;">
                       <span>GIF QUALITY</span>
-                      <span id="rec-gif-quality-val" style="color: blue;">50% (MID)</span>
+                      <span id="rec-gif-quality-val" style="color: #0071BD;">50% (MID)</span>
                     </div>
                     <input type="range" id="rec-gif-quality-slider" min="0" max="100" step="5" value="50" class="brutal-range" style="width: 100%; height: 12px; cursor: pointer;" title="Adjust showcase GIF quality vs file weight (0% lowest, 50% ~2x mid, 100% ~4x high)">
                   </div>
@@ -997,7 +930,7 @@
               <button id="btn-touch-apply" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Apply">APPLY</button>
               <button id="btn-touch-deselect" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Deselect">DESEL</button>
               <button id="btn-touch-mirror" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Mirror (B)">MIRR</button>
-              <button id="btn-touch-delete" class="brutal-btn" style="height: 40px; font-size: 8px; background-color: #ff4d4d; color: white;" title="Delete">DEL</button>
+              <button id="btn-touch-delete" class="brutal-btn" style="height: 40px; font-size: 8px; background-color: #F15B85; color: white;" title="Delete">DEL</button>
             </div>
           </div>
         </div>
@@ -1024,6 +957,13 @@
                   <div class="settings-group">
                      <label class="settings-label">CANVAS BACKGROUND</label>
                      <input type="color" id="settings-bg-color" value="#ffffff" class="settings-input-color">
+                  </div>
+                  <div class="settings-group">
+                     <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="settings-label" style="margin: 0;">INTERFACE SCALE</label>
+                        <span id="settings-ui-scale-val" style="font-size: 9px; font-weight: 900;">100%</span>
+                     </div>
+                     <input type="range" id="settings-ui-scale" min="50" max="150" step="5" value="100" class="minimal-range" style="width: 100%;" title="Scales toolbars and windows (50% - 150%). Painting canvas is unaffected.">
                   </div>
                   <div class="settings-category" id="cat-general-surface">
                      <div class="category-header"><span>SURFACE / PAPER</span></div>
@@ -1286,7 +1226,7 @@
                      </div>
 
                      <button id="btn-apply-static-settings" class="brutal-btn full-width" style="font-size: 10px; padding: 6px; font-weight: 900; background: #000; color: #fff; cursor: pointer;">APPLY CANVAS SETTINGS</button>
-                     <p style="font-size: 8px; color: #ff4444; margin-top: 6px; font-weight: bold; line-height: 1.2; text-transform: uppercase;">Note: Changing canvas dimensions clears undo/redo history.</p>
+                     <p style="font-size: 8px; color: #F15B85; margin-top: 6px; font-weight: bold; line-height: 1.2; text-transform: uppercase;">Note: Changing canvas dimensions clears undo/redo history.</p>
                   </div>
               </div>
 
@@ -1357,7 +1297,7 @@
                  </div>
 
                  <div class="settings-divider"></div>
-                 <button id="btn-clear-storage" class="brutal-btn full-width" style="background: #ff4444; color: white;">RESET SYSTEM</button>
+                 <button id="btn-clear-storage" class="brutal-btn full-width" style="background: #F15B85; color: white;">RESET SYSTEM</button>
                  <p style="font-size: 8px; margin-top: 8px; opacity: 0.6; line-height: 1.2;">WARNING: Reset deletes all projects and data forever.</p>
              </div>
 
@@ -1484,7 +1424,7 @@
                     <div class="info-guide-title">■ TOUCH KIT (LAYERS HEADER)</div>
                     <div class="info-guide-text">Click the small white square button in the top-right header of the <b>LAYERS</b> panel (next to <b>READY</b>) to toggle the floating Touch Kit (Undo/Redo, Picker, Size -/+, Tran, Apply, Desel, Mirror, Delete).</div>
                     <div class="info-guide-title">⠿ TEXTURE PATTERN (COLOR HEADER)</div>
-                    <div class="info-guide-text">Click the small dotted button in the top-right header of the <b>COLOR PALETTE</b> panel (next to the active swatch) to open Screentone Texture Mode (<b>DOT / SQ / LINE / TRI</b>, Density &amp; Grid Size).</div>
+                    <div class="info-guide-text">Click the small dotted button in the top-right header of the <b>COLOR</b> panel (next to the active swatch) to open Screentone Texture Mode (<b>DOT / SQ / LINE / TRI</b>, Density &amp; Grid Size).</div>
                     <div class="info-guide-title">● TIMELAPSE RECORDER (REF HEADER)</div>
                     <div class="info-guide-text">Click the red <b>●</b> dot in the top-right header of the <b>REFERENCE</b> panel to open the Timelapse Recorder. Set your box size (on infinite canvas), stroke snap interval, resolution, scrub the timeline, and export MP4/WebM or JSON.</div>
                     <div class="info-guide-title">◰ UNIFIED TRANSFORM GIZMO</div>
@@ -1503,9 +1443,7 @@
                  <div class="settings-divider"></div>
                  <label class="settings-label">PROCEDURAL COLORS &amp; S-VAL / S-HUE</label>
                  <div class="info-guide-card">
-                    <div class="info-guide-title">PROCEDURAL PALETTE HARMONIES</div>
-                    <div class="info-guide-text"><b>Row 1</b> holds your 6 editable anchor swatches. Changing any anchor via the HSV picker (or Reference <b>EXTRACT</b>) live-recomputes Rows 2–5:<br>• <b>Row 2</b>: 50/50 pair mixes [1+2], [3+4], [5+6] warmed (+10° hue, +5% sat/light).<br>• <b>Row 3</b>: Soft tints of anchors 1 &amp; 6 flanking pure mixes [2+3], [4+5].<br>• <b>Row 4</b>: Cool vivid pair mixes (-10° hue, +10% sat, +15% light).<br>• <b>Row 5</b>: Bold shifted accents (+20° hue, +20% sat, +10% light).</div>
-                    <div class="info-guide-title">SPEED SLIDERS (S-VAL &amp; S-HUE)</div>
+                                        <div class="info-guide-title">SPEED SLIDERS (S-VAL &amp; S-HUE)</div>
                     <div class="info-guide-text">Open the <b>⋮</b> sensitivity drawer next to Opacity/Flow. As your stroke speed ramps toward <b>LIMIT SPEED</b>, a smooth ease curve shifts color &amp; physics live:<br>• <b>S-VAL (-100 to +100)</b>: Shifts lightness darker (<b>-</b>) or lighter (<b>+</b>) when moving fast — ideal for rapid highlights or crisp shadows.<br>• <b>S-HUE (-100 to +100)</b>: Rotates the hue wheel up to ±108° by stroke velocity for painterly warm/cool color variation.<br>• <b>S-SIZE / S-OPAC / S-GRIP</b>: Scale size, pigment load, and Dry Media tooth grip with speed. Click <b>▼</b> above any slider to zero it out.</div>
                  </div>
 
@@ -2288,7 +2226,6 @@
                         <button id="btn-ref-cc-view-toggle" type="button" class="brutal-btn cc-view-toggle-btn">SLIDERS ▸</button>
                         <div id="ref-cc-curves-subpane" style="display: flex; flex-direction: column; gap: 7px;">
                             <div id="ref-cc-space-tabs" class="cc-space-tabs"></div>
-                            <div id="ref-cc-gi-subpane" class="cc-gi-subpane hidden"></div>
                             <div id="ref-cc-channel-pills" class="cc-channel-pills"></div>
                             <canvas id="ref-cc-curve-canvas" class="cc-curve-canvas" width="320" height="196" style="height: 196px;"></canvas>
                             <div id="ref-cc-curve-readout" class="cc-readout" style="color: #444;">CLICK ADD · DRAG MOVE · DBL-CLICK/RIGHT DEL</div>
@@ -2723,7 +2660,7 @@
     <div id="modal-color-studio" class="ui-panel hidden" style="width: 90vw; max-width: 980px; height: 88vh; max-height: 700px; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10006; box-shadow: 12px 12px 0 0 #000; overflow: hidden; display: flex; flex-direction: column;">
         <div id="handle-color-studio" class="panel-handle" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: black; color: white;">
             <div style="display: flex; align-items: center; gap: 10px;">
-                <span class="panel-title" style="font-weight: 950; letter-spacing: 1px; font-size: 11px;">COLOR SPACE &amp; PALETTE STUDIO</span>
+                <span class="panel-title" style="font-weight: 950; letter-spacing: 1px; font-size: 11px;">COLOR SPACE STUDIO</span>
                 <span id="cs-wheel-readout" style="font-size: 9px; font-weight: 900; background: #222; border: 1px solid #555; padding: 2px 6px; letter-spacing: 0.4px;">RYB · 0° · #B91C1C</span>
             </div>
             <button id="btn-close-color-studio" class="mini-btn" style="background: white; border: 1px solid black; font-weight: 950; font-size: 10px; padding: 2px 6px; cursor: pointer;">X</button>
@@ -2731,90 +2668,13 @@
 
         <div class="panel-content" style="display: flex; flex: 1; height: calc(100% - 30px); min-height: 0; box-sizing: border-box; overflow: hidden; background: #1e1e1e; padding: 0;">
 
-            <!-- LEFT COLUMN: INTERACTIVE WHEEL + 6 ANCHOR CARDS + LIVE PREVIEW + PRESETS -->
-            <div id="cs-workspace-col" style="flex: 1; display: flex; flex-direction: column; padding: 12px; min-width: 0; overflow-y: auto; gap: 10px; background: #1c1c1c; color: #ffffff;">
-
-                <!-- WHEEL SPACE + SYMMETRY TOP STRIP -->
-                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border: 2px solid #000; background: #2a2a2a; padding: 6px 8px;">
-                    <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
-                        <span style="font-size: 8px; font-weight: 900; color: #bbb; margin-right: 4px;">WHEEL:</span>
-                        <button class="mini-btn cs-seg-btn" data-wheel-space="ryb" title="Painterly RYB Wheel (Y+B=Green)">RYB</button>
-                        <button class="mini-btn cs-seg-btn" data-wheel-space="oklch" title="Perceptual Uniform OKLCH Wheel">OKLCH</button>
-                        <button class="mini-btn cs-seg-btn" data-wheel-space="oklab" title="Perceptual OKLab Opponent Wheel (Green-Red / Blue-Yellow)">OKLAB</button>
-                        <button class="mini-btn cs-seg-btn" data-wheel-space="cmyk" title="Subtractive CMYK Process Wheel (Cyan-Magenta-Yellow)">CMYK</button>
-                        <button class="mini-btn cs-seg-btn" data-wheel-space="hsl" title="Standard Digital RGB Wheel">RGB</button>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 180px; justify-content: flex-end;">
-                        <span style="font-size: 8px; font-weight: 900; color: #bbb;">SYMMETRY:</span>
-                        <select id="cs-symmetry-select" style="border: 2px solid #000; background: #fff; color: #000; font-family: inherit; font-size: 9px; font-weight: 900; padding: 3px 6px; flex: 1; max-width: 165px;"></select>
-                        <button id="btn-cs-group-lock" class="mini-btn cs-lock-btn" title="Lock current 6-color differences & ratios so dragging ANY node in Studio or docked UI shifts the whole group">UNLOCKED · FREE</button>
-                    </div>
-                </div>
-
-                <!-- WHEEL + ANCHORS ROW, AND DARK DUAL PREVIEW (UNDER CIRCLE) + PRESETS (RIGHT) -->
-                <div style="display: grid; grid-template-columns: 274px minmax(0, 1fr); gap: 10px; align-items: stretch;">
-
-                    <!-- TOP-LEFT: HARMONY WHEEL CIRCLE (DARK) -->
-                    <div style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #141414; border: 2px solid #000; padding: 8px;">
-                        <canvas id="cs-harmony-wheel" width="290" height="290" style="width: 240px; height: 240px; cursor: crosshair; touch-action: none;"></canvas>
-                        <div id="cs-wheel-hint" style="font-size: 7.5px; color: #999; margin-top: 4px; font-weight: 900; letter-spacing: 0.4px; text-align: center;">UNLOCKED · DRAG ANY NODE 1–6 FREELY</div>
-                    </div>
-
-                    <!-- TOP-RIGHT: 6 MAIN ANCHORS + GLOBAL ANCHOR SHIFT -->
-                    <div style="min-width: 0; display: flex; flex-direction: column; gap: 8px;">
-                        <div style="font-size: 8px; font-weight: 900; color: #ccc; letter-spacing: 0.5px;">6 MAIN PALETTE ANCHORS (CLICK TO EDIT · LCK = FREEZE)</div>
-                        <div id="cs-anchor-cards" class="cs-anchor-cards"></div>
-
-                        <div style="font-size: 8px; font-weight: 900; color: #ccc; letter-spacing: 0.5px; margin-top: 2px;">GLOBAL ANCHOR SHIFT</div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
-                            <button class="mini-btn" data-global-nudge="cool">COOL -</button>
-                            <button class="mini-btn" data-global-nudge="warm">WARM +</button>
-                            <button class="mini-btn" data-global-nudge="hue-minus">HUE -15°</button>
-                            <button class="mini-btn" data-global-nudge="hue-plus">HUE +15°</button>
-                            <button class="mini-btn" data-global-nudge="light-minus">DARK -</button>
-                            <button class="mini-btn" data-global-nudge="light-plus">LIGHT +</button>
-                            <button class="mini-btn" data-global-nudge="sat-minus">MUD -</button>
-                            <button class="mini-btn" data-global-nudge="sat-plus">PURE +</button>
-                            <button class="mini-btn" data-global-nudge="angle-minus" title="Tighten hue angle spread between anchors">ANGLE -</button>
-                            <button class="mini-btn" data-global-nudge="angle-plus" title="Expand hue angle spread between anchors">ANGLE +</button>
-                            <button class="mini-btn" data-global-nudge="contrast-minus" title="Reduce tonal lightness contrast across anchors">CONTR -</button>
-                            <button class="mini-btn" data-global-nudge="contrast-plus" title="Increase tonal lightness contrast across anchors">CONTR +</button>
-                        </div>
-                        <button class="brutal-btn full-width" data-global-nudge="random" style="height: 22px; font-size: 9px;">↻ GENERATE HARMONIOUS SEED</button>
-                    </div>
-
-                    <!-- BOTTOM-LEFT (DIRECTLY UNDER CIRCLE, DARK BG): DUAL LIVE PALETTE PREVIEWS -->
-                    <div id="cs-preview-box-dark" style="border: 2px solid #000; background: #141414; color: #fff; padding: 8px; display: flex; flex-direction: column; gap: 6px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-size: 8px; font-weight: 900; color: #bbb; letter-spacing: 0.4px;">LIVE PALETTE MODES</span>
-                            <span style="font-size: 7px; color: #888; font-weight: 900;">CLICK MODE OR SWATCH</span>
-                        </div>
-                        <div id="cs-live-palette-preview" style="display: flex; flex-direction: column; gap: 8px;"></div>
-                    </div>
-
-                    <!-- BOTTOM-RIGHT (BESIDE LIVE PREVIEW): PALETTE PRESETS -->
-                    <div style="border: 2px solid #000; background: #262626; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            <span style="font-size: 8px; font-weight: 900; color: #ccc;">PALETTE PRESETS</span>
-                            <div style="display: flex; gap: 4px; align-items: center;">
-                                <input type="text" id="cs-preset-name" placeholder="PRESET NAME..." maxlength="20" style="border: 2px solid #000; background: #fff; color: #000; font-size: 9px; font-weight: 900; padding: 2px 6px; width: 110px;">
-                                <button id="btn-cs-save-preset" class="mini-btn" style="background: #fff; height: 22px; padding: 0 8px;">+ SAVE</button>
-                            </div>
-                        </div>
-                        <div id="cs-presets-bar" class="cs-presets-grid"></div>
-                    </div>
-                </div>
-            </div>
-
             <!-- RIGHT COLUMN: BRUTALIST SETTINGS TABS -->
-            <div id="cs-controls-col" style="width: 390px; border-left: 2px solid black; background: white; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
+            <div id="cs-controls-col" style="flex: 1; min-width: 0; border-left: 2px solid black; background: white; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
 
                 <!-- TABS HEADER -->
                 <div style="display: flex; border-bottom: 2px solid black; background: black; gap: 1px;">
                     <button class="brutal-btn cs-tab-btn active-tool" data-cs-tab="space" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">SPACE / MIX</button>
                     <button class="brutal-btn cs-tab-btn" data-cs-tab="picker" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">PICKER &amp; SLIDERS</button>
-                    <button class="brutal-btn cs-tab-btn" data-cs-tab="builder" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">BUILDER</button>
-                    <button class="brutal-btn cs-tab-btn" data-cs-tab="sliders" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">SLIDERS LAB</button>
                 </div>
 
                 <!-- TAB PANES CONTAINER -->
@@ -2869,25 +2729,11 @@
                         </div>
 
                         <div class="cs-section-box">
-                            <div class="cs-section-title">PALETTE WINDOW &amp; SWATCH STYLE</div>
-                            <div class="settings-row" style="margin: 4px 0;">
-                                <label class="settings-label">SHOW PALETTE SWATCHES</label>
-                                <div class="checkbox-wrapper">
-                                    <input type="checkbox" id="cs-chk-show-swatches" checked class="settings-input-check">
-                                    <span class="checkbox-custom"></span>
-                                </div>
-                            </div>
+                            <div class="cs-section-title">COLOR WINDOW</div>
                             <div class="settings-row" style="margin: 4px 0;">
                                 <label class="settings-label">SHOW HEX INPUT + LAB BTN</label>
                                 <div class="checkbox-wrapper">
                                     <input type="checkbox" id="cs-chk-show-hex" checked class="settings-input-check">
-                                    <span class="checkbox-custom"></span>
-                                </div>
-                            </div>
-                            <div class="settings-row" style="margin: 4px 0 8px 0;">
-                                <label class="settings-label">SOFT ROUNDED SWATCHES</label>
-                                <div class="checkbox-wrapper">
-                                    <input type="checkbox" id="cs-chk-rounded-swatches" class="settings-input-check">
                                     <span class="checkbox-custom"></span>
                                 </div>
                             </div>
@@ -2898,50 +2744,10 @@
                                 </div>
                                 <input type="range" id="cs-panel-width" min="176" max="340" step="4" value="204" class="brutal-range" style="width: 100%; height: 14px;">
                             </div>
-                            <div class="settings-group" style="margin-bottom: 6px;">
-                                <div style="display: flex; justify-content: space-between;">
-                                    <label class="settings-label">SWATCH HEIGHT</label>
-                                    <span id="cs-swatch-height-val" style="font-size: 9px; font-weight: 900;">24px</span>
-                                </div>
-                                <input type="range" id="cs-swatch-height" min="14" max="40" step="2" value="24" class="brutal-range" style="width: 100%; height: 14px;">
-                            </div>
-                            <div class="settings-group" style="margin-bottom: 0;">
-                                <div style="display: flex; justify-content: space-between;">
-                                    <label class="settings-label">SWATCH GAP</label>
-                                    <span id="cs-swatch-gap-val" style="font-size: 9px; font-weight: 900;">2px</span>
-                                </div>
-                                <input type="range" id="cs-swatch-gap" min="0" max="8" step="1" value="2" class="brutal-range" style="width: 100%; height: 14px;">
-                            </div>
                         </div>
                     </div>
 
-                    <!-- TAB 3: USER-CREATABLE PALETTE ROW BUILDER -->
-                    <div class="cs-tab-pane hidden" data-cs-pane="builder">
-                        <div class="cs-section-box">
-                            <div class="cs-section-title">ADD GENERATED ROW TO PALETTE</div>
-                            <div style="display: flex; gap: 4px; align-items: stretch;">
-                                <select id="cs-new-row-type" style="flex: 1; border: 2px solid #000; font-family: inherit; font-size: 9px; font-weight: 900; padding: 4px; background: #fff;"></select>
-                                <button id="btn-cs-add-row" class="brutal-btn" style="background: #000; color: #fff; padding: 0 10px;">+ ADD</button>
-                            </div>
-                        </div>
-
-                        <div class="cs-section-box">
-                            <div class="cs-section-title">ACTIVE PALETTE ROWS (REORDER / SHIFT / TOGGLE)</div>
-                            <div id="cs-row-builder-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
-                        </div>
-
-                        <button id="btn-cs-reset-defaults" class="brutal-btn full-width" style="background: #fee2e2; color: #991b1b; padding: 8px;">RESET COLOR STUDIO TO DEFAULTS</button>
-                    </div>
-
-                    <!-- TAB 4: ALL COLOR SPACE SLIDERS LAB -->
-                    <div class="cs-tab-pane hidden" data-cs-pane="sliders">
-                        <div class="cs-section-box">
-                            <div class="cs-section-title">MULTI-SPACE SLIDER LAB (ALL COLOR SPACES)</div>
-                            <div style="font-size: 8px; opacity: 0.7; margin-bottom: 8px;">Left-right live gradient sliders across Painterly Temp/Tone, RYB (Y+B=Green), OKLCH, OKLab, CMYK, HSV, HSL, and RGB.</div>
-                            <div id="studio-live-sliders"></div>
-                        </div>
-                    </div>
-
+                    <button id="btn-cs-reset-defaults" class="brutal-btn full-width" style="background: #F15B85; color: #ffffff; padding: 8px;">RESET COLOR STUDIO TO DEFAULTS</button>
                 </div>
             </div>
         </div>
@@ -2967,7 +2773,6 @@
             <!-- VIEW A: PERCEPTUAL CURVES -->
             <div id="layer-cc-curves-pane" style="display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto;">
                 <div id="layer-cc-space-tabs" class="cc-space-tabs"></div>
-                <div id="layer-cc-gi-subpane" class="cc-gi-subpane hidden"></div>
                 <div id="layer-cc-channel-pills" class="cc-channel-pills"></div>
                 <canvas id="layer-cc-curve-canvas" class="cc-curve-canvas" width="320" height="205" style="height: 205px; flex-shrink: 0;"></canvas>
                 <div id="layer-cc-curve-readout" class="cc-readout" style="color: #bbb;">CLICK ADD · DRAG MOVE · DBL-CLICK/RIGHT DEL</div>
@@ -2985,91 +2790,6 @@
                 <button id="btn-layer-cc-reset-all" type="button" class="brutal-btn" style="padding: 6px 8px; font-size: 8.5px; background: #262626; color: #fff; box-shadow: none;">RESET</button>
                 <button id="btn-layer-color-cancel" type="button" class="brutal-btn cc-action-dark-btn" style="flex: 1; padding: 6px 6px; font-size: 8.5px;">CANCEL</button>
                 <button id="btn-layer-color-apply" type="button" class="brutal-btn cc-action-dark-btn" style="flex: 1.4; padding: 6px 6px; font-size: 8.5px; font-weight: 900;">BAKE &amp; APPLY</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- LAYER VERSION CONTROL & BRANCHES MODAL -->
-    <div id="modal-layer-branches" class="ui-panel hidden" style="width: 88vw; max-width: 980px; height: 86vh; max-height: 670px; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10008; box-shadow: 12px 12px 0 0 #000; overflow: hidden; display: flex; flex-direction: column;">
-        <div id="handle-layer-branches" class="panel-handle" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: black; color: white;">
-            <span id="lb-modal-title" class="panel-title" style="font-weight: 950; letter-spacing: 1px; font-size: 11px;">LAYER BRANCHES // PAINT 2</span>
-            <button id="btn-close-layer-branches" type="button" class="mini-btn" style="background: white; color: black; border: 1px solid black; font-weight: 950; font-size: 10px; padding: 2px 6px; cursor: pointer;">X</button>
-        </div>
-        <div class="panel-content lb-modal-body">
-
-            <!-- Left half: Interactive Branch Tree Workspace -->
-            <div class="lb-workspace-col">
-                <div class="lb-stage-topbar">
-                    <div class="lb-stage-controls-left">
-                        <button id="btn-lb-snapshot-branch" type="button" class="lb-top-btn is-primary">+ SNAPSHOT BRANCH</button>
-                        <button id="btn-lb-fit" type="button" class="lb-top-btn">FIT</button>
-                        <button id="btn-lb-zoom-out" type="button" class="lb-top-btn">-</button>
-                        <span id="lb-zoom-val" class="lb-zoom-readout">100%</span>
-                        <button id="btn-lb-zoom-in" type="button" class="lb-top-btn">+</button>
-                    </div>
-                    <div id="lb-top-quickbar" class="lb-top-quickbar" title="Quick Access Slots (1–8) · Click to select · Right-click to unpin"></div>
-                </div>
-
-                <div id="lb-graph-stage" class="lb-graph-stage">
-                    <div id="lb-graph-world" class="lb-graph-world">
-                        <svg id="lb-graph-edges" class="lb-graph-edges" xmlns="http://www.w3.org/2000/svg">
-                            <defs>
-                                <marker id="lb-arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                                    <path d="M 1 1 L 7 4 L 1 7" fill="none" stroke="#c0c0c0" stroke-width="1.6" stroke-linecap="square" />
-                                </marker>
-                                <marker id="lb-arrow-active" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-                                    <path d="M 1 1 L 7 4 L 1 7" fill="none" stroke="#ffff00" stroke-width="1.8" stroke-linecap="square" />
-                                </marker>
-                            </defs>
-                        </svg>
-                        <div id="lb-graph-nodes" class="lb-graph-nodes"></div>
-                    </div>
-                    <div id="lb-graph-empty" class="lb-graph-empty hidden">
-                        NO VERSION BRANCHES YET FOR THIS LAYER.<br>
-                        CLICK <strong>+ SNAPSHOT BRANCH</strong> ABOVE OR AN EMPTY SQUARE BELOW THE LAYER.
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right half: Inspector & Quick-Access Slot Settings -->
-            <div class="lb-sidebar-col">
-                <div class="lb-sidebar-topbar">
-                    <span class="lb-section-heading">VERSION INSPECTOR</span>
-                    <div style="display: flex; gap: 4px;">
-                        <button id="btn-lb-undo" type="button" class="mini-btn lb-hist-btn" title="Undo Modal Edit (Ctrl+Z)">UNDO</button>
-                        <button id="btn-lb-redo" type="button" class="mini-btn lb-hist-btn" title="Redo Modal Edit (Ctrl+Y)">REDO</button>
-                    </div>
-                </div>
-
-                <div class="lb-preview-box">
-                    <img id="lb-selected-preview" class="hidden" alt="Selected Version Preview" draggable="false" />
-                    <div id="lb-selected-empty" class="lb-preview-empty">NO SELECTION</div>
-                </div>
-
-                <div id="lb-selected-label" class="lb-selected-label">NO VERSION SELECTED</div>
-                <div id="lb-selected-meta" class="lb-selected-meta"></div>
-
-                <div class="lb-node-actions">
-                    <button id="btn-lb-load-version" type="button" class="brutal-btn full-width lb-action-btn">RESTORE VERSION TO CANVAS</button>
-                    <div style="display: flex; gap: 6px;">
-                        <button id="btn-lb-unpin-node" type="button" class="brutal-btn lb-action-btn" style="flex: 1;">UNPIN SLOTS</button>
-                        <button id="btn-lb-delete-node" type="button" class="brutal-btn lb-action-btn lb-danger-btn" style="flex: 1;">DELETE VERSION</button>
-                    </div>
-                </div>
-
-                <div class="lb-slots-section">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span class="lb-section-heading">QUICK ACCESS BAR (1–8)</span>
-                        <button id="btn-lb-clear-dups" type="button" class="mini-btn lb-dup-btn" title="Remove duplicate version entries from Quick Access Slots 1–8">CLEAR DUPS</button>
-                    </div>
-                    <div id="lb-slots-grid" class="lb-slots-grid"></div>
-                </div>
-
-                <div style="flex: 1; min-height: 8px;"></div>
-                <div class="lb-footer-actions">
-                    <button id="btn-lb-apply" type="button" class="brutal-btn full-width" style="background: black; color: white; padding: 10px; font-weight: 900; letter-spacing: 0.5px; font-size: 10px;">APPLY CHANGES</button>
-                    <button id="btn-lb-cancel" type="button" class="brutal-btn full-width" style="background: white; color: black; padding: 8px; font-size: 9px;">CANCEL</button>
-                </div>
             </div>
         </div>
     </div>
@@ -4185,6 +3905,10 @@
     </div>
     <script>
       try {
+        var _uiScale = parseInt(localStorage.getItem('interface_scale'), 10);
+        if (_uiScale >= 50 && _uiScale <= 150) {
+          document.documentElement.style.setProperty('--ui-scale', String(_uiScale / 100));
+        }
         if (localStorage.getItem('perf_loading_screen_hint') === 'false') {
           var _lo = document.getElementById('loading-screen-overlay');
           if (_lo) _lo.classList.add('hidden');

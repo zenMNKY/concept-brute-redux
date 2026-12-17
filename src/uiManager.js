@@ -312,7 +312,7 @@ export function setupUI(app) {
             if (resetClicks < 3) {
                 resetClicks = 0;
                 e.target.innerText = 'RESET SYSTEM';
-                e.target.style.background = '#ff4444';
+                e.target.style.background = '#F15B85';
             }
         }, 3000);
     };
@@ -534,6 +534,24 @@ export function setupUI(app) {
         app.engine.canvasBg = e.target.value;
         app.engine.refreshGrid();
     };
+
+    // Interface scale (toolbars + windows only; canvas coordinates unaffected)
+    const applyInterfaceScale = (pct) => {
+        const clamped = Math.max(50, Math.min(150, Number(pct) || 100));
+        document.documentElement.style.setProperty('--ui-scale', String(clamped / 100));
+        try { localStorage.setItem('interface_scale', String(clamped)); } catch (_) {}
+        const valEl = document.getElementById('settings-ui-scale-val');
+        if (valEl) valEl.innerText = `${clamped}%`;
+        const sliderEl = document.getElementById('settings-ui-scale');
+        if (sliderEl && document.activeElement !== sliderEl) sliderEl.value = String(clamped);
+    };
+    const uiScaleSlider = document.getElementById('settings-ui-scale');
+    if (uiScaleSlider) {
+        let savedUiScale = 100;
+        try { savedUiScale = parseInt(localStorage.getItem('interface_scale'), 10) || 100; } catch (_) {}
+        applyInterfaceScale(savedUiScale);
+        uiScaleSlider.oninput = (e) => applyInterfaceScale(parseInt(e.target.value, 10) || 100);
+    }
     document.getElementById('settings-bg-color').onchange = () => {
         queueGridSettingsSave();
     };
@@ -1789,11 +1807,6 @@ export function setupUI(app) {
     if (modalLayerColor && handleLayerColor) {
         app._makeDraggable(modalLayerColor, handleLayerColor);
     }
-    const modalLayerBranches = document.getElementById('modal-layer-branches');
-    const handleLayerBranches = document.getElementById('handle-layer-branches');
-    if (modalLayerBranches && handleLayerBranches) {
-        app._makeDraggable(modalLayerBranches, handleLayerBranches);
-    }
     const modalTipBranches = document.getElementById('modal-tip-branches');
     const handleTipBranches = document.getElementById('handle-tip-branches');
     if (modalTipBranches && handleTipBranches) {
@@ -3007,11 +3020,6 @@ function renderLayerStack(app) {
     const layerStack = document.getElementById('layer-stack');
     if (!layerStack || !app?.engine) return;
 
-    const strip = app.layerVersions?.stripEl;
-    if (strip && strip.parentNode === layerStack) {
-        layerStack.removeChild(strip);
-    }
-
     layerStack.innerHTML = '';
     const order = app.engine.getLayerOrder
         ? app.engine.getLayerOrder()
@@ -3146,7 +3154,6 @@ function renderLayerStack(app) {
     }
 
     bindLayerStackDrag(app, layerStack);
-    app.layerVersions?.ensureQuickStripMounted?.();
     app.syncLayerDrawerUI?.();
 }
 
@@ -3158,7 +3165,7 @@ function bindLayerStackDrag(app, layerStack) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         const target = e.target instanceof Element ? e.target : null;
         if (!target) return;
-        if (target.closest('.layer-color-btn, .layer-lock-btn, .layer-vis-btn, #layer-version-strip')) return;
+        if (target.closest('.layer-color-btn, .layer-lock-btn, .layer-vis-btn')) return;
 
         const row = target.closest('.layer-item');
         if (!row || row.parentNode !== layerStack) return;
@@ -3179,8 +3186,6 @@ function bindLayerStackDrag(app, layerStack) {
             layerStack.querySelectorAll('.layer-item').forEach((el) => {
                 el.classList.remove('layer-dragging', 'layer-drop-before', 'layer-drop-after');
             });
-            const strip = document.getElementById('layer-version-strip');
-            if (strip) strip.classList.remove('lv-drag-hidden');
         };
 
         const onMove = (ev) => {
@@ -3191,8 +3196,6 @@ function bindLayerStackDrag(app, layerStack) {
                 state.active = true;
                 document.body.classList.add('is-layer-dragging');
                 state.row.classList.add('layer-dragging');
-                const strip = document.getElementById('layer-version-strip');
-                if (strip) strip.classList.add('lv-drag-hidden');
 
                 const rowEls = Array.from(layerStack.querySelectorAll('.layer-item'));
                 state.items = rowEls.map((el) => {

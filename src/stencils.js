@@ -1019,7 +1019,6 @@ export class StencilManager {
       pan: { ...engine.pan }
     });
     engine._clearStack(engine.redoStack);
-    this.app?.layerVersions?.markLayerDirty?.(layer);
     engine.refresh();
     if (engine.onDrawEnd) engine.onDrawEnd();
     this.app?._status?.(`STAMPED STENCIL: ${stencil.name}`);

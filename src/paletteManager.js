@@ -178,7 +178,6 @@ export class PaletteManager {
         this._groupCoords = null;
         this.storage = null;
         this.projectId = 'default';
-        this.giEngine = null;
         this._genCacheKey = '';
         this._genCacheRows = null;
 
@@ -188,15 +187,7 @@ export class PaletteManager {
         }
     }
 
-    setGiEngine(giEngine) {
-        this.giEngine = giEngine || null;
-        this._genCacheKey = '';
-    }
-
     getEffectiveHex(rawHex) {
-        if (this.giEngine && this.giEngine.isEnabled()) {
-            return this.giEngine.transformHex(rawHex);
-        }
         return rawHex;
     }
 
@@ -785,15 +776,13 @@ export class PaletteManager {
     _computeGenerateCacheKey(mode) {
         const c = this.baseColors.join(',');
         const locks = (this.config.locks || []).map(v => (v ? '1' : '0')).join('');
-        const giOn = !!(this.giEngine && this.giEngine.isEnabled());
-        const giSig = giOn ? (this.giEngine._cacheSig || 'on') : 'off';
         if (mode === 'physical') {
-            return `phys|${c}|${this.activeIndex}|${locks}|${giSig}`;
+            return `phys|${c}|${this.activeIndex}|${locks}`;
         }
         const rowsSig = (this.config.rows || [])
             .map(r => (r.enabled ? `${r.type}:${r.cols || 6}:${r.hShift || 0}:${r.sShift || 0}:${r.lShift || 0}` : 'x'))
             .join(';');
-        return `dig|${c}|${this.activeIndex}|${locks}|${this.config.mixSpace || 'ryb'}|${this.config.wheelSpace || 'ryb'}|${rowsSig}|${giSig}`;
+        return `dig|${c}|${this.activeIndex}|${locks}|${this.config.mixSpace || 'ryb'}|${this.config.wheelSpace || 'ryb'}|${rowsSig}`;
     }
 
     generate(modeOverride = null) {

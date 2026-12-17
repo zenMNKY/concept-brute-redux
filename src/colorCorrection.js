@@ -6,11 +6,6 @@ import {
   captureLayerSnapshot,
   releaseBackupCanvas
 } from './engine/backupPool.js';
-import {
-  getSharedGiEngine,
-  applyGiToRgb01,
-  computeGiCurveTransfer
-} from './giEngine.js';
 
 // ==================== FAST sRGB <-> LINEAR & OKLAB/OKLCH MATH ====================
 
@@ -163,12 +158,6 @@ export const COLOR_CORRECTION_SPACES = {
       { id: 'g',      label: 'GREEN',  bipolar: false, accent: '#4ade80', minLabel: '0', maxLabel: '255', desc: 'Green sRGB channel.' },
       { id: 'b',      label: 'BLUE',   bipolar: false, accent: '#60a5fa', minLabel: '0', maxLabel: '255', desc: 'Blue sRGB channel.' }
     ]
-  },
-  gi: {
-    id: 'gi',
-    label: 'GI',
-    hint: 'Skybox Global Illumination atmospheric color grading or transfer to curves.',
-    channels: []
   }
 };
 
@@ -190,7 +179,6 @@ export function createDefaultCurvesMap() {
 }
 
 export function createDefaultColorAdjustState() {
-  const giEngine = getSharedGiEngine();
   return {
     activeSpace: 'oklch',
     activeChannels: {
@@ -212,14 +200,6 @@ export function createDefaultColorAdjustState() {
       hueShift: 0,       // -180 .. +180 deg (value-locked OKLCH)
       chromaBleed: 0     // -100 .. +100 (purity-driven warmth & pigment bleed)
     },
-    gi: {
-      enabled: false,
-      skyboxId: giEngine?.activeSkyboxId || 'scarlet_rot',
-      strength: giEngine?.strength ?? 80,
-      haze: giEngine?.haze ?? 35,
-      sunInfluence: giEngine?.sunInfluence ?? 65,
-      chromaClamp: giEngine?.chromaClamp ?? 60
-    },
     bwMode: false
   };
 }
@@ -234,9 +214,6 @@ export function isCurveModified(pts, bipolar) {
 }
 
 export function isSpaceModified(state, spaceId) {
-  if (spaceId === 'gi') {
-    return Boolean(state?.gi?.enabled && (Number(state?.gi?.strength) || 0) > 0);
-  }
   const sp = COLOR_CORRECTION_SPACES[spaceId];
   if (!sp || !state?.curves?.[spaceId]) return false;
   for (let i = 0; i < sp.channels.length; i++) {
@@ -249,7 +226,6 @@ export function isSpaceModified(state, spaceId) {
 export function isDefaultColorAdjustState(state) {
   if (!state) return true;
   if (state.bwMode) return false;
-  if (state.gi?.enabled && (Number(state.gi?.strength) || 0) > 0) return false;
   const s = state.sliders || {};
   if (
     Math.abs(s.exposure || 0) > 0.01 ||
@@ -528,24 +504,6 @@ export function compileColorAdjustState(state, levelsConfig = null) {
     }
   };
 
-  let giConfig = null;
-  if (st.gi?.enabled && (Number(st.gi.strength) || 0) > 0) {
-    const giEngine = getSharedGiEngine();
-    const sky = giEngine?.getSkyboxById?.(st.gi.skyboxId) || giEngine?.getActiveSkybox?.();
-    if (sky) {
-      giConfig = {
-        stats: sky.stats || sky.fallback,
-        params: {
-          strength: st.gi.strength ?? 80,
-          haze: st.gi.haze ?? 35,
-          sunInfluence: st.gi.sunInfluence ?? 65,
-          chromaClamp: st.gi.chromaClamp ?? 60,
-          cameraExposureEV: giEngine?.cameraExposureEV || 0
-        }
-      };
-    }
-  }
-
   return {
     hasLevels,
     levelsLutR,
@@ -553,7 +511,6 @@ export function compileColorAdjustState(state, levelsConfig = null) {
     levelsLutB,
     levelsBW,
     luts,
-    giConfig,
     exposureGain: Math.pow(2, Number(s.exposure) || 0),
     hasExposure: Math.abs(Number(s.exposure) || 0) > 0.005,
     hdrRolloff: clamp01((Number(s.hdrRolloff) ?? 35) / 100),
@@ -741,13 +698,6 @@ export function evaluatePerceptualPixel(r255, g255, b255, c, outRgb255) {
   let sR = clamp01(linToSrgb(_linTmp[0]));
   let sG = clamp01(linToSrgb(_linTmp[1]));
   let sB = clamp01(linToSrgb(_linTmp[2]));
-
-  if (c.giConfig && c.giConfig.stats) {
-    const giOut = applyGiToRgb01(sR, sG, sB, c.giConfig.stats, c.giConfig.params);
-    sR = giOut[0];
-    sG = giOut[1];
-    sB = giOut[2];
-  }
 
   outRgb255[0] = Math.round(sR * 255);
   outRgb255[1] = Math.round(sG * 255);
@@ -1302,7 +1252,6 @@ export function mountPainterlyControlsUI({
   state,
   spaceTabsEl,
   channelPillsEl,
-  giSubpaneEl,
   presetsEl,
   slidersEl,
   curveCanvas,
@@ -1336,12 +1285,8 @@ export function mountPainterlyControlsUI({
         state.activeSpace = sp.id;
         syncSpaceVisibility();
         renderSpaceTabs();
-        if (sp.id === 'gi') {
-          renderGiSubpane();
-        } else {
-          renderChannelPills();
-          curveEditor.draw();
-        }
+        renderChannelPills();
+        curveEditor.draw();
       };
       spaceTabsEl.appendChild(btn);
     });
@@ -1361,176 +1306,6 @@ export function mountPainterlyControlsUI({
   };
 
   const syncSpaceVisibility = () => {
-    const isGi = state.activeSpace === 'gi';
-    if (giSubpaneEl) giSubpaneEl.classList.toggle('hidden', !isGi);
-    if (channelPillsEl) channelPillsEl.classList.toggle('hidden', isGi);
-    if (curveCanvas) curveCanvas.classList.toggle('hidden', isGi);
-    if (readoutEl) readoutEl.classList.toggle('hidden', isGi);
-    if (btnResetCurve) btnResetCurve.classList.toggle('hidden', isGi);
-    if (presetsEl) presetsEl.classList.toggle('hidden', isGi);
-  };
-
-  const renderGiSubpane = () => {
-    if (!giSubpaneEl) return;
-    const giEngine = getSharedGiEngine();
-    const skyboxes = giEngine ? giEngine.getAllSkyboxes() : [];
-    if (!state.gi) {
-      state.gi = {
-        enabled: false,
-        skyboxId: giEngine?.activeSkyboxId || 'scarlet_rot',
-        strength: giEngine?.strength ?? 80,
-        haze: giEngine?.haze ?? 35,
-        sunInfluence: giEngine?.sunInfluence ?? 65,
-        chromaClamp: giEngine?.chromaClamp ?? 60
-      };
-    }
-    const activeSky = skyboxes.find(s => s.id === state.gi.skyboxId) || skyboxes[0];
-    if (activeSky) state.gi.skyboxId = activeSky.id;
-
-    giSubpaneEl.innerHTML = '';
-
-    // 1. Enable GI toggle row
-    const enRow = document.createElement('div');
-    enRow.className = 'settings-row';
-    enRow.style.margin = '0';
-    enRow.innerHTML = `
-      <label class="settings-label" style="font-size:8px; margin:0;">IMAGE GI GRADING (3D LUT)</label>
-      <div class="checkbox-wrapper">
-        <input type="checkbox" class="settings-input-check">
-        <span class="checkbox-custom"></span>
-      </div>
-    `;
-    const enChk = enRow.querySelector('input');
-    enChk.checked = !!state.gi.enabled;
-    enChk.onchange = (e) => {
-      state.gi.enabled = !!e.target.checked;
-      refreshSpaceDots();
-      if (onChange) onChange({ dragging: false });
-    };
-    giSubpaneEl.appendChild(enRow);
-
-    // 2. Skybox preset selector + color strip preview
-    const skyWrap = document.createElement('div');
-    skyWrap.className = 'cc-gi-sky-row';
-    const select = document.createElement('select');
-    select.className = 'cc-gi-select';
-    skyboxes.forEach(sb => {
-      const opt = document.createElement('option');
-      opt.value = sb.id;
-      opt.textContent = `${sb.num}. ${sb.name}`;
-      if (sb.id === state.gi.skyboxId) opt.selected = true;
-      select.appendChild(opt);
-    });
-    const chips = document.createElement('div');
-    chips.className = 'cc-gi-chips';
-    const updateChips = (sb) => {
-      chips.innerHTML = '';
-      const arr = sb?.stats?.swatches || sb?.fallback?.swatches || ['#ccc', '#888', '#555', '#222'];
-      arr.forEach(hex => {
-        const sp = document.createElement('span');
-        sp.style.background = hex;
-        chips.appendChild(sp);
-      });
-    };
-    updateChips(activeSky);
-
-    select.onchange = () => {
-      state.gi.skyboxId = select.value;
-      state.gi.enabled = true;
-      enChk.checked = true;
-      const picked = skyboxes.find(s => s.id === select.value);
-      updateChips(picked);
-      refreshSpaceDots();
-      if (onChange) onChange({ dragging: false });
-    };
-    skyWrap.appendChild(select);
-    skyWrap.appendChild(chips);
-    giSubpaneEl.appendChild(skyWrap);
-
-    // 3. GI parameter sliders
-    const giSliderDefs = [
-      { key: 'strength', label: 'GI STRENGTH', val: state.gi.strength ?? 80 },
-      { key: 'haze', label: 'ATMOSPHERE HAZE', val: state.gi.haze ?? 35 },
-      { key: 'sunInfluence', label: 'SUNLIGHT INFLUENCE', val: state.gi.sunInfluence ?? 65 },
-      { key: 'chromaClamp', label: 'CHROMA CLAMP', val: state.gi.chromaClamp ?? 60 }
-    ];
-    giSliderDefs.forEach(def => {
-      const grp = document.createElement('div');
-      grp.className = 'settings-group';
-      grp.style.marginTop = '2px';
-      const hdr = document.createElement('div');
-      hdr.style.display = 'flex';
-      hdr.style.justifyContent = 'space-between';
-      hdr.style.fontSize = '8px';
-      hdr.style.fontWeight = '900';
-      const lbl = document.createElement('span');
-      lbl.textContent = def.label;
-      const valEl = document.createElement('span');
-      valEl.style.fontFamily = 'monospace';
-      valEl.textContent = `${Math.round(def.val)}%`;
-      hdr.append(lbl, valEl);
-
-      const inp = document.createElement('input');
-      inp.type = 'range';
-      inp.min = '0';
-      inp.max = '100';
-      inp.value = String(Math.round(def.val));
-      inp.className = 'minimal-range';
-      inp.style.width = '100%';
-      inp.oninput = () => {
-        const v = Number(inp.value) || 0;
-        state.gi[def.key] = v;
-        if (!state.gi.enabled) {
-          state.gi.enabled = true;
-          enChk.checked = true;
-        }
-        valEl.textContent = `${Math.round(v)}%`;
-        refreshSpaceDots();
-        if (onChange) onChange({ dragging: true });
-      };
-      inp.onchange = () => {
-        if (onChange) onChange({ dragging: false });
-      };
-      grp.append(hdr, inp);
-      giSubpaneEl.appendChild(grp);
-    });
-
-    // 4. Option 2: Transfer active GI environment grade into editable Painterly/OKLab/OKLCH Curves!
-    const actRow = document.createElement('div');
-    actRow.className = 'cc-gi-actions';
-    const btnTransfer = document.createElement('button');
-    btnTransfer.type = 'button';
-    btnTransfer.className = 'brutal-btn full-width';
-    btnTransfer.style.fontSize = '8px';
-    btnTransfer.style.padding = '5px 6px';
-    btnTransfer.style.fontWeight = '900';
-    btnTransfer.textContent = 'TRANSFER TO CURVES';
-    btnTransfer.title = 'Convert active skybox GI transformation into editable OKLab/OKLCH curves & sliders';
-    btnTransfer.onclick = () => {
-      const sb = skyboxes.find(s => s.id === state.gi.skyboxId) || activeSky;
-      if (!sb) return;
-      const transfer = computeGiCurveTransfer(sb.stats || sb.fallback, {
-        strength: state.gi.strength,
-        haze: state.gi.haze,
-        sunInfluence: state.gi.sunInfluence,
-        chromaClamp: state.gi.chromaClamp,
-        cameraExposureEV: giEngine?.cameraExposureEV || 0
-      });
-      state.curves.oklch.l = transfer.lPts.map(p => ({ ...p }));
-      state.curves.oklab.a = transfer.aPts.map(p => ({ ...p }));
-      state.curves.oklab.b = transfer.bPts.map(p => ({ ...p }));
-      state.sliders.chroma = transfer.sliders.chroma;
-      state.sliders.shadowTemp = transfer.sliders.shadowTemp;
-      state.sliders.highlightTemp = transfer.sliders.highlightTemp;
-      state.sliders.exposure = transfer.sliders.exposure;
-      state.gi.enabled = false;
-      state.activeSpace = 'oklab';
-      state.activeChannels.oklab = 'temp';
-      syncUIFromState();
-      if (onChange) onChange({ dragging: false });
-    };
-    actRow.appendChild(btnTransfer);
-    giSubpaneEl.appendChild(actRow);
   };
 
   const renderChannelPills = () => {
@@ -1566,7 +1341,6 @@ export function mountPainterlyControlsUI({
       btn.onclick = () => {
         const next = preset.apply();
         Object.assign(state.sliders, next.sliders);
-        state.gi = { ...next.gi };
         state.activeSpace = next.activeSpace;
         state.activeChannels = { ...next.activeChannels };
         state.bwMode = next.bwMode;
@@ -1672,12 +1446,8 @@ export function mountPainterlyControlsUI({
   const syncUIFromState = () => {
     syncSpaceVisibility();
     renderSpaceTabs();
-    if (state.activeSpace === 'gi') {
-      renderGiSubpane();
-    } else {
-      renderChannelPills();
-      curveEditor.draw();
-    }
+    renderChannelPills();
+    curveEditor.draw();
     if (refs.bwCheck) refs.bwCheck.checked = !!state.bwMode;
     PAINTERLY_SLIDER_DEFS.forEach(def => {
       const v = state.sliders[def.key];
@@ -1700,7 +1470,6 @@ export function mountPainterlyControlsUI({
       state.activeChannels = { ...fresh.activeChannels };
       state.curves = fresh.curves;
       state.sliders = { ...fresh.sliders };
-      state.gi = { ...fresh.gi };
       state.bwMode = false;
       syncUIFromState();
       if (onChange) onChange({ dragging: false });
@@ -1767,7 +1536,6 @@ export class LayerColorController {
     this.ui = mountPainterlyControlsUI({
       state: this.state,
       spaceTabsEl: document.getElementById('layer-cc-space-tabs'),
-      giSubpaneEl: document.getElementById('layer-cc-gi-subpane'),
       channelPillsEl: document.getElementById('layer-cc-channel-pills'),
       presetsEl: document.getElementById('layer-cc-presets'),
       slidersEl: document.getElementById('layer-cc-sliders'),
@@ -1896,7 +1664,6 @@ export class LayerColorController {
     this.state.activeChannels = { ...fresh.activeChannels };
     this.state.curves = fresh.curves;
     this.state.sliders = { ...fresh.sliders };
-    this.state.gi = { ...fresh.gi };
     this.state.bwMode = false;
     this.ui.syncUIFromState();
 
@@ -2115,7 +1882,6 @@ export class LayerColorController {
 
     this._cleanupSession();
     this.engine.refresh?.();
-    this.app?.layerVersions?.markLayerDirty?.(layer);
     this.app._status?.(`COLOR APPLIED TO PAINT ${layer}`);
     if (this.app.autosaveEnabled) this.app._triggerAutoSave?.();
   }

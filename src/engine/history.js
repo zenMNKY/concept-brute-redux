@@ -195,12 +195,6 @@ export function undo() {
           oilSolver.restorePassiveSnapshot(this, action.oilPassive, action.oilLayer);
       }
 
-      if (action.type === 'layer_version_change' && action.layerVersionSnapshot && this.app?.layerVersions) {
-          redoAction.layerIndex = action.layerIndex;
-          redoAction.layerVersionSnapshot = this.app.layerVersions.captureHistorySnapshot(action.layerIndex || action.layerVersionSnapshot.layerIndex);
-          this.app.layerVersions.applyHistorySnapshot(action.layerVersionSnapshot);
-      }
-
       // Restore Selection/Transform state
       if (action.type === 'selection') {
           sumiSolver?.onSelectionWillChange?.(this);
@@ -236,27 +230,7 @@ export function undo() {
   this._updateSelectionPreview();
   this.refresh();
   this._status('UNDO');
-  if (action.type === 'layer_version_change') {
-      this._suppressLayerVersionSync = true;
-      try {
-          if (this.onDrawEnd) this.onDrawEnd();
-      } finally {
-          this._suppressLayerVersionSync = false;
-      }
-  } else {
-      if (this.app?.layerVersions && action.type !== 'reference_change') {
-          const touchedLayers = new Set();
-          if (action.chunks) {
-              action.chunks.forEach((data) => {
-                  if (data && data.layer > 0) touchedLayers.add(data.layer);
-              });
-          }
-          if (action.sumiLayer > 0) touchedLayers.add(action.sumiLayer);
-          if (action.oilLayer > 0) touchedLayers.add(action.oilLayer);
-          touchedLayers.forEach((l) => this.app.layerVersions.markLayerDirty?.(l));
-      }
-      if (this.onDrawEnd) this.onDrawEnd();
-  }
+  if (this.onDrawEnd) this.onDrawEnd();
 }
 
 export function redo() {
@@ -363,12 +337,6 @@ export function redo() {
           oilSolver.restorePassiveSnapshot(this, action.oilPassive, action.oilLayer);
       }
 
-      if (action.type === 'layer_version_change' && action.layerVersionSnapshot && this.app?.layerVersions) {
-          undoAction.layerIndex = action.layerIndex;
-          undoAction.layerVersionSnapshot = this.app.layerVersions.captureHistorySnapshot(action.layerIndex || action.layerVersionSnapshot.layerIndex);
-          this.app.layerVersions.applyHistorySnapshot(action.layerVersionSnapshot);
-      }
-
       if (action.type === 'selection') {
           sumiSolver?.onSelectionWillChange?.(this);
           this.activeSelectionPath = cloneSelectionPath(action.path);
@@ -400,27 +368,7 @@ export function redo() {
   this._updateSelectionPreview();
   this.refresh();
   this._status('REDO');
-  if (action.type === 'layer_version_change') {
-      this._suppressLayerVersionSync = true;
-      try {
-          if (this.onDrawEnd) this.onDrawEnd();
-      } finally {
-          this._suppressLayerVersionSync = false;
-      }
-  } else {
-      if (this.app?.layerVersions && action.type !== 'reference_change') {
-          const touchedLayers = new Set();
-          if (action.chunks) {
-              action.chunks.forEach((data) => {
-                  if (data && data.layer > 0) touchedLayers.add(data.layer);
-              });
-          }
-          if (action.sumiLayer > 0) touchedLayers.add(action.sumiLayer);
-          if (action.oilLayer > 0) touchedLayers.add(action.oilLayer);
-          touchedLayers.forEach((l) => this.app.layerVersions.markLayerDirty?.(l));
-      }
-      if (this.onDrawEnd) this.onDrawEnd();
-  }
+  if (this.onDrawEnd) this.onDrawEnd();
 }
 
 // -------------------------------------------------------------

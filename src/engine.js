@@ -1237,7 +1237,7 @@ export class Engine {
   _initEvents() {
     const isUiElement = (el) => {
         if (!(el instanceof Element)) return false;
-        return Boolean(el.closest('.ui-panel, .tool-btn, .brutal-btn, .dots-btn, #top-bar, #top-bar-ref, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, .brutal-range, button, input, select, textarea, #recording-selection-box, .rec-handle, #modal-new-project, #modal-project-details, #project-context-menu, #modal-export, #modal-ref-editor, #modal-surface-creator, #modal-color-studio, #modal-layer-color, #modal-layer-branches, #modal-camera-editor'));
+        return Boolean(el.closest('.ui-panel, .tool-btn, .brutal-btn, .dots-btn, #top-bar, #top-bar-ref, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, .brutal-range, button, input, select, textarea, #recording-selection-box, .rec-handle, #modal-new-project, #modal-project-details, #project-context-menu, #modal-export, #modal-ref-editor, #modal-surface-creator, #modal-color-studio, #modal-layer-color, #modal-camera-editor'));
     };
 
     const countTouchPointers = () => {
@@ -3090,7 +3090,7 @@ export class Engine {
 
               ctx.setLineDash([5, 5]);
               ctx.lineWidth = 2;
-              ctx.strokeStyle = '#3b82f6';
+              ctx.strokeStyle = '#0071BD';
               ctx.lineDashOffset = -dashOff;
               ctx.strokeRect(sx, sy, sw, sh);
 
@@ -3117,7 +3117,7 @@ export class Engine {
                   ctx.lineCap = 'butt';
                   ctx.lineJoin = 'round';
                   ctx.setLineDash([5, 5]);
-                  ctx.strokeStyle = '#3b82f6';
+                  ctx.strokeStyle = '#0071BD';
                   ctx.lineDashOffset = -dashOff;
                   ctx.stroke(this._cachedSelectionPath2D);
 
@@ -3135,9 +3135,9 @@ export class Engine {
               const isAdditive = strokeMode === 'add' || (strokeMode === undefined && this.keys['shift']);
               const isSubtractive = strokeMode === 'subtract' || (strokeMode === undefined && this.keys['alt']);
 
-              let dragColor = '#3b82f6';
+              let dragColor = '#0071BD';
               if (isSubtractive) {
-                  dragColor = '#ef4444';
+                  dragColor = '#F15B85';
               } else if (isAdditive) {
                   dragColor = '#10b981';
               }
@@ -4554,7 +4554,7 @@ export class Engine {
         } else {
             h = s / 2;
             bgColor = 'transparent';
-            border = this.brush.type === TOOLS.ERASER ? '2px solid #ff4444' : '2px solid #3b82f6';
+            border = this.brush.type === TOOLS.ERASER ? '2px solid #F15B85' : '2px solid #0071BD';
         }
     } else if (this.brush.type === TOOLS.REF_MOVE) {
         w = 24;
@@ -4577,13 +4577,13 @@ export class Engine {
             border = '2px solid #ffff00';
             overlayMode = 'lasso-move';
         } else if (isSub) {
-            border = '2px solid #ef4444';
+            border = '2px solid #F15B85';
             overlayMode = 'lasso-sub';
         } else if (isAdd) {
             border = '2px solid #10b981';
             overlayMode = 'lasso-add';
         } else if (selectionSettings.subtool === 'wand') {
-            border = '2px solid #3b82f6';
+            border = '2px solid #0071BD';
             overlayMode = 'lasso-wand';
         } else if (selectionSettings.subtool === 'color') {
             border = '2px solid #a855f7';
@@ -6439,7 +6439,6 @@ export class Engine {
       });
       clearSumiPassiveArchive(this, index);
       clearOilPassiveArchive(this, index);
-      this.app?.layerVersions?.markLayerDirty?.(index);
       this._status(`LAYER ${index} CLEARED`);
       if (this.onDrawEnd) this.onDrawEnd();
   }
@@ -6455,7 +6454,6 @@ export class Engine {
     });
     clearSumiPassiveArchive(this, null);
     clearOilPassiveArchive(this, null);
-    this.app?.layerVersions?.markAllLayersDirty?.();
     if (this.onDrawEnd) this.onDrawEnd();
   }
 

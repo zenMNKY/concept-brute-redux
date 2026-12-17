@@ -408,7 +408,6 @@ export class ImgHandler {
     this.painterlyUi = mountPainterlyControlsUI({
       state: this.painterlyState,
       spaceTabsEl: document.getElementById('ref-cc-space-tabs'),
-      giSubpaneEl: document.getElementById('ref-cc-gi-subpane'),
       channelPillsEl: document.getElementById('ref-cc-channel-pills'),
       presetsEl: document.getElementById('ref-cc-presets'),
       slidersEl: document.getElementById('ref-cc-sliders'),
