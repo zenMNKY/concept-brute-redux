@@ -268,6 +268,7 @@
       <div id="canvas-container" tabindex="0">
         <canvas id="fluid-canvas" class="hidden" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index:10000; cursor: crosshair;"></canvas>
         <div id="brush-cursor"></div>
+        <div id="longpress-crosshair" class="hidden"><div class="lpc-ring"></div><div class="lpc-dot"></div><div class="lpc-stem"></div></div>
         <div id="brush-crosshair">
           <div class="cross-h"></div>
           <div class="cross-v"></div>
@@ -282,30 +283,6 @@
               <button id="btn-open-color-settings" type="button" class="mini-btn" title="Color settings" aria-label="Open color settings"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.4" fill="#333333"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.4" fill="#333333"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2.4" fill="#333333"/></svg></button>
               <button id="btn-toggle-texture" class="shortcut-toggle-btn" title="Toggle Texture Reveal Mode" aria-label="Toggle Texture Reveal Mode"></button>
               <button id="current-color-preview" type="button" title="Color cube — Click to open the color cube" aria-label="Toggle color cube"></button>
-            </div>
-          </div>
-          
-          <!-- COLOR CUBE POPUP (opened from the colour box in the header) -->
-          <div id="color-cube-popup" class="hidden">
-            <div class="color-cube-head">
-              <span>COLOR CUBE</span>
-              <button id="btn-close-color-cube" type="button" class="mini-btn" title="Close color cube">X</button>
-            </div>
-            <div id="color-cube-body">
-<div id="color-picker-square-wrap">
-                    <div id="sv-classic-wrap">
-                        <div id="sv-picker">
-                           <div class="sv-cursor"></div>
-                        </div>
-                        <input type="range" id="hue-slider" min="0" max="360" value="0">
-                    </div>
-                    <div id="oklch-picker-wrap" class="hidden">
-                        <canvas id="oklch-2d-canvas" width="360" height="300"></canvas>
-                        <div id="oklch-1d-track" class="oklch-1d-track" title="OKLCH Lightness (0% - 100%)">
-                            <div id="oklch-1d-thumb" class="oklch-1d-thumb"></div>
-                        </div>
-                    </div>
-                </div>
             </div>
           </div>
           
@@ -350,6 +327,29 @@
                 <input type="text" id="palette-hex-input" maxlength="7" value="#B91C1C" spellcheck="false" title="Active Color Hex">
                 <button id="btn-copy-hex" class="mini-btn" type="button" title="Copy hex code">COPY</button>
              </div>
+          </div>
+        </div>
+
+        <div id="panel-color-cube" class="ui-panel hidden">
+          <div id="handle-color-cube" class="panel-handle">
+            <span class="panel-title">COLOR CUBE</span>
+            <button id="btn-close-color-cube" type="button" class="mini-btn" title="Close color cube">X</button>
+          </div>
+          <div id="color-cube-body">
+<div id="color-picker-square-wrap">
+                    <div id="sv-classic-wrap">
+                        <div id="sv-picker">
+                           <div class="sv-cursor"></div>
+                        </div>
+                        <input type="range" id="hue-slider" min="0" max="360" value="0">
+                    </div>
+                    <div id="oklch-picker-wrap" class="hidden">
+                        <canvas id="oklch-2d-canvas" width="360" height="300"></canvas>
+                        <div id="oklch-1d-track" class="oklch-1d-track" title="OKLCH Lightness (0% - 100%)">
+                            <div id="oklch-1d-thumb" class="oklch-1d-thumb"></div>
+                        </div>
+                    </div>
+                </div>
           </div>
         </div>
 
@@ -666,12 +666,11 @@
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Layers" aria-label="Minimize or expand Layers window">_</button>
             <span class="panel-title">LAYERS</span>
             <div style="display: flex; align-items: center; gap: 6px;">
-              <button id="btn-toggle-shortcuts" class="shortcut-toggle-btn" title="Toggle Touch Toolkit" aria-label="Toggle Touch Toolkit"></button>
-              <button id="btn-merge-layers" type="button" class="mini-btn" title="Merge all paint layers into the bottom paint layer">MERGE</button>
               <div id="status" class="status-indicator">READY</div>
             </div>
           </div>
           
+          <div class="layer-merge-row"><button id="btn-merge-layers" type="button" class="mini-btn" title="Merge all paint layers into the bottom paint layer">MERGE</button></div>
           <div id="layer-stack"></div>
           
           <!-- ZOOM UI AT BOTTOM OF LAYERS PANEL -->
@@ -902,31 +901,22 @@
         </div>
 
         <!-- TOUCH TOOLKIT PANEL -->
-        <div id="panel-touch-shortcuts" class="ui-panel hidden" style="width: 144px;">
+        <div id="panel-touch-shortcuts" class="ui-panel hidden" style="width: auto;">
           <div id="handle-touch-shortcuts" class="panel-handle">
             <span class="panel-title">TOUCH KIT</span>
             <button id="btn-close-shortcuts" class="mini-btn">X</button>
           </div>
-          <div class="panel-content" style="padding: 8px; display: flex; gap: 8px;">
-            <!-- Column 1: Actions & Size -->
-            <div style="display: flex; flex-direction: column; gap: 4px; width: 56px; flex-shrink: 0;">
-              <button id="btn-touch-undo" class="brutal-btn" style="height: 36px; padding: 0;" title="Undo">↶</button>
-              <button id="btn-touch-redo" class="brutal-btn" style="height: 36px; padding: 0;" title="Redo">↷</button>
-              <button id="btn-touch-picker" class="brutal-btn" style="height: 72px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;" title="Eyedropper">
-                <span style="font-size: 16px;">💧</span>
-                <span style="font-size: 7px; font-weight: 900;">PICKER</span>
-              </button>
-              <button id="btn-touch-size-down" class="brutal-btn" style="height: 36px; font-weight: 900;" title="Decrease Size">-</button>
-              <button id="btn-touch-size-up" class="brutal-btn" style="height: 36px; font-weight: 900;" title="Increase Size">+</button>
+          <div class="panel-content touch-kit-content">
+            <div class="touch-kit-row">
+              <button id="btn-touch-size-down" class="brutal-btn" style="height: 32px; padding: 0;" title="Decrease Size">-</button>
+              <button id="btn-touch-size-up" class="brutal-btn" style="height: 32px; padding: 0;" title="Increase Size">+</button>
+              <button id="btn-touch-transform" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Transform">TRAN</button>
+              <button id="btn-touch-apply" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Apply">APPLY</button>
             </div>
-
-            <!-- Column 2: Transforms -->
-            <div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; width: 56px;">
-              <button id="btn-touch-transform" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Transform">TRAN</button>
-              <button id="btn-touch-apply" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Apply">APPLY</button>
-              <button id="btn-touch-deselect" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Deselect">DESEL</button>
-              <button id="btn-touch-mirror" class="brutal-btn" style="height: 40px; font-size: 8px;" title="Mirror (B)">MIRR</button>
-              <button id="btn-touch-delete" class="brutal-btn" style="height: 40px; font-size: 8px; background-color: #F15B85; color: white;" title="Delete">DEL</button>
+            <div class="touch-kit-row">
+              <button id="btn-touch-deselect" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Deselect">DESEL</button>
+              <button id="btn-touch-mirror" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Mirror (B)">MIRR</button>
+              <button id="btn-touch-delete" class="brutal-btn" style="height: 32px; font-size: 8px; background-color: #F15B85; color: white;" title="Delete">DEL</button>
             </div>
           </div>
         </div>
@@ -960,6 +950,16 @@
                         <span id="settings-ui-scale-val" style="font-size: 9px; font-weight: 900;">100%</span>
                      </div>
                      <input type="range" id="settings-ui-scale" min="50" max="150" step="5" value="100" class="minimal-range" style="width: 100%;" title="Scales toolbars and windows (50% - 150%). Painting canvas is unaffected.">
+                  </div>
+                  <div class="settings-group">
+                     <div class="settings-row" style="display: flex; justify-content: space-between; align-items: center;">
+                        <label class="settings-label" style="margin: 0;">LONG-PRESS EYEDROPPER</label>
+                        <div class="checkbox-wrapper">
+                           <input type="checkbox" id="settings-longpress-picker" class="settings-input-check">
+                           <span class="checkbox-custom"></span>
+                        </div>
+                     </div>
+                     <div style="font-size: 8px; opacity: 0.72; margin-top: 4px; line-height: 1.35;">Touch/pen: hold still on the canvas and color is picked at a crosshair offset above your finger.</div>
                   </div>
                   <div class="settings-category" id="cat-general-surface">
                      <div class="category-header"><span>SURFACE / PAPER</span></div>

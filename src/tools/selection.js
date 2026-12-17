@@ -3144,6 +3144,7 @@ export function commitSelectionPolygon(engine, points, e = null) {
     bumpSelectionVersion(engine);
     engine._pushHistory({ type: 'selection', path: prevPath });
     engine.refresh();
+    engine.app?.showTouchKitAtSelection?.();
 }
 
 export function processLassoSelection(engine, e = null) {
@@ -3195,6 +3196,7 @@ function _commitSelectionMask(engine, maskSub, e = null) {
     bumpSelectionVersion(engine);
     engine._pushHistory({ type: 'selection', path: prevPath });
     engine.refresh();
+    engine.app?.showTouchKitAtSelection?.();
     return true;
 }
 
@@ -4044,6 +4046,7 @@ export function applySelection(engine) {
 
     engine._pushHistory(applyAction);
     engine.floatingSelection = null;
+    if (keptPath) { engine.app?.showTouchKitAtSelection?.(); } else { engine.app?.hideTouchKit?.(); }
     engine._gizmoDrag = null;
     engine.isDraggingPin = null;
     engine.transformHistory = [];

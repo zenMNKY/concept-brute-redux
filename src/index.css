@@ -7919,3 +7919,62 @@ select {
 .ref-top-actions .tool-btn { min-width: 24px; height: 24px; }
 .ref-top-actions .tool-btn svg { width: 10px; height: 10px; }
 .ref-top-actions .brutal-btn { height: 24px; padding: 0 7px; font-size: 8px; }
+
+/* Colour cube as its own floating window (separate from Colour window) */
+#panel-color-cube { width: 204px; right: 24px; bottom: 330px; z-index: 41; }
+#color-cube-body { padding: 6px; }
+
+/* MERGE row between Layers header and the layer stack */
+.layer-merge-row {
+    padding: 4px 8px;
+    border-bottom: 2px solid #111111;
+    display: flex;
+}
+.layer-merge-row .mini-btn { flex: 1; height: 20px; }
+
+/* Touch Kit: horizontal two-row layout */
+.touch-kit-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+}
+.touch-kit-row { display: flex; gap: 4px; }
+.touch-kit-row .brutal-btn { flex: 1; padding: 0 10px; white-space: nowrap; }
+
+/* Long-press eyedropper crosshair (offset above the finger) */
+#longpress-crosshair {
+    position: absolute;
+    width: 38px;
+    height: 96px;
+    pointer-events: none;
+    z-index: 1002;
+}
+.lpc-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 38px;
+    height: 38px;
+    border: 2px solid #0071BD;
+    border-radius: 50%;
+    background: rgba(0, 113, 189, 0.25);
+    box-sizing: border-box;
+}
+.lpc-dot {
+    position: absolute;
+    left: 17px;
+    top: 17px;
+    width: 4px;
+    height: 4px;
+    background: #ffffff;
+    border-radius: 50%;
+}
+.lpc-stem {
+    position: absolute;
+    left: 18px;
+    top: 38px;
+    width: 2px;
+    height: 37px;
+    background: #0071BD;
+}

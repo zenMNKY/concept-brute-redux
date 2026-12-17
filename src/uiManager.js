@@ -2011,20 +2011,6 @@ export function setupUI(app) {
     }
 
     // Touch Tools Execution Hooks
-    const btnTouchUndo = document.getElementById('btn-touch-undo');
-    if (btnTouchUndo) {
-        btnTouchUndo.onclick = () => {
-            if (app.engine) app.engine.undo();
-        };
-    }
-
-    const btnTouchRedo = document.getElementById('btn-touch-redo');
-    if (btnTouchRedo) {
-        btnTouchRedo.onclick = () => {
-            if (app.engine) app.engine.redo();
-        };
-    }
-
     const btnTouchTransform = document.getElementById('btn-touch-transform');
     if (btnTouchTransform) {
         btnTouchTransform.onclick = () => {
@@ -2080,16 +2066,134 @@ export function setupUI(app) {
         };
     }
 
-    const btnTouchPicker = document.getElementById('btn-touch-picker');
-    if (btnTouchPicker) {
-        btnTouchPicker.onclick = () => {
-            if (app.activeTool === TOOLS.PICKER) {
-                app.setTool(app.lastBrush || TOOLS.BRUSH);
-            } else {
-                app.setTool(TOOLS.PICKER);
-            }
+    // Touch Kit auto-popup: shown at the bottom of a fresh selection
+    app.showTouchKitAtSelection = () => {
+        const panel = document.getElementById('panel-touch-shortcuts');
+        const container = document.getElementById('canvas-container');
+        const eng = app.engine;
+        if (!panel || !container || !eng) return;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const eat = (x, y) => {
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
         };
+        if (eng.floatingSelection) {
+            const f = eng.floatingSelection;
+            eat(f.x, f.y);
+            eat(f.x + (f.width || 0), f.y + (f.height || 0));
+        }
+        if (eng.activeSelectionPath) {
+            for (const entry of eng.activeSelectionPath) {
+                if (entry.kind === 'mask') {
+                    eat(entry.x, entry.y);
+                    eat(entry.x + (entry.width || 0), entry.y + (entry.height || 0));
+                } else if (Array.isArray(entry.points)) {
+                    for (const p of entry.points) eat(p.x, p.y);
+                }
+            }
+        }
+        if (!Number.isFinite(minX)) return;
+        const bottom = eng._worldToScreen((minX + maxX) / 2, maxY);
+        panel.classList.remove('hidden');
+        const pw = panel.offsetWidth || 180;
+        const ph = panel.offsetHeight || 80;
+        const cw = container.clientWidth || window.innerWidth;
+        const ch = container.clientHeight || window.innerHeight;
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        panel.style.left = `${clamp(bottom.x - pw / 2, 4, Math.max(4, cw - pw - 4))}px`;
+        panel.style.top = `${clamp(bottom.y + 10, 4, Math.max(4, ch - ph - 4))}px`;
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
+    };
+    app.hideTouchKit = () => {
+        document.getElementById('panel-touch-shortcuts')?.classList.add('hidden');
+    };
+
+    // Long-press eyedropper (touch/pen): hold still, crosshair appears
+    // offset above the finger; release to pick that color.
+    const lpCrosshair = document.getElementById('longpress-crosshair');
+    const lpRing = lpCrosshair?.querySelector('.lpc-ring');
+    let lpEnabled = false;
+    try { lpEnabled = localStorage.getItem('longpress_picker') === '1'; } catch (_) {}
+    const lpCheckbox = document.getElementById('settings-longpress-picker');
+    if (lpCheckbox) {
+        lpCheckbox.checked = lpEnabled;
+        lpCheckbox.onchange = () => {
+            lpEnabled = lpCheckbox.checked;
+            try { localStorage.setItem('longpress_picker', lpEnabled ? '1' : '0'); } catch (_) {}
+            prefsSet('longpress_picker', lpEnabled ? '1' : '0');
+        };
+        prefsGet('longpress_picker').then((v) => {
+            if (v === null || v === undefined) return;
+            lpEnabled = (v === '1');
+            lpCheckbox.checked = lpEnabled;
+            try { localStorage.setItem('longpress_picker', v); } catch (_) {}
+        }).catch(() => {});
     }
+    const LP_OFFSET = 56, LP_DELAY = 450, LP_MOVE_TOL = 12;
+    let lpTimer = null, lpStart = null, lpPicking = false;
+    const lpPos = (clientX, clientY) => {
+        if (!lpCrosshair || !app.engine) return null;
+        const cont = document.getElementById('canvas-container');
+        const rect = cont?.getBoundingClientRect();
+        const color = app.engine.pickColor(clientX, clientY - LP_OFFSET);
+        if (rect) {
+            lpCrosshair.style.left = `${clientX - rect.left - 19}px`;
+            lpCrosshair.style.top = `${clientY - rect.top - LP_OFFSET - 19}px`;
+        }
+        if (lpRing && color) {
+            lpRing.style.borderColor = color;
+            lpRing.style.background = color;
+        }
+        return color;
+    };
+    const lpCleanup = (doPick) => {
+        if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+        const wasPicking = lpPicking;
+        const start = lpStart;
+        lpPicking = false;
+        lpStart = null;
+        lpCrosshair?.classList.add('hidden');
+        if (doPick && wasPicking && start && app.engine) {
+            const color = app.engine.pickColor(start.x, start.y - LP_OFFSET);
+            if (color && app.engine.onColorPicked) app.engine.onColorPicked(color);
+        }
+    };
+    window.addEventListener('pointerdown', (e) => {
+        if (!lpEnabled) return;
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+        const t = e.target;
+        if (!(t instanceof Element) || t.closest('.ui-panel, #top-bar, #top-bar-ref, .topbar-wrap, button, input, select, textarea')) return;
+        lpStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        if (lpTimer) clearTimeout(lpTimer);
+        lpTimer = setTimeout(() => {
+            lpTimer = null;
+            if (!lpStart || lpStart.id !== e.pointerId) return;
+            try { app.engine?._cancelStroke?.(); } catch (_) {}
+            lpPicking = true;
+            lpCrosshair?.classList.remove('hidden');
+            lpPos(lpStart.x, lpStart.y);
+            app._status?.('EYEDROPPER — RELEASE TO PICK');
+        }, LP_DELAY);
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+        if (!lpStart) return;
+        if (lpPicking) {
+            if (e.pointerId !== lpStart.id) return;
+            lpStart.x = e.clientX;
+            lpStart.y = e.clientY;
+            lpPos(e.clientX, e.clientY);
+        } else if (Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > LP_MOVE_TOL) {
+            if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+            lpStart = null;
+        }
+    }, true);
+    const lpEnd = (e) => { if (lpStart && e.pointerId === lpStart.id) lpCleanup(true); };
+    window.addEventListener('pointerup', lpEnd, true);
+    window.addEventListener('pointercancel', lpEnd, true);
 
     const touchBrushSize = document.getElementById('touch-brush-size');
     if (touchBrushSize) {

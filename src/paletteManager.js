@@ -1416,6 +1416,13 @@ export class PaletteStudio {
             this.app._makeDraggable(modal, handle);
         }
 
+        const cubePanel = document.getElementById('panel-color-cube');
+        const cubeHandle = document.getElementById('handle-color-cube');
+        if (cubePanel && cubeHandle && !this._cubeDragBound) {
+            this._cubeDragBound = true;
+            this.app._makeDraggable(cubePanel, cubeHandle);
+        }
+
         const openToggle = (e) => {
             if (e) {
                 e.preventDefault();
@@ -1526,11 +1533,27 @@ export class PaletteStudio {
     // Colour cube popup (the square picker + hue bar), opened from the
     // colour box in the Colour window header.
     toggleColorCube(force = null) {
-        const popup = document.getElementById('color-cube-popup');
+        const popup = document.getElementById('panel-color-cube');
         if (!popup) return;
         const show = (force !== null) ? !!force : popup.classList.contains('hidden');
         popup.classList.toggle('hidden', !show);
         if (show) {
+            if (!popup.dataset.positioned) {
+                const panel = document.getElementById('panel-color');
+                const container = document.getElementById('canvas-container');
+                const pr = panel?.getBoundingClientRect();
+                const cr = popup.getBoundingClientRect();
+                const contRect = container?.getBoundingClientRect();
+                if (pr && cr && contRect) {
+                    const left = Math.max(4, pr.left - contRect.left + (pr.width - cr.width));
+                    const top = Math.max(4, pr.top - contRect.top - cr.height - 8);
+                    popup.style.left = `${left}px`;
+                    popup.style.top = `${top}px`;
+                    popup.style.right = 'auto';
+                    popup.style.bottom = 'auto';
+                    popup.dataset.positioned = '1';
+                }
+            }
             this.syncColorUI(this.getActivePickerHex(), {});
         }
     }

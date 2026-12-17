@@ -3522,6 +3522,7 @@ export class Engine {
       this._updateSelectionPreview();
       this.refresh();
       if (this.onDrawEnd) this.onDrawEnd();
+      this.app?.showTouchKitAtSelection?.();
   }
 
   deleteSelection() {
@@ -5203,6 +5204,7 @@ export class Engine {
       this.activeSelectionPath = null;
       bumpSelectionVersion(this);
       this.floatingSelection = null;
+      this.app?.hideTouchKit?.();
       this._gizmoDrag = null;
       this.transformHistory = [];
       this.transformRedoHistory = [];

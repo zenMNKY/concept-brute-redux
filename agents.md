@@ -41,3 +41,13 @@ Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry
 3. Push: `git push`.
 
 Work on the `main` branch; the remote is `origin` (https://github.com/zenMNKY/concept-brute-redux).
+
+## Android APK download (after every successful build)
+
+This environment runs on the user's phone: `/storage/emulated/0/Download/` is mounted and writable. **After every successful CI build (compile), download the APK artifact to the phone's Download folder** by running:
+
+```bash
+scripts/download-apk.sh
+```
+
+This fetches the latest successful run's `concept-brute-apk-*` artifact via the GitHub API (token from `GH_TOKEN` or `~/.git-credentials`), unpacks it, and saves `Brute-run<run-id>-arm64-v8a.apk` plus `Brute-latest-arm64-v8a.apk` into `/storage/emulated/0/Download/`. Run it automatically once a build is confirmed green; report the saved path to the user. Optionally pass a specific run id: `scripts/download-apk.sh <run-id>`.
