@@ -217,6 +217,7 @@
           <button id="btn-clear" class="brutal-btn">Clear</button>
           <button id="btn-fullscreen" class="brutal-btn">Full</button>
         </div>
+        <div class="topbar-scroll-track" id="topbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-scroll-thumb"></div></div>
       </div>
 
       <!-- REFERENCE TOOLBAR (HIDDEN BY DEFAULT) -->
@@ -251,6 +252,7 @@
         </div>
         <div class="toolbar-divider"></div>
         <button id="btn-ref-delete" class="brutal-btn" style="background: #F15B85; color: white;">DELETE</button>
+        <div class="topbar-scroll-track" id="topbar-ref-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-ref-scroll-thumb"></div></div>
       </div>
 
       <!-- WORKSPACE -->
@@ -326,7 +328,7 @@
              <!-- HEX + STUDIO TRIGGER -->
              <div id="palette-hex-row">
                 <input type="text" id="palette-hex-input" maxlength="7" value="#B91C1C" spellcheck="false" title="Active Color Hex">
-                <button id="btn-open-color-studio" class="mini-btn" type="button" title="Open Color Space Studio">LAB</button>
+                <button id="btn-copy-hex" class="mini-btn" type="button" title="Copy hex code">COPY</button>
              </div>
           </div>
         </div>
@@ -354,8 +356,6 @@
               <button id="btn-ref-camera-toggle" type="button" class="gi-toggle-btn ref-camera-toggle-btn" aria-pressed="false" title="Toggle Camera Perspective Guides">OFF</button>
             </div>
             <div class="ref-bw-row">
-              <span class="ref-bw-lbl">VALUE CHECK</span>
-              <button id="btn-layer-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Convert active layer to grayscale (affects render, pick &amp; export)">LAYER B&amp;W</button>
               <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
             </div>
             <button id="ref-scroll-up" type="button" class="ref-scroll-edge hidden" title="Scroll references up" aria-label="Scroll references up">
@@ -2680,26 +2680,20 @@
 
                         <div class="cs-section-box">
                             <div class="cs-section-title">DOCKED COLOR SLIDERS (LEFT-RIGHT BARS)</div>
-                            <div style="font-size: 8px; opacity: 0.7; margin-bottom: 6px;">Check any color model below to immediately mount its live gradient sliders in the Color Palette window.</div>
+                            <div style="font-size: 8px; opacity: 0.7; margin-bottom: 6px;">Check any color model below to immediately mount its live gradient sliders in the Color window.</div>
                             <div id="cs-slider-pack-checks" class="cs-check-grid"></div>
                         </div>
 
                         <div class="cs-section-box">
                             <div class="cs-section-title">COLOR WINDOW</div>
                             <div class="settings-row" style="margin: 4px 0;">
-                                <label class="settings-label">SHOW HEX INPUT + LAB BTN</label>
+                                <label class="settings-label">SHOW HEX INPUT</label>
                                 <div class="checkbox-wrapper">
                                     <input type="checkbox" id="cs-chk-show-hex" checked class="settings-input-check">
                                     <span class="checkbox-custom"></span>
                                 </div>
                             </div>
-                            <div class="settings-group" style="margin-bottom: 6px;">
-                                <div style="display: flex; justify-content: space-between;">
-                                    <label class="settings-label">PALETTE WIDTH</label>
-                                    <span id="cs-panel-width-val" style="font-size: 9px; font-weight: 900;">204px</span>
-                                </div>
-                                <input type="range" id="cs-panel-width" min="176" max="340" step="4" value="204" class="brutal-range" style="width: 100%; height: 14px;">
-                            </div>
+                            
                         </div>
                     </div>
 

@@ -7793,3 +7793,32 @@ select {
     white-space: nowrap;
 }
 .ref-bw-btn { flex: 1; min-width: 0; }
+
+/* Top toolbar scrolling: custom bottom scrollbar is the ONLY scroll
+   affordance (touch/pen drag on the bar itself no longer scrolls it). */
+#top-bar, #top-bar-ref {
+    position: relative;
+    touch-action: none;
+    height: 36px;
+    padding-bottom: 5px;
+}
+.topbar-scroll-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.10);
+    z-index: 6;
+    touch-action: none;
+    cursor: pointer;
+}
+.topbar-scroll-thumb {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    min-width: 24px;
+    background: #8a8a8a;
+    touch-action: none;
+}
+.topbar-scroll-track:active .topbar-scroll-thumb { background: #bdbdbd; }

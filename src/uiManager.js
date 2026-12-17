@@ -22,9 +22,14 @@ export function setupUI(app) {
         }
         if (targetEl && targetEl.closest('button, [role="button"]')) {
             setTimeout(() => {
-                if (document.activeElement && document.activeElement !== document.body && document.activeElement.tagName !== 'SELECT' && document.activeElement.type !== 'range') {
-                    document.activeElement.blur();
-                }
+                const ae = document.activeElement;
+                if (!ae || ae === document.body || ae.tagName === 'SELECT') return;
+                // Never blur text-entry fields here: this fires ~50ms after a
+                // tap, which would instantly close e.g. the inline layer-rename
+                // input opened by that same tap.
+                const isTextEntry = ae.tagName === 'TEXTAREA' || ae.isContentEditable ||
+                    (ae.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'color', 'file'].includes(ae.type));
+                if (!isTextEntry && ae.type !== 'range') ae.blur();
             }, 50);
         }
     });
@@ -52,6 +57,11 @@ export function setupUI(app) {
             window.focus();
         }
     }, { capture: true });
+
+    // Custom bottom scrollbar for the top toolbars (the only way to scroll
+    // them: touch/pen drags on the bar itself are disabled via touch-action).
+    initTopbarScrollbar(document.getElementById('top-bar'), document.getElementById('topbar-scroll-track'), document.getElementById('topbar-scroll-thumb'));
+    initTopbarScrollbar(document.getElementById('top-bar-ref'), document.getElementById('topbar-ref-scroll-track'), document.getElementById('topbar-ref-scroll-thumb'));
 
     // Toolbar buttons
     document.getElementById('btn-brush').onclick = () => app.setTool(TOOLS.BRUSH);
@@ -3090,16 +3100,17 @@ function renderLayerStack(app) {
                 app.setLayer(i);
             }
         };
-        // Double-click / double-tap the layer name to rename it inline
-        let lastTapAt = 0;
+        // Double-click / double-tap the layer name to rename it inline.
+        // Tap state lives on the stack element so it survives row re-renders.
         btn.addEventListener('pointerup', (e) => {
             if (e.target.closest('.layer-name-edit')) return;
             const now = performance.now();
-            if (now - lastTapAt < 350) {
-                lastTapAt = 0;
+            const last = layerStack._lastNameTap;
+            if (last && last.idx === i && now - last.at < 350) {
+                layerStack._lastNameTap = null;
                 startLayerNameEdit(app, i, nameSpan);
             } else {
-                lastTapAt = now;
+                layerStack._lastNameTap = { idx: i, at: now };
             }
         });
         btn.ondblclick = (e) => {
@@ -3236,12 +3247,19 @@ function startLayerNameEdit(app, layerIndex, nameSpan) {
     input.setAttribute('autocomplete', 'off');
     nameSpan.textContent = '';
     nameSpan.appendChild(input);
-    try { input.focus(); input.select(); } catch (_) {}
+    try { input.focus({ preventScroll: true }); input.select(); } catch (_) { try { input.focus(); } catch (_) {} }
 
     let settled = false;
+    const openedAt = performance.now();
+    let outsidePointer = false;
+    const onDocPointerDown = (e) => {
+        if (!e.target.closest('.layer-name-edit')) outsidePointer = true;
+    };
+    document.addEventListener('pointerdown', onDocPointerDown, true);
     const commit = (save) => {
         if (settled) return;
         settled = true;
+        document.removeEventListener('pointerdown', onDocPointerDown, true);
         const finalName = app.engine.setLayerName(layerIndex, save ? input.value : currentName);
         app._syncLayerButtonVisual?.(layerIndex, finalName);
         if (save && app.engine.layerSettingsDirty && app.autosaveEnabled) {
@@ -3249,6 +3267,7 @@ function startLayerNameEdit(app, layerIndex, nameSpan) {
         }
     };
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('pointerup', (e) => e.stopPropagation());
     input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -3256,7 +3275,21 @@ function startLayerNameEdit(app, layerIndex, nameSpan) {
         else if (e.key === 'Escape') commit(false);
     });
     input.addEventListener('keyup', (e) => e.stopPropagation());
-    input.addEventListener('blur', () => commit(true));
+    input.addEventListener('blur', () => {
+        if (settled) return;
+        // Ignore spurious blurs right after opening (e.g. from the on-screen
+        // keyboard appearing): refocus instead of committing. A genuine tap
+        // elsewhere sets outsidePointer via the capture listener above.
+        if (performance.now() - openedAt < 400 && !outsidePointer) {
+            setTimeout(() => {
+                if (!settled && document.contains(input)) {
+                    try { input.focus({ preventScroll: true }); } catch (_) {}
+                }
+            }, 60);
+            return;
+        }
+        commit(true);
+    });
 }
 
 function bindLayerStackDrag(app, layerStack) {
@@ -3374,3 +3407,71 @@ function bindLayerStackDrag(app, layerStack) {
     });
 }
 
+
+// Draggable bottom scrollbar synced to a horizontally scrollable top
+// toolbar. The toolbar itself has touch-action:none, so this scrollbar is
+// the only scrolling affordance (works with touch, pen and mouse).
+function initTopbarScrollbar(bar, track, thumb) {
+    if (!bar || !track || !thumb || bar._scrollbarBound) return;
+    bar._scrollbarBound = true;
+
+    const sync = () => {
+        const trackW = track.clientWidth || 1;
+        const scrollW = bar.scrollWidth || 1;
+        const clientW = bar.clientWidth || 1;
+        const maxScroll = Math.max(0, scrollW - clientW);
+        if (maxScroll <= 1) {
+            track.style.display = 'none';
+            return;
+        }
+        track.style.display = '';
+        const thumbW = Math.max(24, trackW * (clientW / scrollW));
+        const thumbX = (bar.scrollLeft / maxScroll) * Math.max(0, trackW - thumbW);
+        thumb.style.width = `${thumbW}px`;
+        thumb.style.left = `${thumbX}px`;
+    };
+
+    bar.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => sync());
+        ro.observe(bar);
+        Array.from(bar.children).forEach((child) => {
+            if (child !== track) ro.observe(child);
+        });
+    }
+    requestAnimationFrame(sync);
+    setTimeout(sync, 400);
+
+    let dragOffsetX = null;
+    const setFromClientX = (clientX) => {
+        const trackRect = track.getBoundingClientRect();
+        const trackW = trackRect.width || 1;
+        const thumbW = thumb.getBoundingClientRect().width || 24;
+        const scrollW = bar.scrollWidth || 1;
+        const clientW = bar.clientWidth || 1;
+        const maxScroll = Math.max(0, scrollW - clientW);
+        const range = Math.max(1, trackW - thumbW);
+        const ratio = Math.max(0, Math.min(1, (clientX - trackRect.left - (dragOffsetX || 0)) / range));
+        bar.scrollLeft = ratio * maxScroll;
+        sync();
+    };
+    track.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        const thumbRect = thumb.getBoundingClientRect();
+        dragOffsetX = (e.target === thumb || thumb.contains(e.target))
+            ? (e.clientX - thumbRect.left)
+            : (thumbRect.width / 2);
+        setFromClientX(e.clientX);
+    });
+    track.addEventListener('pointermove', (e) => {
+        if (dragOffsetX === null) return;
+        setFromClientX(e.clientX);
+    });
+    const endDrag = () => { dragOffsetX = null; };
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+    track.addEventListener('lostpointercapture', endDrag);
+}

@@ -1416,7 +1416,7 @@ export class PaletteStudio {
     // ==================== HEADER SQUARE TRIGGER & MODAL ====================
     _bindHeaderTrigger() {
         const previewSquare = document.getElementById('current-color-preview');
-        const btnOpenStudio = document.getElementById('btn-open-color-studio');
+        const btnCopyHex = document.getElementById('btn-copy-hex');
         const btnCloseStudio = document.getElementById('btn-close-color-studio');
         const modal = document.getElementById('modal-color-studio');
         const handle = document.getElementById('handle-color-studio');
@@ -1439,8 +1439,40 @@ export class PaletteStudio {
             });
             previewSquare.addEventListener('click', openToggle);
         }
-        if (btnOpenStudio) {
-            btnOpenStudio.addEventListener('click', openToggle);
+        if (btnCopyHex) {
+            btnCopyHex.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const hexInput = document.getElementById('palette-hex-input');
+                const hex = (hexInput && hexInput.value.trim())
+                    ? hexInput.value.trim()
+                    : (this.getActivePickerHex() || this.app.engine?.brush?.color || '');
+                if (!hex) return;
+                let copied = false;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(hex);
+                        copied = true;
+                    }
+                } catch (_) {}
+                if (!copied) {
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = hex;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        copied = document.execCommand('copy');
+                        ta.remove();
+                    } catch (_) {}
+                }
+                if (copied) {
+                    this.app._status?.(`COPIED ${hex}`);
+                    const prevText = btnCopyHex.textContent;
+                    btnCopyHex.textContent = 'COPIED';
+                    setTimeout(() => { btnCopyHex.textContent = prevText; }, 1200);
+                }
+            });
         }
         if (btnCloseStudio) {
             btnCloseStudio.addEventListener('click', () => this.closeModal());
