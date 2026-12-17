@@ -3537,6 +3537,34 @@ class App {
                   this.windowPositions[id] = { top: clampedTop, left: clampedLeft };
               }
           }
+
+          // Visual (post-zoom) correction: panels render with CSS zoom
+          // (interface scale), so layout-pixel clamping alone can leave
+          // the left/top edge off-screen in portrait. Nudge in layout
+          // units by the visual overflow so the WHOLE window is visible;
+          // the user can then drag it anywhere via its title bar.
+          if (el.offsetWidth > 0 && el.offsetHeight > 0) {
+              const rect = el.getBoundingClientRect();
+              const sx = (rect.width > 0 && el.offsetWidth > 0) ? rect.width / el.offsetWidth : 1;
+              const sy = (rect.height > 0 && el.offsetHeight > 0) ? rect.height / el.offsetHeight : 1;
+              let nLeft = el.offsetLeft;
+              let nTop = el.offsetTop;
+              if (rect.left < pad) nLeft += (pad - rect.left) / (sx || 1);
+              else if (rect.right > vw - pad) nLeft -= (rect.right - (vw - pad)) / (sx || 1);
+              if (rect.top < pad) nTop += (pad - rect.top) / (sy || 1);
+              else if (rect.bottom > vh - pad) nTop -= (rect.bottom - (vh - pad)) / (sy || 1);
+              nLeft = Math.round(Math.max(minX, nLeft));
+              nTop = Math.round(Math.max(minY, nTop));
+              if (Math.abs(nLeft - el.offsetLeft) > 0.5 || Math.abs(nTop - el.offsetTop) > 0.5) {
+                  el.style.left = `${nLeft}px`;
+                  el.style.top = `${nTop}px`;
+                  el.style.right = 'auto';
+                  el.style.bottom = 'auto';
+                  if (this.windowPositions[id]) {
+                      this.windowPositions[id] = { top: nTop, left: nLeft };
+                  }
+              }
+          }
       });
   }
 

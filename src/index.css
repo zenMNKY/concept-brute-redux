@@ -8073,3 +8073,28 @@ select {
 
 /* Colour sliders window fallback width = colour options (STUDIO) window */
 #panel-color { width: min(92vw, 620px); }
+
+/* ===== Latest fixes: 3rd-toolbar thumbs black, colour cube +20% ===== */
+
+/* 3rd toolbar sliders: no white parts - black thumbs + black centre mark,
+   exactly like the 2nd toolbar sliders */
+#low-bar .brutal-range::-webkit-slider-thumb {
+    background: #000000;
+    border-left: 2px solid #000000;
+    border-right: 2px solid #000000;
+}
+#low-bar .brutal-range::-moz-range-thumb {
+    background: #000000;
+    border-color: #000000;
+}
+#low-bar .brutal-range::-moz-range-track { background: transparent; }
+#low-bar .brutal-range.s-range {
+    background: linear-gradient(to right,
+        var(--win-bg) calc(50% - 1px),
+        #000000 calc(50% - 1px),
+        #000000 calc(50% + 1px),
+        var(--win-bg) calc(50% + 1px)) !important;
+}
+
+/* Colour cube window 20% larger (204px -> 245px), capped to the viewport */
+#panel-color-cube { width: min(245px, 92vw); }
