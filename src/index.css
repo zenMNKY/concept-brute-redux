@@ -7724,3 +7724,72 @@ select {
     scrollbar-width: none;
 }
 #selection-mode-toolbar::-webkit-scrollbar { display: none; }
+
+/* Per-layer opacity slider row (below each layer) + clear button */
+.layer-item { flex-wrap: wrap; }
+.layer-controls { top: 17px; }
+.layer-opacity-row {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 2px 3px;
+    min-width: 0;
+}
+.layer-opacity-slider { flex: 1 1 auto; min-width: 0; }
+.layer-opacity-val {
+    font-size: 8px;
+    font-weight: 900;
+    min-width: 26px;
+    text-align: right;
+    flex: 0 0 auto;
+}
+.layer-clear-btn {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    border: 2px solid var(--win-border, #5a5a5a);
+    background: var(--win-chrome, #262626);
+    color: var(--win-fg, #e8e8e8);
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 9px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.layer-clear-btn:hover { background: #F15B85; color: #ffffff; }
+
+/* Inline layer rename input (double-tap layer name) */
+.layer-name-edit {
+    width: 100%;
+    min-width: 0;
+    background: rgba(0, 0, 0, 0.35);
+    color: inherit;
+    border: 1px solid #888888;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 0 2px;
+    outline: none;
+}
+
+/* Value Check (B&W) row in the Reference window */
+.ref-bw-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+    border-bottom: 2px solid #111111;
+}
+.ref-bw-lbl {
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+.ref-bw-btn { flex: 1; min-width: 0; }

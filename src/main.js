@@ -66,12 +66,10 @@ class App {
     };
     this.engine.onStatus = (text) => this._status(text);
     this.engine.onDrawEnd = () => {
-        if (this.layerDrawerOpen) this._updateLayerDrawerInfo?.();
         if (this.autosaveEnabled) this._triggerAutoSave();
     };
     this.engine.onReferenceImagesChange = () => {
         this._updateRefImageList();
-        if (this.layerDrawerOpen) this._updateLayerDrawerInfo?.();
         if (this.autosaveEnabled) this._triggerAutoSave();
     };
     this.engine.onRefSelectionChanged = (index) => {
@@ -378,7 +376,6 @@ class App {
         if (typeof this.clampPanelsToView === 'function') {
             this.clampPanelsToView();
         }
-        this._updateLayerDrawerDirection?.();
     });
 
     this.recorder = new TimelapseRecorder(this);
@@ -1517,7 +1514,6 @@ class App {
     this.engine.onDrawMove = null;
     this.engine.onDrawEnd = () => {
         this._lastCanvasActivityTime = performance.now();
-        if (this.layerDrawerOpen) this._updateLayerDrawerInfo?.();
         this._triggerAutoSave();
     };
     if (this.engine.container) {
@@ -2656,9 +2652,6 @@ class App {
         };
         self._saveWindowPositions();
       }
-      if (el.id === 'panel-layers') {
-        self._updateLayerDrawerDirection?.();
-      }
     }
   }
 
@@ -3379,7 +3372,7 @@ class App {
     // 4. RENDER UI STATE
     this._renderPalette();
     this._initColorSelector();
-    this._initLayerDrawer();
+    this._initLayerControls();
 
     if (this.cameraPerspective) {
         if (settings && settings['cameraPerspective']) {
@@ -3561,7 +3554,6 @@ class App {
           el.style.bottom = '';
           el.style.transform = '';
       });
-      this._updateLayerDrawerDirection?.();
 
       const inlineDefaults = {
           'panel-recording': { left: '340px', top: '180px' },
@@ -4339,95 +4331,15 @@ class App {
     this.paletteStudio?.init();
   }
 
-  _initLayerDrawer() {
-    if (this._layerDrawerBound) {
-      this.syncLayerDrawerUI();
+  _initLayerControls() {
+    if (this._layerControlsBound) {
+      this.syncLayerControlsUI();
       return;
     }
-    this._layerDrawerBound = true;
-    this.layerDrawerOpen = false;
+    this._layerControlsBound = true;
 
-    const btnHandle = document.getElementById('btn-layer-drawer-toggle');
-    const btnClose = document.getElementById('btn-layer-drawer-close');
-    const nameInput = document.getElementById('input-layer-name');
-    const btnResetName = document.getElementById('btn-layer-name-reset');
-    const opacitySlider = document.getElementById('slider-layer-opacity');
     const btnLayerBw = document.getElementById('btn-layer-bw-toggle');
     const btnCanvasBw = document.getElementById('btn-canvas-bw-toggle');
-
-    if (btnHandle) {
-      btnHandle.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.toggleLayerDrawer();
-      });
-    }
-    if (btnClose) {
-      btnClose.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.setLayerDrawerOpen(false);
-      });
-    }
-
-    if (nameInput) {
-      nameInput.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' || e.key === 'Escape') {
-          nameInput.blur();
-        }
-      });
-      nameInput.addEventListener('input', () => {
-        const layerIdx = this.engine?.activeLayer ?? 0;
-        const nextName = nameInput.value.trim().slice(0, 24) || this.engine.getDefaultLayerName(layerIdx);
-        this.engine.setLayerName(layerIdx, nameInput.value);
-        this._syncLayerButtonVisual(layerIdx, nextName);
-        const titleEl = document.getElementById('layer-drawer-title');
-        if (titleEl) titleEl.textContent = `LAYER // ${nextName}`;
-      });
-      nameInput.addEventListener('blur', () => {
-        const layerIdx = this.engine?.activeLayer ?? 0;
-        const finalName = this.engine.setLayerName(layerIdx, nameInput.value);
-        nameInput.value = finalName;
-        this._syncLayerButtonVisual(layerIdx, finalName);
-        const titleEl = document.getElementById('layer-drawer-title');
-        if (titleEl) titleEl.textContent = `LAYER // ${finalName}`;
-        if (this.engine.layerSettingsDirty && this.autosaveEnabled) {
-          this._triggerAutoSave();
-        }
-      });
-    }
-
-    if (btnResetName) {
-      btnResetName.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const layerIdx = this.engine?.activeLayer ?? 0;
-        const defName = this.engine.setLayerName(layerIdx, '');
-        if (nameInput) nameInput.value = defName;
-        this._syncLayerButtonVisual(layerIdx, defName);
-        const titleEl = document.getElementById('layer-drawer-title');
-        if (titleEl) titleEl.textContent = `LAYER // ${defName}`;
-        if (this.engine.layerSettingsDirty && this.autosaveEnabled) {
-          this._triggerAutoSave();
-        }
-      });
-    }
-
-    if (opacitySlider) {
-      opacitySlider.addEventListener('input', () => {
-        const layerIdx = this.engine?.activeLayer ?? 0;
-        const pct = Math.max(0, Math.min(100, Number(opacitySlider.value) || 0));
-        this.engine.setLayerOpacity(layerIdx, pct / 100);
-        const valEl = document.getElementById('val-layer-opacity');
-        if (valEl) valEl.textContent = `${Math.round(pct)}%`;
-        this._syncLayerButtonVisual(layerIdx);
-      });
-      opacitySlider.addEventListener('change', () => {
-        if (this.engine.layerSettingsDirty && this.autosaveEnabled) {
-          this._triggerAutoSave();
-        }
-      });
-    }
 
     if (btnLayerBw) {
       btnLayerBw.addEventListener('click', (e) => {
@@ -4452,48 +4364,29 @@ class App {
       });
     }
 
-    this._updateLayerDrawerDirection();
-    this.syncLayerDrawerUI();
+    this.syncLayerControlsUI();
   }
 
-  _updateLayerDrawerDirection() {
-    const panel = document.getElementById('panel-layers');
-    const drawer = document.getElementById('panel-layer-drawer');
-    if (!panel || !drawer) return;
-    const rect = panel.getBoundingClientRect();
-    const drawerWidth = 232;
-    const shouldFlipLeft = (rect.right + drawerWidth) > window.innerWidth && (rect.left - drawerWidth) >= 4;
-    drawer.classList.toggle('flip-left', shouldFlipLeft);
-    const arrow = drawer.querySelector('.layer-drawer-handle-arrow');
-    if (arrow) {
-      if (shouldFlipLeft) {
-        arrow.textContent = this.layerDrawerOpen ? '▸' : '◂';
-      } else {
-        arrow.textContent = this.layerDrawerOpen ? '◂' : '▸';
-      }
-    }
-  }
+  syncLayerControlsUI() {
+    if (!this.engine) return;
+    const layerIdx = this.engine.activeLayer ?? 0;
+    const ls = this.engine.layerSettings?.[layerIdx];
 
-  setLayerDrawerOpen(open) {
-    this.layerDrawerOpen = !!open;
-    const drawer = document.getElementById('panel-layer-drawer');
-    if (drawer) {
-      this._updateLayerDrawerDirection();
-      drawer.classList.toggle('open', this.layerDrawerOpen);
-    }
-    this._updateLayerDrawerDirection();
-    if (this.layerDrawerOpen) {
-      this.syncLayerDrawerUI();
-    }
-  }
+    const btnLayerBw = document.getElementById('btn-layer-bw-toggle');
+    if (btnLayerBw) btnLayerBw.classList.toggle('active', !!(ls && ls.bw));
 
-  toggleLayerDrawer(layerIndex = null) {
-    if (layerIndex !== null && layerIndex !== undefined && this.engine && this.engine.activeLayer !== layerIndex) {
-      this.setLayer(layerIndex);
-      this.setLayerDrawerOpen(true);
-      return;
-    }
-    this.setLayerDrawerOpen(!this.layerDrawerOpen);
+    const btnCanvasBw = document.getElementById('btn-canvas-bw-toggle');
+    if (btnCanvasBw) btnCanvasBw.classList.toggle('active', !!this.engine.valueCheck);
+
+    document.querySelectorAll('.layer-opacity-slider').forEach((sl) => {
+      const idx = parseInt(sl.dataset.layerIndex, 10);
+      if (!Number.isFinite(idx)) return;
+      const lset = this.engine.layerSettings?.[idx];
+      const pct = lset && lset.opacity !== undefined ? Math.round(lset.opacity * 100) : 100;
+      if (document.activeElement !== sl) sl.value = String(pct);
+      const valEl = document.getElementById(`layer-opacity-val-${idx}`);
+      if (valEl) valEl.textContent = `${pct}%`;
+    });
   }
 
   _syncLayerButtonVisual(layerIndex, overrideName = null) {
@@ -4537,57 +4430,12 @@ class App {
       bwBadge.remove();
     }
 
-    btn.title = `${name} (${opPct}%${bw ? ', B&W' : ''}) — Click active layer again for settings`;
-  }
+    const opSlider = document.getElementById(`layer-opacity-${layerIndex}`);
+    if (opSlider && document.activeElement !== opSlider) opSlider.value = String(opPct);
+    const opValEl = document.getElementById(`layer-opacity-val-${layerIndex}`);
+    if (opValEl) opValEl.textContent = `${opPct}%`;
 
-  _updateLayerDrawerInfo(layerIndex = null) {
-    if (!this.engine) return;
-    const idx = (layerIndex !== null && layerIndex !== undefined) ? layerIndex : this.engine.activeLayer;
-    const primaryEl = document.getElementById('layer-drawer-info-primary');
-    const secondaryEl = document.getElementById('layer-drawer-info-secondary');
-    if (!primaryEl || !secondaryEl) return;
-
-    const stats = this.engine.getLayerStats ? this.engine.getLayerStats(idx) : { isRef: idx === 0, refCount: 0, chunks: 0, memKB: 0 };
-    if (stats.isRef) {
-      primaryEl.textContent = `REFS: ${stats.refCount}`;
-      secondaryEl.textContent = 'LAYER 0';
-    } else {
-      const memStr = stats.memKB >= 1024 ? `${(stats.memKB / 1024).toFixed(1)}MB` : `${stats.memKB}KB`;
-      primaryEl.textContent = `CHUNKS: ${stats.chunks} (${memStr})`;
-      secondaryEl.textContent = `LAYER ${idx}`;
-    }
-  }
-
-  syncLayerDrawerUI() {
-    if (!this.engine) return;
-    const layerIdx = this.engine.activeLayer ?? 0;
-    const ls = this.engine.layerSettings?.[layerIdx];
-    const layerName = this.engine.getLayerName ? this.engine.getLayerName(layerIdx) : `PAINT ${layerIdx}`;
-    const opPct = ls && ls.opacity !== undefined ? Math.round(ls.opacity * 100) : 100;
-    const layerBw = !!(ls && ls.bw);
-
-    const titleEl = document.getElementById('layer-drawer-title');
-    if (titleEl) titleEl.textContent = `LAYER // ${layerName}`;
-
-    const nameInput = document.getElementById('input-layer-name');
-    if (nameInput && document.activeElement !== nameInput) {
-      nameInput.value = layerName;
-    }
-
-    const opacitySlider = document.getElementById('slider-layer-opacity');
-    if (opacitySlider && document.activeElement !== opacitySlider) {
-      opacitySlider.value = String(opPct);
-    }
-    const valEl = document.getElementById('val-layer-opacity');
-    if (valEl) valEl.textContent = `${opPct}%`;
-
-    const btnLayerBw = document.getElementById('btn-layer-bw-toggle');
-    if (btnLayerBw) btnLayerBw.classList.toggle('active', layerBw);
-
-    const btnCanvasBw = document.getElementById('btn-canvas-bw-toggle');
-    if (btnCanvasBw) btnCanvasBw.classList.toggle('active', !!this.engine.valueCheck);
-
-    this._updateLayerDrawerInfo(layerIdx);
+    btn.title = `${name} (${opPct}%${bw ? ', B&W' : ''}) — Double-tap to rename`;
   }
 
   _applyHSV() {
@@ -6023,7 +5871,7 @@ class App {
         if (mainToolbar) mainToolbar.classList.remove('hidden');
     }
 
-    this.syncLayerDrawerUI?.();
+    this.syncLayerControlsUI?.();
   }
 
   setLayerOrder(newOrder) {

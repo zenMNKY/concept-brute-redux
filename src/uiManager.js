@@ -3081,16 +3081,30 @@ function renderLayerStack(app) {
             btn.appendChild(bwBadge);
         }
 
-        btn.title = `${layerName} (${layerOpacityPct}%${layerBw ? ', B&W' : ''}) — Click active layer again for settings`;
+        btn.title = `${layerName} (${layerOpacityPct}%${layerBw ? ', B&W' : ''}) — Double-tap name to rename`;
         btn.onclick = () => {
             if (layerStack._suppressClickUntil && performance.now() < layerStack._suppressClickUntil) {
                 return;
             }
-            if (app.engine.activeLayer === i) {
-                app.toggleLayerDrawer?.(i);
-            } else {
+            if (app.engine.activeLayer !== i) {
                 app.setLayer(i);
             }
+        };
+        // Double-click / double-tap the layer name to rename it inline
+        let lastTapAt = 0;
+        btn.addEventListener('pointerup', (e) => {
+            if (e.target.closest('.layer-name-edit')) return;
+            const now = performance.now();
+            if (now - lastTapAt < 350) {
+                lastTapAt = 0;
+                startLayerNameEdit(app, i, nameSpan);
+            } else {
+                lastTapAt = now;
+            }
+        });
+        btn.ondblclick = (e) => {
+            e.preventDefault();
+            startLayerNameEdit(app, i, nameSpan);
         };
         container.appendChild(btn);
 
@@ -3150,11 +3164,99 @@ function renderLayerStack(app) {
         controls.appendChild(visBtn);
 
         container.appendChild(controls);
+
+        // Opacity slider below the layer row (where layer versions used to be),
+        // with a Clear button ("C") at its right end.
+        const opRow = document.createElement('div');
+        opRow.className = 'layer-opacity-row';
+
+        const opSlider = document.createElement('input');
+        opSlider.type = 'range';
+        opSlider.className = 'minimal-range layer-opacity-slider';
+        opSlider.id = `layer-opacity-${i}`;
+        opSlider.dataset.layerIndex = String(i);
+        opSlider.min = '0';
+        opSlider.max = '100';
+        opSlider.step = '1';
+        opSlider.value = String(layerOpacityPct);
+        opSlider.title = 'Layer opacity';
+        opSlider.addEventListener('input', () => {
+            const pct = Math.max(0, Math.min(100, Number(opSlider.value) || 0));
+            app.engine.setLayerOpacity(i, pct / 100);
+            const valEl = document.getElementById(`layer-opacity-val-${i}`);
+            if (valEl) valEl.textContent = `${Math.round(pct)}%`;
+            app._syncLayerButtonVisual?.(i);
+        });
+        opSlider.addEventListener('change', () => {
+            if (app.engine.layerSettingsDirty && app.autosaveEnabled) {
+                app._triggerAutoSave?.();
+            }
+        });
+        opRow.appendChild(opSlider);
+
+        const opVal = document.createElement('span');
+        opVal.className = 'layer-opacity-val';
+        opVal.id = `layer-opacity-val-${i}`;
+        opVal.textContent = `${layerOpacityPct}%`;
+        opRow.appendChild(opVal);
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'layer-clear-btn';
+        clearBtn.textContent = 'C';
+        clearBtn.title = `Clear ${layerName} (undoable)`;
+        clearBtn.setAttribute('aria-label', `Clear layer ${layerName}`);
+        clearBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (!app.engine?.clearLayer) return;
+            app.engine.clearLayer(i);
+            app._renderLayerStack?.();
+        };
+        opRow.appendChild(clearBtn);
+
+        container.appendChild(opRow);
         layerStack.appendChild(container);
     }
 
     bindLayerStackDrag(app, layerStack);
-    app.syncLayerDrawerUI?.();
+    app.syncLayerControlsUI?.();
+}
+
+// Replace a layer's name span with an inline text input for renaming.
+// Enter/blur commits (empty input resets to the default name), Escape cancels.
+function startLayerNameEdit(app, layerIndex, nameSpan) {
+    if (!app?.engine || !nameSpan || nameSpan.querySelector('.layer-name-edit')) return;
+    const currentName = app.engine.getLayerName ? app.engine.getLayerName(layerIndex) : nameSpan.textContent;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'layer-name-edit';
+    input.value = currentName;
+    input.maxLength = 24;
+    input.spellcheck = false;
+    input.setAttribute('autocomplete', 'off');
+    nameSpan.textContent = '';
+    nameSpan.appendChild(input);
+    try { input.focus(); input.select(); } catch (_) {}
+
+    let settled = false;
+    const commit = (save) => {
+        if (settled) return;
+        settled = true;
+        const finalName = app.engine.setLayerName(layerIndex, save ? input.value : currentName);
+        app._syncLayerButtonVisual?.(layerIndex, finalName);
+        if (save && app.engine.layerSettingsDirty && app.autosaveEnabled) {
+            app._triggerAutoSave?.();
+        }
+    };
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') commit(true);
+        else if (e.key === 'Escape') commit(false);
+    });
+    input.addEventListener('keyup', (e) => e.stopPropagation());
+    input.addEventListener('blur', () => commit(true));
 }
 
 function bindLayerStackDrag(app, layerStack) {
@@ -3165,7 +3267,7 @@ function bindLayerStackDrag(app, layerStack) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         const target = e.target instanceof Element ? e.target : null;
         if (!target) return;
-        if (target.closest('.layer-color-btn, .layer-lock-btn, .layer-vis-btn')) return;
+        if (target.closest('.layer-color-btn, .layer-lock-btn, .layer-vis-btn, .layer-clear-btn, .layer-opacity-row input, .layer-name-edit')) return;
 
         const row = target.closest('.layer-item');
         if (!row || row.parentNode !== layerStack) return;

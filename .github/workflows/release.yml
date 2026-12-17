@@ -13,8 +13,9 @@ name: Build Android APK
 #     KEYSTORE_PASSWORD        keystore password
 #     KEY_ALIAS                key alias
 #     KEY_PASSWORD             key password (optional, defaults to keystore password)
-#   If they are missing, a temporary keystore is generated for this build so the
-#   APK is still installable (but not upgradeable across CI runs).
+#   If they are missing, one keystore is generated on the first run and stored
+#   as the `android-signing` release asset; later builds reuse it, so the APK
+#   keeps the same signature and installs over the previous version.
 
 on:
   push:
@@ -95,8 +96,8 @@ jobs:
             VERSION="$(node -p "require('./package.json').version")"
           fi
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "Resolved version: ${VERSION} (versionCode ${GITHUB_RUN_NUMBER})"
+          echo "code=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: ${VERSION} (versionCode $(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT )))"
 
       - name: Prepare signing keystore
         id: keystore
@@ -118,14 +119,25 @@ jobs:
           else
             # No secrets configured. Reuse one keystore persisted as a release
             # asset so every build is signed with the SAME key - otherwise
-            # Android refuses to update an already-installed app.
+            # Android refuses to update an already-installed app ("conflict").
             echo "No signing secrets found; resolving the persisted CI keystore."
             mkdir -p "${RUNNER_TEMP}/ks-src"
-            if gh release download android-signing --pattern 'release.keystore' \
+            REUSED=0
+            if gh release download android-signing --pattern '*.keystore' \
                  --dir "${RUNNER_TEMP}/ks-src" >/dev/null 2>&1; then
-              mv "${RUNNER_TEMP}/ks-src/release.keystore" "$KS"
-              echo "Reused the existing CI signing key (in-place app updates will work)."
-            else
+              # Prefer the canonical name, fall back to any .keystore asset
+              # (earlier builds uploaded it as concept-brute-release.keystore).
+              FOUND="${RUNNER_TEMP}/ks-src/release.keystore"
+              if [ ! -f "$FOUND" ]; then
+                FOUND="$(find "${RUNNER_TEMP}/ks-src" -name '*.keystore' -type f | head -n 1)"
+              fi
+              if [ -n "$FOUND" ] && [ -f "$FOUND" ]; then
+                cp "$FOUND" "$KS"
+                REUSED=1
+                echo "Reused the existing CI signing key (in-place app updates will work)."
+              fi
+            fi
+            if [ "$REUSED" != "1" ]; then
               echo "First run: generating the CI signing key and storing it for future builds."
               keytool -genkeypair -v \
                 -keystore "$KS" \
@@ -138,7 +150,8 @@ jobs:
                   --title "Android signing keystore" \
                   --notes "Keystore used to sign Concept Brute APKs. Do not delete: removing it breaks in-place app updates." \
                   --prerelease
-              gh release upload android-signing "$KS" --clobber
+              cp "$KS" "${RUNNER_TEMP}/release.keystore"
+              gh release upload android-signing "${RUNNER_TEMP}/release.keystore" --clobber
             fi
           fi
 

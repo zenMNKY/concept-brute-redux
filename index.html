@@ -353,6 +353,11 @@
               </span>
               <button id="btn-ref-camera-toggle" type="button" class="gi-toggle-btn ref-camera-toggle-btn" aria-pressed="false" title="Toggle Camera Perspective Guides">OFF</button>
             </div>
+            <div class="ref-bw-row">
+              <span class="ref-bw-lbl">VALUE CHECK</span>
+              <button id="btn-layer-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Convert active layer to grayscale (affects render, pick &amp; export)">LAYER B&amp;W</button>
+              <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
+            </div>
             <button id="ref-scroll-up" type="button" class="ref-scroll-edge hidden" title="Scroll references up" aria-label="Scroll references up">
               <span class="ref-scroll-tri ref-scroll-tri-up"></span>
             </button>
@@ -619,55 +624,6 @@
         </div>
 
         <div id="panel-layers" class="ui-panel">
-           <!-- RIGHT SLIDE-OUT LAYER SETTINGS DRAWER (AUTO-FLIPS LEFT IF NEEDED) -->
-           <div id="panel-layer-drawer" class="layer-drawer-shell">
-             <div class="layer-drawer-viewport">
-               <div id="layer-drawer-body" class="layer-drawer-body">
-                 <div class="layer-drawer-header">
-                   <span id="layer-drawer-title" class="panel-title">LAYER // PAINT 2</span>
-                   <button id="btn-layer-drawer-close" type="button" class="mini-btn" title="Close Layer Drawer">×</button>
-                 </div>
-                 <div class="layer-drawer-content">
-                   <div class="layer-drawer-section">
-                     <div class="layer-drawer-row-hdr">
-                       <span>NAME</span>
-                       <button id="btn-layer-name-reset" type="button" class="layer-drawer-mini-link" title="Reset Default Name">RESET</button>
-                     </div>
-                     <input type="text" id="input-layer-name" class="layer-drawer-input" maxlength="24" spellcheck="false" autocomplete="off" placeholder="LAYER NAME">
-                   </div>
-
-                   <div class="layer-drawer-section">
-                     <div class="layer-drawer-row-hdr">
-                       <span>OPACITY</span>
-                       <span id="val-layer-opacity" class="layer-drawer-val">100%</span>
-                     </div>
-                     <input type="range" id="slider-layer-opacity" min="0" max="100" step="1" value="100" class="minimal-range layer-drawer-range">
-                   </div>
-
-                   <div class="layer-drawer-section">
-                     <div class="layer-drawer-row-hdr">
-                       <span>VALUE CHECK (B&amp;W)</span>
-                     </div>
-                     <div class="layer-drawer-btn-pair">
-                       <button id="btn-layer-bw-toggle" type="button" class="layer-drawer-toggle-btn" title="Convert this layer to grayscale (affects render, pick &amp; export)">LAYER B&amp;W</button>
-                       <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
-                     </div>
-                   </div>
-
-                   <div id="layer-drawer-extensions" class="layer-drawer-extensions"></div>
-
-                   <div id="layer-drawer-info" class="layer-drawer-info">
-                     <span id="layer-drawer-info-primary">CHUNKS: 0</span>
-                     <span id="layer-drawer-info-secondary">VER: 0</span>
-                   </div>
-                 </div>
-               </div>
-             </div>
-             <button id="btn-layer-drawer-toggle" type="button" class="layer-drawer-handle" title="Toggle Layer Settings Drawer (or click active layer again)" aria-label="Toggle Layer Settings Drawer">
-               <span class="layer-drawer-handle-arrow">▸</span>
-             </button>
-           </div>
-
            <div id="handle-layers" class="panel-handle">
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Layers" aria-label="Minimize or expand Layers window">_</button>
             <span class="panel-title">LAYERS</span>
