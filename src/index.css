@@ -8292,3 +8292,65 @@ select {
     right: 0;
     transform: none;
 }
+
+/* ===== Swatches refinements + loading shadow + remove popup ===== */
+/* SWATCHES title sits left like other windows */
+#handle-swatches > .panel-title { margin-right: auto; }
+/* Collapse toggle box (#0071BD), placed where the delete button used to be */
+.swatch-gbtn.swatch-collapse-box {
+    background: #0071BD;
+    color: #ffffff;
+    border-color: #000000;
+    font-size: 11px;
+}
+.swatch-gbtn.swatch-collapse-box:hover { background: #0a86d6; }
+/* Long-press remove popup */
+.swatches-remove-popup {
+    position: fixed;
+    z-index: 10050;
+    background: var(--win-chrome, #262626);
+    border: 2px solid #F15B85;
+    padding: 4px;
+    box-shadow: none;
+}
+.swatches-remove-btn {
+    background: #F15B85;
+    color: #000000;
+    border: 1px solid #000000;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 4px 10px;
+    cursor: pointer;
+    letter-spacing: 0.4px;
+}
+/* Remove the black drop shadow from the loading screen window */
+.loading-screen-card { box-shadow: none !important; }
+
+/* Save-button format menu (vertical toolbar) */
+.brute-save-menu {
+    position: fixed;
+    z-index: 10060;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--win-chrome, #262626);
+    border: 2px solid var(--win-border, #5a5a5a);
+    padding: 4px;
+}
+.brute-save-menu-btn {
+    background: var(--win-bg, #333333);
+    color: var(--win-fg, #e8e8e8);
+    border: 1px solid var(--win-border, #5a5a5a);
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 6px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.brute-save-menu-btn.is-alt {
+    background: #0071BD;
+    color: #ffffff;
+    border-color: #000000;
+}

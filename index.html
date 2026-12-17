@@ -369,9 +369,9 @@
             <button id="btn-swatches-clear" type="button" class="brutal-btn" style="flex: 1; font-size: 8px; background: #F15B85; color: #ffffff;">CLEAR ALL</button>
             <div id="swatches-size-row" style="display: flex; align-items: center; gap: 4px; width: 100%;">
               <span style="font-size: 8px; font-weight: 900; opacity: 0.8;">SIZE</span>
-              <button type="button" data-swatch-size="s" class="brutal-btn" style="flex: 1; font-size: 8px;">SMALL</button>
-              <button type="button" data-swatch-size="m" class="brutal-btn active-btn" style="flex: 1; font-size: 8px;">CURRENT</button>
-              <button type="button" data-swatch-size="l" class="brutal-btn" style="flex: 1; font-size: 8px;">LARGE</button>
+              <button type="button" data-swatch-size="s" class="brutal-btn" style="flex: 1; font-size: 8px;">1X</button>
+              <button type="button" data-swatch-size="m" class="brutal-btn active-btn" style="flex: 1; font-size: 8px;">2X</button>
+              <button type="button" data-swatch-size="l" class="brutal-btn" style="flex: 1; font-size: 8px;">3X</button>
             </div>
             <input type="file" id="swatches-aco-file" accept=".aco" class="hidden">
             <input type="file" id="swatches-ase-file" accept=".ase" class="hidden">
@@ -1258,10 +1258,8 @@
                     <div style="display: flex; gap: 6px; margin-top: 4px;">
                        <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="png"> PNG</label>
                        <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="jpeg"> JPEG</label>
-                       <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="psd"> PSD</label>
                     </div>
-                    <p style="font-size: 8px; margin-top: 6px; opacity: 0.72; line-height: 1.25;">The Quick Export button (top-left of the top bar) saves PNG / JPEG to the device <b>Pictures</b> folder so it appears in the Android gallery. PSD writes a layered document (all paint layers + reference) to the <b>Brute</b> folder.</p>
-                    <button id="btn-export-psd" class="brutal-btn full-width" style="margin-top: 6px;">EXPORT LAYERED PSD</button>
+                    <p style="font-size: 8px; margin-top: 6px; opacity: 0.72; line-height: 1.25;">The Quick Export button (top-left of the top bar) saves PNG or JPEG to <b>Pictures/Brute</b> so it appears in the Android gallery. The <b>Save</b> button on the vertical toolbar offers the same default format plus a layered <b>PSD</b> alternative (saved to <b>Documents/Brute</b>).</p>
                  </div>
                  <div class="settings-divider"></div>
                  <div class="settings-group">

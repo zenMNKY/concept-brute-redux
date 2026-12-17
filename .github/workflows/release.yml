@@ -99,6 +99,86 @@ jobs:
             "${RES}/values/ic_launcher_background.xml" || true
           grep -n "ic_launcher_background" "${RES}/values/ic_launcher_background.xml" || true
 
+      - name: Inject All Files Access plugin
+        # Tiny native plugin so the app can request Android's "All files
+        # access", which is required to write into the shared Pictures and
+        # Documents folders (exports and layered PSDs). Registered through the
+        # generated capacitor.plugins.json, so no committed android/ project
+        # is needed.
+        run: |
+          set -euo pipefail
+          PKG_DIR="android/app/src/main/java/com/conceptbrute/app"
+          mkdir -p "$PKG_DIR"
+          cat > "$PKG_DIR/AllFilesAccessPlugin.java" <<'JAVA'
+          package com.conceptbrute.app;
+
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.Settings;
+
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "AllFilesAccess")
+          public class AllFilesAccessPlugin extends Plugin {
+
+              private boolean isGranted() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                      return Environment.isExternalStorageManager();
+                  }
+                  return true;
+              }
+
+              @PluginMethod
+              public void check(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  ret.put("granted", isGranted());
+                  call.resolve(ret);
+              }
+
+              @PluginMethod
+              public void request(PluginCall call) {
+                  if (isGranted()) {
+                      JSObject ret = new JSObject();
+                      ret.put("granted", true);
+                      call.resolve(ret);
+                      return;
+                  }
+                  try {
+                      Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                      intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                      getActivity().startActivity(intent);
+                  } catch (Exception e) {
+                      try {
+                          Intent fallback = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                          getActivity().startActivity(fallback);
+                      } catch (Exception e2) {
+                          call.reject("cannot_open_settings");
+                          return;
+                      }
+                  }
+                  JSObject ret = new JSObject();
+                  ret.put("granted", isGranted());
+                  ret.put("prompted", true);
+                  call.resolve(ret);
+              }
+          }
+          JAVA
+          python3 - <<'PY'
+          import json
+          p = "android/app/src/main/assets/capacitor.plugins.json"
+          data = json.load(open(p))
+          if not any(e.get("classpath") == "com.conceptbrute.app.AllFilesAccessPlugin" for e in data):
+              data.append({"pkg": "all-files-access", "classpath": "com.conceptbrute.app.AllFilesAccessPlugin"})
+              json.dump(data, open(p, "w"), indent=1)
+          print(open(p).read())
+          PY
+
       - name: Resolve version
         id: version
         run: |

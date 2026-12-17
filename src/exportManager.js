@@ -1,22 +1,28 @@
-// Export pipeline: quick PNG/JPEG export (to the device Pictures folder so
-// it shows up in the Android gallery), layered .psd export (ag-psd), and a
-// device-save helper backed by @capacitor/filesystem (with a browser
-// download fallback for web/desktop).
+// Export pipeline:
+//  - Quick PNG/JPEG export -> <Pictures>/Brute (shows up in the Android gallery)
+//  - Layered PSD export    -> <Documents>/Brute
+//  - Device saving via @capacitor/filesystem, plus a tiny native
+//    "AllFilesAccess" plugin (injected at build time) that asks Android for
+//    "All files access" so the shared Pictures/Documents folders are writable.
 import { LAYERS_COUNT } from './constants.js';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+// Native helper plugin (registered from assets/capacitor.plugins.json).
+const AllFilesAccess = registerPlugin('AllFilesAccess');
 
 // ---------------------------------------------------------------- settings
-export const EXPORT_FORMAT_KEY = 'brute_export_format'; // 'png' | 'jpeg' | 'psd'
+export const EXPORT_FORMAT_KEY = 'brute_export_format'; // 'png' | 'jpeg'
 
 export function getExportFormat() {
   try {
     const v = localStorage.getItem(EXPORT_FORMAT_KEY);
-    if (v === 'png' || v === 'jpeg' || v === 'psd') return v;
+    if (v === 'png' || v === 'jpeg') return v;
   } catch (_) {}
   return 'png';
 }
 
 export function setExportFormat(fmt) {
-  const v = (fmt === 'jpeg' || fmt === 'psd') ? fmt : 'png';
+  const v = (fmt === 'jpeg') ? 'jpeg' : 'png';
   try { localStorage.setItem(EXPORT_FORMAT_KEY, v); } catch (_) {}
   return v;
 }
@@ -60,28 +66,43 @@ async function getFilesystemModule() {
   }
 }
 
+// Ask the OS for "All files access" (needed on Android 11+ to write into the
+// shared Pictures / Documents folders). Returns true when access is granted.
+export async function ensureAllFilesAccess(app) {
+  if (!Capacitor.isNativePlatform || !Capacitor.isNativePlatform()) return true;
+  try {
+    const st = await AllFilesAccess.check();
+    if (st && st.granted) return true;
+    app?._status?.('ALLOW "ALL FILES ACCESS" IN THE SETTINGS SCREEN, THEN RETRY');
+    await AllFilesAccess.request();
+    const st2 = await AllFilesAccess.check();
+    return !!(st2 && st2.granted);
+  } catch (_) {
+    return false;
+  }
+}
+
 // Save a base64 payload to the device.
-//  - toPictures: true  -> try the shared Pictures folder first (gallery),
-//                         then the Brute folder.
-//  - toPictures: false -> Brute folder (Documents/Brute, then shared/Brute).
-// Falls back to a normal browser download when Capacitor is unavailable.
-export async function saveFileToDevice(app, { filename, dataBase64, mime }, { toPictures = false } = {}) {
+//  - kind: 'picture' -> Pictures/Brute (gallery); 'document' -> Documents/Brute
+// Always falls back to app-scoped storage and then a browser download.
+export async function saveFileToDevice(app, { filename, dataBase64, mime }, { kind = 'document' } = {}) {
   const fs = await getFilesystemModule();
+  const dataUrl = `data:${mime};base64,${dataBase64}`;
   if (fs && fs.Filesystem) {
     const { Filesystem, Directory } = fs;
-    const attempts = [];
-    if (toPictures) {
-      // Shared Pictures folder -> /storage/emulated/0/Pictures (gallery)
-      if (Directory.ExternalStorage !== undefined) {
-        attempts.push({ dir: Directory.ExternalStorage, sub: 'Pictures' });
-      }
-      if (Directory.Pictures !== undefined) {
-        attempts.push({ dir: Directory.Pictures, sub: '' });
-      }
+    const granted = await ensureAllFilesAccess(app);
+
+    const publicAttempts = [];
+    if (kind === 'picture' && Directory.ExternalStorage !== undefined) {
+      publicAttempts.push({ dir: Directory.ExternalStorage, sub: 'Pictures/Brute' });
     }
-    if (Directory.Documents !== undefined) attempts.push({ dir: Directory.Documents, sub: 'Brute' });
-    if (Directory.ExternalStorage !== undefined) attempts.push({ dir: Directory.ExternalStorage, sub: 'Brute' });
-    if (Directory.External !== undefined) attempts.push({ dir: Directory.External, sub: 'Brute' });
+    if (kind === 'document' && Directory.Documents !== undefined) {
+      publicAttempts.push({ dir: Directory.Documents, sub: 'Brute' });
+    }
+    const appAttempts = [];
+    if (Directory.External !== undefined) appAttempts.push({ dir: Directory.External, sub: 'Brute' });
+
+    const attempts = granted ? [...publicAttempts, ...appAttempts] : [...appAttempts];
 
     for (const at of attempts) {
       try {
@@ -95,11 +116,30 @@ export async function saveFileToDevice(app, { filename, dataBase64, mime }, { to
           const r = await Filesystem.getUri({ path, directory: at.dir });
           if (r && r.uri) uri = r.uri;
         } catch (_) {}
-        return { ok: true, native: true, path: uri };
+        const needsAccess = !granted && publicAttempts.length > 0;
+        return { ok: true, native: true, path: uri, needsAccess };
       } catch (_) { /* try next location */ }
     }
+
+    if (!granted && publicAttempts.length) {
+      // Ask, then retry the public location once so the file lands in the
+      // shared folder the user expects.
+      try {
+        await AllFilesAccess.request();
+        const nowGranted = await ensureAllFilesAccess(app);
+        if (nowGranted) {
+          const at = publicAttempts[0];
+          await Filesystem.mkdir({ path: at.sub, directory: at.dir, recursive: true });
+          const path = `${at.sub}/${filename}`;
+          await Filesystem.writeFile({ path, data: dataBase64, directory: at.dir, recursive: true });
+          let uri = path;
+          try { const r = await Filesystem.getUri({ path, directory: at.dir }); if (r && r.uri) uri = r.uri; } catch (_) {}
+          return { ok: true, native: true, path: uri };
+        }
+      } catch (_) {}
+    }
   }
-  const dataUrl = `data:${mime};base64,${dataBase64}`;
+
   downloadFallback(filename, dataUrl);
   return { ok: true, native: false, path: filename };
 }
@@ -136,11 +176,9 @@ function layerChunkRect(eng, chunk) {
 
 function drawBackground(app, ctx, bounds) {
   const eng = app.engine;
-  // Solid canvas colour
   ctx.fillStyle = eng.canvasBg || '#ffffff';
   ctx.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
 
-  // Surface texture
   try {
     if (eng.surfaceManager && eng.surfaceManager.isActive && eng.surfaceManager.bgOpacity > 0.01) {
       const surfCanvas = eng.surfaceManager.getColorCanvas();
@@ -159,7 +197,6 @@ function drawBackground(app, ctx, bounds) {
     }
   } catch (_) {}
 
-  // Grid
   try {
     if (eng.showGrid) {
       if (!eng._gridCanvas) eng._generateGridTexture();
@@ -223,9 +260,6 @@ function drawPaintLayer(app, ctx, layerIndex) {
   ctx.restore();
 }
 
-// Composite the whole document (all visible layers, references, background)
-// into a fresh canvas. When alpha is true the background is left transparent
-// (used for PNG); otherwise the canvas background/texture/grid is drawn.
 export function compositeDocumentToCanvas(app, { alpha = false, maxDim = 5000 } = {}) {
   const eng = app.engine;
   if (eng?.flushPendingGpuCommits) eng.flushPendingGpuCommits();
@@ -255,10 +289,7 @@ export function compositeDocumentToCanvas(app, { alpha = false, maxDim = 5000 } 
   return canvas;
 }
 
-// Render a single layer (or the reference layer for index 0) on its own
-// transparent canvas of the document size - used for layered PSD export.
 function renderSingleLayerCanvas(app, layerIndex, bounds, scale) {
-  const eng = app.engine;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bounds.w * scale));
   canvas.height = Math.max(1, Math.round(bounds.h * scale));
@@ -275,10 +306,7 @@ function renderSingleLayerCanvas(app, layerIndex, bounds, scale) {
 
 // ---------------------------------------------------------------- quick export
 export async function quickExport(app) {
-  const fmt = getExportFormat();
-  if (fmt === 'psd') return exportPsd(app);
-
-  const isPng = fmt === 'png';
+  const isPng = getExportFormat() !== 'jpeg';
   const canvas = compositeDocumentToCanvas(app, { alpha: isPng, maxDim: 5000 });
   const mime = isPng ? 'image/png' : 'image/jpeg';
   const dataBase64 = isPng
@@ -288,8 +316,9 @@ export async function quickExport(app) {
   const filename = `Brute_${stamp()}.${ext}`;
 
   app._status?.(`EXPORTING ${filename}...`);
-  const res = await saveFileToDevice(app, { filename, dataBase64, mime }, { toPictures: true });
-  if (res.native) app._status?.(`SAVED TO ${res.path}`);
+  const res = await saveFileToDevice(app, { filename, dataBase64, mime }, { kind: 'picture' });
+  if (res.native && !res.needsAccess) app._status?.(`SAVED TO ${res.path}`);
+  else if (res.needsAccess) app._status?.(`SAVED (APP STORAGE) - GRANT "ALL FILES ACCESS" FOR PICTURES/BRUTE`);
   else app._status?.(`DOWNLOADED ${filename}`);
   return res;
 }
@@ -299,7 +328,6 @@ export async function exportPsd(app) {
   const eng = app.engine;
   if (eng?.flushPendingGpuCommits) eng.flushPendingGpuCommits();
 
-  // ag-psd keeps every layer in memory; cap the long edge to stay safe on phones.
   const MAX = 3000;
   const bounds = computeDocumentBounds(app);
   const scale = Math.min(1, MAX / Math.max(bounds.w, bounds.h));
@@ -347,8 +375,9 @@ export async function exportPsd(app) {
     filename,
     dataBase64,
     mime: 'image/vnd.adobe.photoshop',
-  }, { toPictures: false });
-  if (res.native) app._status?.(`PSD SAVED TO ${res.path}`);
+  }, { kind: 'document' });
+  if (res.native && !res.needsAccess) app._status?.(`PSD SAVED TO ${res.path}`);
+  else if (res.needsAccess) app._status?.('PSD SAVED (APP STORAGE) - GRANT "ALL FILES ACCESS"');
   else app._status?.(`DOWNLOADED ${filename}`);
   return res;
 }

@@ -274,27 +274,32 @@ export class SwatchesManager {
       drag.textContent = '⠿';
       drag.addEventListener('pointerdown', (e) => this._onDragStart(e, group.id));
 
-      // Collapse triangle
-      const tri = document.createElement('button');
-      tri.className = 'swatch-collapse';
-      tri.type = 'button';
-      tri.title = group.collapsed ? 'Expand group' : 'Collapse group';
-      tri.textContent = group.collapsed ? '▸' : '▾';
-      tri.onclick = (e) => {
-        e.stopPropagation();
-        group.collapsed = !group.collapsed;
-        this.save(); this.render();
-      };
-
-      // Name: single tap toggles collapse, double tap renames
+      // Name: tap toggles collapse, double-tap renames, long-press = remove popup
       const nameEl = document.createElement('button');
       nameEl.className = 'swatches-group-name';
       nameEl.type = 'button';
-      nameEl.title = 'Tap to collapse/expand · double-tap to rename';
+      nameEl.title = 'Tap to collapse/expand · double-tap to rename · long-press to remove';
       nameEl.textContent = group.name;
       let tapTimer = null;
+      let lpTimer = null;
+      let lpFired = false;
+      nameEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        lpFired = false;
+        if (lpTimer) clearTimeout(lpTimer);
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          lpFired = true;
+          this._showRemovePopup(group, nameEl);
+        }, 500);
+      });
+      const cancelLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+      nameEl.addEventListener('pointerup', cancelLp);
+      nameEl.addEventListener('pointerleave', cancelLp);
+      nameEl.addEventListener('pointercancel', cancelLp);
       nameEl.onclick = (e) => {
         e.stopPropagation();
+        if (lpFired) { lpFired = false; return; }
         if (tapTimer) {
           clearTimeout(tapTimer);
           tapTimer = null;
@@ -342,21 +347,19 @@ export class SwatchesManager {
         this.save(); this.render();
       };
 
-      // Delete group: small #F15B85 square
-      const del = document.createElement('button');
-      del.className = 'swatch-gbtn swatch-del-square';
-      del.type = 'button';
-      del.title = 'Delete group';
-      del.textContent = '×';
-      del.onclick = (e) => {
+      // Collapse toggle: boxed (#0071BD), sits where the old delete button was
+      const collapseBox = document.createElement('button');
+      collapseBox.className = 'swatch-gbtn swatch-collapse-box';
+      collapseBox.type = 'button';
+      collapseBox.title = group.collapsed ? 'Expand group' : 'Collapse group';
+      collapseBox.textContent = group.collapsed ? '▸' : '▾';
+      collapseBox.onclick = (e) => {
         e.stopPropagation();
-        this.state.groups = this.state.groups.filter((g) => g.id !== group.id);
-        if (!this.state.groups.length) this.state.groups.push({ id: uid(), name: 'GROUP 1', collapsed: false, colors: [] });
-        this.state.selected = null;
+        group.collapsed = !group.collapsed;
         this.save(); this.render();
       };
 
-      head.append(drag, tri, nameEl, count, minus, add, del);
+      head.append(drag, nameEl, count, minus, add, collapseBox);
 
       const grid = document.createElement('div');
       grid.className = 'swatches-grid';
@@ -405,6 +408,56 @@ export class SwatchesManager {
     };
     input.addEventListener('blur', commit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  }
+
+  _removeGroup(id) {
+    this.state.groups = this.state.groups.filter((g) => g.id !== id);
+    if (!this.state.groups.length) {
+      this.state.groups.push({ id: uid(), name: 'GROUP 1', collapsed: false, colors: [] });
+    }
+    this.state.selected = null;
+    this.save();
+    this.render();
+  }
+
+  _showRemovePopup(group, anchor) {
+    this._closeRemovePopup();
+    const pop = document.createElement('div');
+    pop.className = 'swatches-remove-popup';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatches-remove-btn';
+    btn.textContent = 'REMOVE';
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      this._removeGroup(group.id);
+      this._closeRemovePopup();
+    };
+    pop.appendChild(btn);
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = `${Math.round(r.left)}px`;
+    pop.style.top = `${Math.round(r.bottom + 4)}px`;
+    this._removePopupEl = pop;
+    // Close when tapping anywhere else.
+    setTimeout(() => {
+      this._popupOutside = (ev) => {
+        if (this._removePopupEl && this._removePopupEl.contains(ev.target)) return;
+        this._closeRemovePopup();
+      };
+      window.addEventListener('pointerdown', this._popupOutside, true);
+    }, 0);
+  }
+
+  _closeRemovePopup() {
+    if (this._popupOutside) {
+      window.removeEventListener('pointerdown', this._popupOutside, true);
+      this._popupOutside = null;
+    }
+    if (this._removePopupEl) {
+      this._removePopupEl.remove();
+      this._removePopupEl = null;
+    }
   }
 
   _onDragStart(e, id) {

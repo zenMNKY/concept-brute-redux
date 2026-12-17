@@ -82,24 +82,42 @@ export function setupUI(app) {
     if (btnDry) btnDry.onclick = () => app.selectSumiOrDryTool(true);
 
     document.getElementById('btn-ref_move').onclick = () => app.setTool(TOOLS.REF_MOVE);
-    document.getElementById('btn-save').onclick = () => {
-        if (app.engine.isStatic) {
-            app._status('SAVING CODES TO INDEXED-DB...');
-            import('./projectManager.js').then(module => {
-                module.saveProject(app).then(() => {
-                    const rect = {
-                        x: app.engine.isStatic ? -app.engine.staticWidth / 2 : 0,
-                        y: app.engine.isStatic ? -app.engine.staticHeight / 2 : 0,
-                        w: app.engine.isStatic ? app.engine.staticWidth : 0,
-                        h: app.engine.isStatic ? app.engine.staticHeight : 0
-                    };
-                    app._showExportModal(rect);
-                    app._status('PROJECT SAVED - EXPORT READY');
-                });
-            });
-        } else {
-            app._startExportMode();
-        }
+    // Save button (vertical toolbar): export the artwork. Offers the app's
+    // default file format (PNG/JPEG from Settings) with a layered PSD
+    // alternative. PSD is written to Documents/Brute.
+    const openSaveMenu = (anchor) => {
+        document.getElementById('brute-save-menu')?.remove();
+        const menu = document.createElement('div');
+        menu.id = 'brute-save-menu';
+        menu.className = 'brute-save-menu';
+        const ofmt = getExportFormat();
+        const defBtn = document.createElement('button');
+        defBtn.type = 'button';
+        defBtn.className = 'brute-save-menu-btn';
+        defBtn.textContent = `SAVE ${ofmt === 'jpeg' ? 'JPEG' : 'PNG'}`;
+        defBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app.quickExport(); };
+        const psdBtn = document.createElement('button');
+        psdBtn.type = 'button';
+        psdBtn.className = 'brute-save-menu-btn is-alt';
+        psdBtn.textContent = 'SAVE AS PSD';
+        psdBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app.exportPsd(); };
+        menu.append(defBtn, psdBtn);
+        document.body.appendChild(menu);
+        const r = anchor.getBoundingClientRect();
+        menu.style.left = `${Math.round(r.right + 6)}px`;
+        menu.style.top = `${Math.round(r.top)}px`;
+        setTimeout(() => {
+            const close = (ev) => {
+                if (menu.contains(ev.target)) return;
+                menu.remove();
+                window.removeEventListener('pointerdown', close, true);
+            };
+            window.addEventListener('pointerdown', close, true);
+        }, 0);
+    };
+    document.getElementById('btn-save').onclick = (e) => {
+        e.stopPropagation();
+        openSaveMenu(document.getElementById('btn-save'));
     };
 
     document.getElementById('btn-undo').onclick = () => app.engine.undo();
