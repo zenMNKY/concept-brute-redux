@@ -3837,6 +3837,19 @@ class App {
         return;
       }
 
+      // 3b. Interface windows (vertical side toolbar buttons)
+      if (hit('side_settings') || hit('side_ref_window') || hit('side_brush_textures') || hit('side_layers') || hit('side_colour')) {
+        if (e.repeat) return;
+        e.preventDefault();
+        const sideBtnId = hit('side_settings') ? 'btn-settings'
+          : hit('side_ref_window') ? 'btn-toggle-ref-window'
+          : hit('side_brush_textures') ? 'btn-toggle-brush-tips'
+          : hit('side_layers') ? 'btn-toggle-layers-window'
+          : 'btn-toggle-color-window';
+        document.getElementById(sideBtnId)?.click();
+        return;
+      }
+
       // 4. Selection, Transform & Stencil
       if (hit('sel_stencil_panel')) {
         e.preventDefault();

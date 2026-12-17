@@ -8,7 +8,8 @@ export const CATEGORY_ORDER = [
   { id: 'brush', label: 'BRUSH & STROKE CONTROLS' },
   { id: 'viewport', label: 'VIEWPORT & NAVIGATION' },
   { id: 'selection', label: 'SELECTION, TRANSFORM & STENCIL' },
-  { id: 'edit_file', label: 'CLIPBOARD, HISTORY & FILE' }
+  { id: 'edit_file', label: 'CLIPBOARD, HISTORY & FILE' },
+  { id: 'interface', label: 'INTERFACE WINDOWS (SIDE TOOLBAR)' }
 ];
 
 export const SCOPE_META = {
@@ -144,7 +145,14 @@ export const DEFAULT_KEYBIND_ACTIONS = [
   { id: 'edit_redo', category: 'edit_file', label: 'Redo', note: 'Redo undone stroke or hovered Tip Editor change', scope: 'global_press', type: 'press', defaults: [b('z', { ctrl: true, shift: true }), b('y', { ctrl: true })] },
   { id: 'file_save', category: 'edit_file', label: 'Save Project', note: 'Force save current project to IndexedDB', scope: 'global_press', type: 'press', defaults: [b('s', { ctrl: true }), null] },
   { id: 'file_export', category: 'edit_file', label: 'Export Image', note: 'Open PNG Export modal / region selector', scope: 'global_press', type: 'press', defaults: [b('s', { ctrl: true, shift: true }), null] },
-  { id: 'cancel_close', category: 'edit_file', label: 'Cancel / Close Modals', note: 'Clear selection, cancel tip capture, close dialogs', scope: 'global_press', type: 'press', defaults: [b('escape'), null] }
+  { id: 'cancel_close', category: 'edit_file', label: 'Cancel / Close Modals', note: 'Clear selection, cancel tip capture, close dialogs', scope: 'global_press', type: 'press', defaults: [b('escape'), null] },
+
+  // 7. INTERFACE WINDOWS (vertical side toolbar, right edge)
+  { id: 'side_settings', category: 'interface', label: 'Settings Window', note: 'Show/hide Settings panel (side toolbar gear)', scope: 'global_press', type: 'press', defaults: [b(',', { shift: true }), null] },
+  { id: 'side_ref_window', category: 'interface', label: 'Reference Window', note: 'Show/hide Reference window (side toolbar)', scope: 'global_press', type: 'press', defaults: [b('r', { shift: true }), null] },
+  { id: 'side_brush_textures', category: 'interface', label: 'Brush Textures Window', note: 'Show/hide Brush Textures window (side toolbar)', scope: 'global_press', type: 'press', defaults: [b('b', { shift: true }), null] },
+  { id: 'side_layers', category: 'interface', label: 'Layers Window', note: 'Show/hide Layers window (side toolbar)', scope: 'global_press', type: 'press', defaults: [b('l', { shift: true }), null] },
+  { id: 'side_colour', category: 'interface', label: 'Colour Sliders Window', note: 'Show/hide Colour sliders window (side toolbar)', scope: 'global_press', type: 'press', defaults: [b('c', { shift: true }), null] }
 ];
 
 export const ACTION_BY_ID = Object.freeze(

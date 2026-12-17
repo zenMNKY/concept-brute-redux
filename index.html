@@ -13,19 +13,6 @@
       <!--  BRUTALIST TOOLBAR  -->
       <div class="topbar-wrap">
       <div id="top-bar">
-        <div class="history-group">
-          <button id="btn-save" title="Save" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          </button>
-          <button id="btn-undo" title="Undo" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-          </button>
-          <button id="btn-redo" title="Redo" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
-          </button>
-        </div>
-
-
         <div class="tool-group" id="tool-group">
           <button id="btn-brush" class="tool-btn active-tool" title="Brush (1)">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
@@ -261,6 +248,15 @@
       <div id="canvas-container" tabindex="0">
         <!-- VERTICAL SIDE TOOLBAR (right edge, below the top toolbars) -->
         <div id="side-toolbar">
+<button id="btn-save" title="Save" class="tool-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        </button>
+        <button id="btn-undo" title="Undo" class="tool-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="btn-redo" title="Redo" class="tool-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
           <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
@@ -1393,13 +1389,16 @@
                     <div class="hotkey-item"><span>[CTRL+S]</span> <span>SAVE PROJECT</span></div>
                     <div class="hotkey-item"><span>[CTRL+SHIFT+S]</span> <span>EXPORT IMAGE</span></div>
                     <div class="hotkey-item"><span>[ESC]</span> <span>CANCEL / CLOSE</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+,]</span> <span>SETTINGS WINDOW</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+R]</span> <span>REFERENCE WINDOW</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+B]</span> <span>BRUSH TEXTURES WINDOW</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+L]</span> <span>LAYERS WINDOW</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+C]</span> <span>COLOUR SLIDERS WINDOW</span></div>
                  </div>
 
                  <div class="settings-divider"></div>
                  <label class="settings-label">SUMMONING HIDDEN TOOLS</label>
                  <div class="info-guide-card">
-                    <div class="info-guide-title">■ TOUCH KIT (LAYERS HEADER)</div>
-                    <div class="info-guide-text">Click the small white square button in the top-right header of the <b>LAYERS</b> panel (next to <b>READY</b>) to toggle the floating Touch Kit (Undo/Redo, Picker, Size -/+, Tran, Apply, Desel, Mirror, Delete).</div>
                     <div class="info-guide-title">⠿ TEXTURE PATTERN (COLOR HEADER)</div>
                     <div class="info-guide-text">Click the small dotted button in the top-right header of the <b>COLOR</b> panel (next to the active swatch) to open Screentone Texture Mode (<b>DOT / SQ / LINE / TRI</b>, Density &amp; Grid Size).</div>
                     <div class="info-guide-title">● TIMELAPSE RECORDER (REF HEADER)</div>
@@ -1411,8 +1410,8 @@
                  <div class="settings-divider"></div>
                  <label class="settings-label">BRUSH TEXTURES &amp; PROCEDURAL TIPS</label>
                  <div class="info-guide-card">
-                    <div class="info-guide-title">TIP EDITOR BUTTONS (SNAP / E / R / C)</div>
-                    <div class="info-guide-text"><b>SNAP</b>: Arms canvas capture — click anywhere on your painting to snap that area into the active brush tip.<br><b>E</b>: Toggles Eraser mode inside the 128×128 tip pad.<br><b>R</b>: Resets the selected main tip slot back to default.<br><b>C</b>: Clears the tip canvas empty so you can draw a custom tip.</div>
+                    <div class="info-guide-title">TIP EDITOR BUTTONS (SNAP / E / R / I)</div>
+                    <div class="info-guide-text"><b>SNAP</b>: Arms canvas capture — click anywhere on your painting to snap that area into the active brush tip.<br><b>E</b>: Toggles Eraser mode inside the 128×128 tip pad.<br><b>R</b>: Resets the selected main tip slot back to default.<br><b>I</b>: Imports an image as the brush tip.</div>
                     <div class="info-guide-title">PROCEDURAL BRUSH TIPS (↻ COLUMNS)</div>
                     <div class="info-guide-text">Each column below the <b>↻</b> buttons procedurally synthesizes 3 combo stamps by layering 2 random base tips from your 6 main slots onto a 128×128 canvas: <b>Col 1</b> snaps to sharp 90° angles at 100% opacity, <b>Col 2</b> uses 45° steps at 50–100% opacity, and <b>Col 3</b> mixes full 0–360° rotations with random opacity for organic grain. Each generated brush also receives subtle randomized slider quirks, and 1 out of 3 per column (3 of 9) is equipped with conditional procedural automation referencing your 6 main tips.</div>
                  </div>

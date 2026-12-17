@@ -1043,7 +1043,6 @@ export class KeybindsModalController {
         [`${fmt('view_rotate_drag')} (${f1('view_rotate_reset')})`, 'ROTATE / RESET'],
         [fmt('view_mirror'), 'MIRROR VIEW / SEL / REF'],
         [fmt('sel_start_transform'), 'TRANSFORM GIZMO'],
-        [fmt('sel_drag_opacity'), 'FLOAT / REF OPACITY DRAG'],
         [fmt('sel_stencil_panel'), 'SELECTION / STENCIL PANEL'],
         [fmt('sel_apply_enter'), 'APPLY TRANSFORM'],
         [fmt('sel_deselect_apply'), 'DESELECT / APPLY'],
@@ -1053,8 +1052,12 @@ export class KeybindsModalController {
         [fmt('edit_redo'), 'REDO'],
         [fmt('file_save'), 'SAVE PROJECT'],
         [fmt('file_export'), 'EXPORT IMAGE'],
-        [fmt('cancel_close'), 'CANCEL / CLOSE']
-      ];
+        [fmt('cancel_close'), 'CANCEL / CLOSE'],
+        [fmt('side_settings'), 'SETTINGS WINDOW'],
+        [fmt('side_ref_window'), 'REFERENCE WINDOW'],
+        [fmt('side_brush_textures'), 'BRUSH TEXTURES WINDOW'],
+        [fmt('side_layers'), 'LAYERS WINDOW'],
+        [fmt('side_colour'), 'COLOUR SLIDERS WINDOW']      ];
       viewListEl.innerHTML = rows
         .map(([k, lbl]) => `<div class="hotkey-item"><span>${this._esc(k)}</span> <span>${this._esc(lbl)}</span></div>`)
         .join('');

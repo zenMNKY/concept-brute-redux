@@ -8110,9 +8110,10 @@ select {
    (it lives at the top of #canvas-container, so it tracks them).
    Buttons are the same size as the top-toolbar tool buttons. */
 #side-toolbar {
-    position: absolute;
-    top: 8px;
-    right: 8px;
+    position: fixed;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
     z-index: 60;
     display: flex;
     flex-direction: column;
