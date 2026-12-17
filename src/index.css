@@ -7849,3 +7849,41 @@ select {
     padding: 0;
     margin-bottom: 0;
 }
+
+/* Secondary toolbar rows (main sliders, then sensitivity sliders),
+   each at 60% vertical size via nested zoom. */
+#mid-bar, #low-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 8px 6px;
+    background-color: var(--win-bg);
+    border-bottom: 2px solid #111111;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    zoom: var(--ui-scale, 1);
+}
+#mid-bar::-webkit-scrollbar, #low-bar::-webkit-scrollbar { display: none; }
+#mid-bar .slider-group, #low-bar .sensitivity-group {
+    zoom: 0.6;
+    flex-shrink: 0;
+}
+
+/* Colour cube popup (opened from the colour box in the Colour header) */
+#color-cube-popup {
+    border-bottom: 2px solid #111111;
+    padding: 6px;
+    background: var(--win-chrome, #262626);
+}
+.color-cube-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+#hue-slider { display: block !important; width: 100%; margin-top: 6px; }
+#color-selector { display: none !important; }

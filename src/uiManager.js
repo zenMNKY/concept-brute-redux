@@ -62,6 +62,8 @@ export function setupUI(app) {
     // them: touch/pen drags on the bar itself are disabled via touch-action).
     initTopbarScrollbar(document.getElementById('top-bar'), document.getElementById('topbar-scroll-track'), document.getElementById('topbar-scroll-thumb'));
     initTopbarScrollbar(document.getElementById('top-bar-ref'), document.getElementById('topbar-ref-scroll-track'), document.getElementById('topbar-ref-scroll-thumb'));
+    initTopbarScrollbar(document.getElementById('mid-bar'), document.getElementById('midbar-scroll-track'), document.getElementById('midbar-scroll-thumb'));
+    initTopbarScrollbar(document.getElementById('low-bar'), document.getElementById('lowbar-scroll-track'), document.getElementById('lowbar-scroll-thumb'));
 
     // Toolbar buttons
     document.getElementById('btn-brush').onclick = () => app.setTool(TOOLS.BRUSH);

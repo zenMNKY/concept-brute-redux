@@ -1428,7 +1428,22 @@ export class PaletteStudio {
             previewSquare.addEventListener('pointerdown', (e) => {
                 e.stopPropagation();
             });
-            previewSquare.addEventListener('click', openToggle);
+            previewSquare.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.toggleColorCube();
+            });
+        }
+        const btnColorSettings = document.getElementById('btn-open-color-settings');
+        if (btnColorSettings) {
+            btnColorSettings.addEventListener('click', openToggle);
+        }
+        const btnCloseCube = document.getElementById('btn-close-color-cube');
+        if (btnCloseCube) {
+            btnCloseCube.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.closeColorCube();
+            });
         }
         if (btnCopyHex) {
             btnCopyHex.addEventListener('click', async (e) => {
@@ -1508,6 +1523,22 @@ export class PaletteStudio {
         else this.openModal();
     }
 
+    // Colour cube popup (the square picker + hue bar), opened from the
+    // colour box in the Colour window header.
+    toggleColorCube(force = null) {
+        const popup = document.getElementById('color-cube-popup');
+        if (!popup) return;
+        const show = (force !== null) ? !!force : popup.classList.contains('hidden');
+        popup.classList.toggle('hidden', !show);
+        if (show) {
+            this.syncColorUI(this.getActivePickerHex(), {});
+        }
+    }
+
+    closeColorCube() {
+        this.toggleColorCube(false);
+    }
+
     // ==================== DOCKED PANEL PICKERS & LAYOUT ====================
     applyDockedPanelLayout() {
         const cfg = this.app.palette.config;
@@ -1530,7 +1561,7 @@ export class PaletteStudio {
             if (texDrawer) texDrawer.style.width = `${w}px`;
         }
 
-        const shape = (cfg.pickerShape === 'ring-triangle') ? 'ring-triangle' : 'sv-square';
+        const shape = 'sv-square'; // cube picker only (square/triangle selection removed)
         cfg.pickerShape = shape;
         const ws = cfg.wheelSpace || 'ryb';
         const isOk2d = (ws === 'oklch' || ws === 'oklab');

@@ -1316,8 +1316,8 @@ class App {
   _initToggles() {
     this._uiToggles = [
         { btn: 'toggle-tools', target: 'tool-group', key: 'toggle_tools' },
-        { btn: 'toggle-sliders', target: 'slider-group', key: 'toggle_sliders' },
-        { btn: 'toggle-sensitivity', target: 'sensitivity-group', key: 'toggle_sensitivity' }
+        { btn: 'toggle-sliders', target: 'wrap-mid-bar', key: 'toggle_sliders' },
+        { btn: 'toggle-sensitivity', target: 'wrap-low-bar', key: 'toggle_sensitivity' }
     ];
 
     this._uiToggles.forEach(t => {
@@ -5867,12 +5867,18 @@ class App {
 
     const refToolbar = document.getElementById('top-bar-ref');
     const mainToolbar = document.getElementById('top-bar');
+    const midWrap = document.getElementById('wrap-mid-bar');
+    const lowWrap = document.getElementById('wrap-low-bar');
     if (index === 0) {
         if (refToolbar) refToolbar.classList.remove('hidden');
         if (mainToolbar) mainToolbar.classList.add('hidden');
+        if (midWrap) midWrap.classList.add('hidden');
+        if (lowWrap) lowWrap.classList.add('hidden');
     } else {
         if (refToolbar) refToolbar.classList.add('hidden');
         if (mainToolbar) mainToolbar.classList.remove('hidden');
+        if (midWrap) midWrap.classList.remove('hidden');
+        if (lowWrap) lowWrap.classList.remove('hidden');
     }
 
     this.syncLayerControlsUI?.();

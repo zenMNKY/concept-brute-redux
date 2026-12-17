@@ -66,6 +66,16 @@
 
         <button id="toggle-sliders" class="dots-btn" title="Toggle Sliders">⋮</button>
 
+        <button id="toggle-sensitivity" class="dots-btn" title="Toggle Sensitivity">⋮</button>
+        
+        <div class="flex-grow"></div>
+
+      </div>
+        <div class="topbar-scroll-track" id="topbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-scroll-thumb"></div></div>
+      </div>
+
+      <div class="topbar-wrap" id="wrap-mid-bar">
+      <div id="mid-bar">
         <div class="slider-group" id="slider-group">
             <div class="slider-container">
                 <div class="slider-header">
@@ -124,9 +134,13 @@
             </div>
         </div>
 
-        <button id="toggle-sensitivity" class="dots-btn" title="Toggle Sensitivity">⋮</button>
-        
-        <div class="sensitivity-group group-collapsed" id="sensitivity-group">
+      </div>
+        <div class="topbar-scroll-track" id="midbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="midbar-scroll-thumb"></div></div>
+      </div>
+
+      <div class="topbar-wrap group-collapsed" id="wrap-low-bar">
+      <div id="low-bar">
+        <div class="sensitivity-group" id="sensitivity-group">
           <div class="slider-container">
             <div class="slider-header">
                 <label class="slider-label" title="Speed Size Sensitivity">S-SIZE</label>
@@ -208,18 +222,8 @@
 
         
 
-        <div class="flex-grow"></div>
-
-        <div class="toolbar-divider"></div>
-        <div class="history-group" style="margin-right: 8px;">
-          <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
-             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </button>
-          <button id="btn-clear" class="brutal-btn">Clear</button>
-          <button id="btn-fullscreen" class="brutal-btn">Full</button>
-        </div>
       </div>
-        <div class="topbar-scroll-track" id="topbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-scroll-thumb"></div></div>
+        <div class="topbar-scroll-track" id="lowbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="lowbar-scroll-thumb"></div></div>
       </div>
 
       <!-- REFERENCE TOOLBAR (HIDDEN BY DEFAULT) -->
@@ -228,6 +232,13 @@
         <button id="btn-ref-back" class="tool-btn" title="Back to Drawing">
            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
+        <div class="history-group" style="margin-right: 8px;">
+          <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
+             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button id="btn-clear" class="brutal-btn">Clear</button>
+          <button id="btn-fullscreen" class="brutal-btn">Full</button>
+        </div>
         <div class="toolbar-divider"></div>
         <div class="tool-group">
           <button id="btn-ref-move" class="tool-btn active-tool" title="Move Image">
@@ -274,8 +285,33 @@
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Color Palette" aria-label="Minimize or expand Color Palette">_</button>
             <span class="panel-title">COLOR</span>
             <div style="display: flex; align-items: center; gap: 6px;">
+              <button id="btn-open-color-settings" type="button" class="mini-btn" title="Color settings" aria-label="Open color settings"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.4" fill="#333333"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.4" fill="#333333"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="7" cy="17" r="2.4" fill="#333333"/></svg></button>
               <button id="btn-toggle-texture" class="shortcut-toggle-btn" title="Toggle Texture Reveal Mode" aria-label="Toggle Texture Reveal Mode"></button>
-              <button id="current-color-preview" type="button" title="Color Square — Click to open Color Space Studio" aria-label="Open Color Space Studio"></button>
+              <button id="current-color-preview" type="button" title="Color cube — Click to open the color cube" aria-label="Toggle color cube"></button>
+            </div>
+          </div>
+          
+          <!-- COLOR CUBE POPUP (opened from the colour box in the header) -->
+          <div id="color-cube-popup" class="hidden">
+            <div class="color-cube-head">
+              <span>COLOR CUBE</span>
+              <button id="btn-close-color-cube" type="button" class="mini-btn" title="Close color cube">X</button>
+            </div>
+            <div id="color-cube-body">
+<div id="color-picker-square-wrap">
+                    <div id="sv-classic-wrap">
+                        <div id="sv-picker">
+                           <div class="sv-cursor"></div>
+                        </div>
+                        <input type="range" id="hue-slider" min="0" max="360" value="0">
+                    </div>
+                    <div id="oklch-picker-wrap" class="hidden">
+                        <canvas id="oklch-2d-canvas" width="360" height="300"></canvas>
+                        <div id="oklch-1d-track" class="oklch-1d-track" title="OKLCH Lightness (0% - 100%)">
+                            <div id="oklch-1d-thumb" class="oklch-1d-thumb"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
           </div>
           
@@ -306,20 +342,6 @@
           <div class="panel-content" id="panel-color-content">
              <!-- CUSTOM COLOR SELECTOR -->
              <div id="color-selector">
-                <div id="color-picker-square-wrap">
-                    <div id="sv-classic-wrap">
-                        <div id="sv-picker">
-                           <div class="sv-cursor"></div>
-                        </div>
-                        <input type="range" id="hue-slider" min="0" max="360" value="0">
-                    </div>
-                    <div id="oklch-picker-wrap" class="hidden">
-                        <canvas id="oklch-2d-canvas" width="360" height="300"></canvas>
-                        <div id="oklch-1d-track" class="oklch-1d-track" title="OKLCH Lightness (0% - 100%)">
-                            <div id="oklch-1d-thumb" class="oklch-1d-thumb"></div>
-                        </div>
-                    </div>
-                </div>
                 <div id="color-picker-geo-wrap" class="hidden">
                     <canvas id="color-geo-canvas" width="400" height="400"></canvas>
                     <div id="color-wheel-val-wrap" class="hidden" style="margin-top: 4px;">
@@ -2677,11 +2699,6 @@
                         </div>
 
                                             <div class="cs-section-box">
-                            <div class="cs-section-title">PICKER GEOMETRY (CHECKBOX SELECTOR)</div>
-                            <div id="cs-picker-shape-checks" class="cs-check-grid"></div>
-                        </div>
-
-                        <div class="cs-section-box">
                             <div class="cs-section-title">COLOR WINDOW</div>
                             <div class="settings-row" style="margin: 4px 0;">
                                 <label class="settings-label">SHOW HEX INPUT</label>
