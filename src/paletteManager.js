@@ -69,11 +69,8 @@ export const SLIDER_PACKS = [
 ];
 
 export const PICKER_SHAPES = [
-    { id: 'sv-square', label: 'SQUARE + BAR' },
-    { id: 'ring-triangle', label: 'TRIANGLE + CIRCLE RING' },
-    { id: 'ring-square', label: 'SQUARE + CIRCLE RING' },
-    { id: 'wheel', label: 'HARMONY WHEEL' },
-    { id: 'none', label: 'NONE (SLIDERS ONLY)' }
+    { id: 'sv-square', label: 'SQUARE' },
+    { id: 'ring-triangle', label: 'TRIANGLE' }
 ];
 
 export const PALETTE_PRESETS = [
@@ -135,7 +132,7 @@ export function createDefaultPaletteConfig() {
         mixSpace: 'ryb',        // 'ryb' | 'oklab' | 'oklch' | 'cmyk' | 'rgb'
         paletteMode: 'digital', // 'digital' | 'physical'
         canvasMixMode: 'physical', // 'physical' | 'digital'
-        pickerShape: 'sv-square', // 'sv-square' | 'ring-triangle' | 'ring-square' | 'wheel' | 'none'
+        pickerShape: 'sv-square', // 'sv-square' | 'ring-triangle'
         symmetry: 'custom',     // SYMMETRY_MODES id
         spread: 30,             // degrees 5..90
         harmonyContrast: 16,    // 0..45 lightness/chroma delta
@@ -151,8 +148,8 @@ export function createDefaultPaletteConfig() {
         sliderGroups: {
             painterly: false,
             ryb: false,
-            oklch: false,
-            oklab: false,
+            oklch: true,
+            oklab: true,
             cmyk: false,
             hsv: false,
             hsl: false,
@@ -988,10 +985,10 @@ export function getSliderDescriptors(packId, hex, oklchOverride = null) {
         const setH = (v) => rgbToHex(...Object.values(oklchToRgb(lch.L, Math.max(0.06, lch.C), v)));
         return [
             {
-                key: 'oklch-l', label: 'OKLCH · L', min: 0, max: 100, step: 0.5, value: lch.L,
-                display: `${Math.round(lch.L)}%`,
-                grad: buildSliderGradient(9, t => setL(t * 100)),
-                apply: v => setL(v)
+                key: 'oklch-h', label: 'OKLCH · H', min: 0, max: 360, step: 1, value: lch.H,
+                display: `${Math.round(lch.H)}°`,
+                grad: buildSliderGradient(13, t => setH(t * 360)),
+                apply: v => rgbToHex(...Object.values(oklchToRgb(lch.L, lch.C, v)))
             },
             {
                 key: 'oklch-c', label: 'OKLCH · C', min: 0, max: MAX_OKLCH_C, step: 0.002, value: clamp(lch.C, 0, MAX_OKLCH_C),
@@ -1000,10 +997,10 @@ export function getSliderDescriptors(packId, hex, oklchOverride = null) {
                 apply: v => setC(v)
             },
             {
-                key: 'oklch-h', label: 'OKLCH · H', min: 0, max: 360, step: 1, value: lch.H,
-                display: `${Math.round(lch.H)}°`,
-                grad: buildSliderGradient(13, t => setH(t * 360)),
-                apply: v => rgbToHex(...Object.values(oklchToRgb(lch.L, lch.C, v)))
+                key: 'oklch-l', label: 'OKLCH · L', min: 0, max: 100, step: 0.5, value: lch.L,
+                display: `${Math.round(lch.L)}%`,
+                grad: buildSliderGradient(9, t => setL(t * 100)),
+                apply: v => setL(v)
             }
         ];
     }
@@ -1014,12 +1011,6 @@ export function getSliderDescriptors(packId, hex, oklchOverride = null) {
         const setA = (v) => rgbToHex(...Object.values(oklabToRgb(lab.L, v, lab.b, true)));
         const setB = (v) => rgbToHex(...Object.values(oklabToRgb(lab.L, lab.a, v, true)));
         return [
-            {
-                key: 'oklab-l', label: 'OKLAB · L', min: 0, max: 100, step: 0.5, value: lab.L,
-                display: `${Math.round(lab.L)}%`,
-                grad: buildSliderGradient(7, t => setL(t * 100)),
-                apply: v => setL(v)
-            },
             {
                 key: 'oklab-a', label: 'OKLAB · A (G↔R)', min: -0.32, max: 0.32, step: 0.005, value: lab.a,
                 display: lab.a.toFixed(2),
@@ -1539,7 +1530,8 @@ export class PaletteStudio {
             if (texDrawer) texDrawer.style.width = `${w}px`;
         }
 
-        const shape = cfg.pickerShape || 'sv-square';
+        const shape = (cfg.pickerShape === 'ring-triangle') ? 'ring-triangle' : 'sv-square';
+        cfg.pickerShape = shape;
         const ws = cfg.wheelSpace || 'ryb';
         const isOk2d = (ws === 'oklch' || ws === 'oklab');
         const isGeo = (shape === 'ring-triangle' || shape === 'ring-square' || shape === 'wheel');
@@ -2559,7 +2551,7 @@ export class PaletteStudio {
     renderDockedSliders() {
         const container = document.getElementById('palette-live-sliders');
         if (!container) return;
-        const packs = SLIDER_PACKS.filter(p => this.app.palette.config.sliderGroups[p.id]);
+        const packs = SLIDER_PACKS.filter(p => (p.id === 'oklch' || p.id === 'oklab') && this.app.palette.config.sliderGroups[p.id]);
         this._mountSliderPacks(container, packs, this.getActivePickerHex(), { compact: true });
     }
 
@@ -3174,7 +3166,7 @@ export class PaletteStudio {
         this._updateGroupLockUI();
 
         document.querySelectorAll('.cs-shape-chk').forEach(chk => {
-            chk.checked = (chk.dataset.pickerShape === cfg.pickerShape);
+            chk.checked = (chk.dataset.pickerShape === (cfg.pickerShape === 'ring-triangle' ? 'ring-triangle' : 'sv-square'));
         });
         document.querySelectorAll('.cs-pack-chk').forEach(chk => {
             chk.checked = Boolean(cfg.sliderGroups[chk.dataset.sliderPack]);

@@ -1,6 +1,6 @@
 {
   "appId": "com.conceptbrute.app",
-  "appName": "Concept Brute",
+  "appName": "Brute",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

@@ -7822,3 +7822,30 @@ select {
     touch-action: none;
 }
 .topbar-scroll-track:active .topbar-scroll-thumb { background: #bdbdbd; }
+
+/* Topbar scrollbar now lives in a non-scrolling wrap so it stays fixed
+   to the visible bottom edge while the bar scrolls underneath it. */
+.topbar-wrap { position: relative; }
+.topbar-wrap:has(> .hidden) .topbar-scroll-track { display: none !important; }
+
+/* Texture (dots) popup: grey theme, attached to the BOTTOM of the Colour window */
+#texture-settings {
+    top: 100%;
+    bottom: auto;
+    margin-top: 6px;
+    margin-bottom: 0;
+    background-color: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+}
+
+/* Square picker: no hue bar (hue comes from the H slider below) */
+#hue-slider { display: none !important; }
+
+/* Docked OKLCH/OKLAB sliders: one continuous stack, no separator boxes */
+#palette-live-sliders .color-slider-pack.compact {
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin-bottom: 0;
+}

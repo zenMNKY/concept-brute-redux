@@ -85,6 +85,20 @@ jobs:
       - name: Sync web build into Android project
         run: npx cap sync android
 
+      - name: Install Brute launcher icon
+        run: |
+          set -euo pipefail
+          RES="android/app/src/main/res"
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp "android-assets/mipmap/ic_launcher_${density}.png"          "${RES}/mipmap-${density}/ic_launcher.png"
+            cp "android-assets/mipmap/ic_launcher_round_${density}.png"    "${RES}/mipmap-${density}/ic_launcher_round.png"
+            cp "android-assets/mipmap/ic_launcher_foreground_${density}.png" "${RES}/mipmap-${density}/ic_launcher_foreground.png"
+          done
+          # Adaptive-icon background colour (#0071BD)
+          sed -i -E 's/<color name="ic_launcher_background">[^<]*<\/color>/<color name="ic_launcher_background">#0071BD<\/color>/' \
+            "${RES}/values/ic_launcher_background.xml" || true
+          grep -n "ic_launcher_background" "${RES}/values/ic_launcher_background.xml" || true
+
       - name: Resolve version
         id: version
         run: |

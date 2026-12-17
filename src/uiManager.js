@@ -1494,6 +1494,16 @@ export function setupUI(app) {
         app._updateZoomUI();
     };
 
+    const btnZoomRot = document.getElementById('btn-zoom-rot');
+    if (btnZoomRot) {
+        btnZoomRot.onclick = () => {
+            if (!app.engine) return;
+            app.engine.rotation = 0;
+            app.engine.refresh?.();
+            app._updateZoomUI?.();
+        };
+    }
+
     // Autosave inputs
     const autosaveSlider = document.getElementById('settings-autosave');
     const autosaveVal = document.getElementById('autosave-val');

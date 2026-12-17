@@ -4,13 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
-    <title>CONCEPT_BRUTE</title>
+    <title>Brute</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><rect x='20' y='20' width='60' height='60' fill='white'/></svg>">
     <link rel="stylesheet" href="./src/index.css">
   </head>
   <body>
     <div id="app">
       <!--  BRUTALIST TOOLBAR  -->
+      <div class="topbar-wrap">
       <div id="top-bar">
         <div class="history-group">
           <button id="btn-save" title="Save" class="tool-btn">
@@ -217,10 +218,12 @@
           <button id="btn-clear" class="brutal-btn">Clear</button>
           <button id="btn-fullscreen" class="brutal-btn">Full</button>
         </div>
+      </div>
         <div class="topbar-scroll-track" id="topbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-scroll-thumb"></div></div>
       </div>
 
       <!-- REFERENCE TOOLBAR (HIDDEN BY DEFAULT) -->
+      <div class="topbar-wrap">
       <div id="top-bar-ref" class="hidden">
         <button id="btn-ref-back" class="tool-btn" title="Back to Drawing">
            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
@@ -252,6 +255,7 @@
         </div>
         <div class="toolbar-divider"></div>
         <button id="btn-ref-delete" class="brutal-btn" style="background: #F15B85; color: white;">DELETE</button>
+      </div>
         <div class="topbar-scroll-track" id="topbar-ref-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-ref-scroll-thumb"></div></div>
       </div>
 
@@ -276,7 +280,7 @@
           </div>
           
           <!-- TEXTURE PAINT SETTINGS DRAWER -->
-          <div id="texture-settings" class="hidden" style="border-bottom: 2px solid black; padding: 6px; background: #f0f0f0; user-select: none; pointer-events: auto;">
+          <div id="texture-settings" class="hidden" style="padding: 6px; background: #333333; color: #e8e8e8; border: 2px solid #5a5a5a; user-select: none; pointer-events: auto;">
              <!-- PATTERNS SELECTOR -->
              <div style="font-size: 8px; font-weight: 900; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">TEXTURE PATTERN</div>
              <div style="display: flex; gap: 3px; margin-bottom: 8px;">
@@ -338,11 +342,7 @@
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Reference" aria-label="Minimize or expand Reference window">_</button>
             <span class="panel-title">REFERENCE</span>
             <div class="ref-header-actions">
-              <button id="btn-open-lazy-mouse" type="button" class="panel-toggle ref-hdr-lazy-btn" title="Lazy Mouse String Stabilizer (OFF)" aria-pressed="false">
-                <svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
-                  <line x1="5" y1="1.5" x2="5" y2="10.5"/>
-                </svg>
-              </button>
+
               <button id="btn-open-recording" class="panel-toggle" title="Timelapse Recording" style="color: #F15B85; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; background: transparent; border: none; cursor: pointer;">●</button>
             </div>
           </div>
@@ -378,6 +378,11 @@
           <div id="handle-brush-tips" class="panel-handle">
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Brush Textures" aria-label="Minimize or expand Brush Textures window">_</button>
             <span class="panel-title">BRUSH TEXTURES</span>
+            <button id="btn-open-lazy-mouse" type="button" class="panel-toggle ref-hdr-lazy-btn" title="Lazy Mouse String Stabilizer (OFF)" aria-pressed="false">
+                <svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
+                  <line x1="5" y1="1.5" x2="5" y2="10.5"/>
+                </svg>
+              </button>
           </div>
           <div id="tips-content" class="panel-content">
              <!-- TIP PREVIEW / EDITOR -->
@@ -642,6 +647,7 @@
                 <span id="zoom-val" class="zoom-value">100%</span>
                 <button id="btn-zoom-in" class="mini-btn">+</button>
                 <div style="width: 8px;"></div>
+                <button id="btn-zoom-rot" class="mini-btn" style="height: 16px; padding: 0 4px;" title="Reset canvas rotation">ROT</button>
                 <button id="btn-zoom-fit" class="mini-btn" style="height: 16px; padding: 0 4px;">FIT</button>
             </div>
           </div>
@@ -2627,12 +2633,6 @@
             <!-- RIGHT COLUMN: BRUTALIST SETTINGS TABS -->
             <div id="cs-controls-col" style="flex: 1; min-width: 0; border-left: 2px solid black; background: white; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
 
-                <!-- TABS HEADER -->
-                <div style="display: flex; border-bottom: 2px solid black; background: black; gap: 1px;">
-                    <button class="brutal-btn cs-tab-btn active-tool" data-cs-tab="space" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">SPACE / MIX</button>
-                    <button class="brutal-btn cs-tab-btn" data-cs-tab="picker" style="flex: 1; border: none; font-size: 9px; font-weight: 900; padding: 8px 4px; box-shadow: none;">PICKER &amp; SLIDERS</button>
-                </div>
-
                 <!-- TAB PANES CONTAINER -->
                 <div style="flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
 
@@ -2665,23 +2665,9 @@
                             <div id="cs-mix-proof" class="cs-mix-proof"></div>
                         </div>
 
-                        <div class="cs-section-box">
-                            <div class="cs-section-title">QUICK PAINTERLY SLIDERS (ACTIVE COLOR)</div>
-                            <div id="studio-quick-sliders"></div>
-                        </div>
-                    </div>
-
-                    <!-- TAB 2: PICKER SHAPE & CHECKBOX SLIDERS -->
-                    <div class="cs-tab-pane hidden" data-cs-pane="picker">
-                        <div class="cs-section-box">
+                                            <div class="cs-section-box">
                             <div class="cs-section-title">PICKER GEOMETRY (CHECKBOX SELECTOR)</div>
                             <div id="cs-picker-shape-checks" class="cs-check-grid"></div>
-                        </div>
-
-                        <div class="cs-section-box">
-                            <div class="cs-section-title">DOCKED COLOR SLIDERS (LEFT-RIGHT BARS)</div>
-                            <div style="font-size: 8px; opacity: 0.7; margin-bottom: 6px;">Check any color model below to immediately mount its live gradient sliders in the Color window.</div>
-                            <div id="cs-slider-pack-checks" class="cs-check-grid"></div>
                         </div>
 
                         <div class="cs-section-box">
@@ -2696,6 +2682,7 @@
                             
                         </div>
                     </div>
+
 
                     <button id="btn-cs-reset-defaults" class="brutal-btn full-width" style="background: #F15B85; color: #ffffff; padding: 8px;">RESET COLOR STUDIO TO DEFAULTS</button>
                 </div>
