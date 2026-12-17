@@ -499,21 +499,22 @@ export class TipBranchesController {
     }
   }
 
-  // Fit the whole Branches window into the viewport EXACTLY as it looks
-  // in landscape: the internal layout has a fixed 332px sandbox column
-  // (flex-shrink: 0) beside the workspace, so on a narrow portrait phone
-  // the workspace column gets crushed off-screen. Instead, lay the modal
-  // out at a fixed landscape-proportioned design size and zoom-scale the
-  // entire window to fit the portrait width/height, centred on screen.
+  // Portrait phones: keep the window at the SAME scale/size as in
+  // landscape - do NOT shrink it. The internal layout has a fixed 332px
+  // sandbox column (flex-shrink: 0) beside the workspace, so a fluid
+  // 92vw width on a narrow portrait screen crushes the left workspace
+  // column off-screen. Instead, give the modal its landscape width
+  // (900px) at normal ui-scale, anchored top-left so the title bar and
+  // left column are reachable; the user drags it around by the title
+  // bar to work on whichever part they need. Landscape/tablet widths
+  // restore the normal centred 92vw x 88vh stylesheet sizing.
   _fitModalToViewport() {
     const modal = _el('modal-tip-branches');
     if (!modal) return;
     const vw = window.innerWidth || document.documentElement.clientWidth || 0;
-    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
-    if (!vw || !vh) return;
-    const DESIGN_W = 900;
-    const DESIGN_H = 600;
-    if (vw >= DESIGN_W) {
+    if (!vw) return;
+    const LANDSCAPE_W = 900;
+    if (vw >= LANDSCAPE_W) {
       // Landscape / tablet: stylesheet sizing (92vw x 88vh) + ui-scale zoom.
       modal.style.zoom = '';
       modal.style.width = '';
@@ -525,20 +526,15 @@ export class TipBranchesController {
       modal.style.transform = 'translate(-50%, -50%)';
       return;
     }
-    const s = Math.max(0.05, Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H));
-    modal.style.width = `${DESIGN_W}px`;
-    modal.style.height = `${DESIGN_H}px`;
+    // Portrait: full landscape size, no scaling, title bar top-left.
+    modal.style.zoom = '';
+    modal.style.width = `${LANDSCAPE_W}px`;
+    modal.style.height = '';
     modal.style.maxWidth = 'none';
-    modal.style.maxHeight = 'none';
-    modal.style.zoom = String(s);
+    modal.style.maxHeight = '';
     modal.style.transform = 'none';
-    modal.style.left = '0px';
-    modal.style.top = '0px';
-    const r = modal.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      modal.style.left = `${Math.max(0, (vw - r.width) / 2 / s)}px`;
-      modal.style.top = `${Math.max(0, (vh - r.height) / 2 / s)}px`;
-    }
+    modal.style.left = '8px';
+    modal.style.top = '48px';
   }
 
   openModal() {
