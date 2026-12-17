@@ -8001,3 +8001,6 @@ select {
 #mid-bar .tool-btn { min-width: 24px; height: 24px; }
 #mid-bar .tool-btn svg { width: 10px; height: 10px; }
 #mid-bar .history-group { margin-left: 8px; }
+
+/* Sensitivity toggle lives at the end of the second toolbar now */
+#mid-bar .dots-btn { height: 24px; font-size: 12px; }

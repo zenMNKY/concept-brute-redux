@@ -13,6 +13,18 @@
       <!--  BRUTALIST TOOLBAR  -->
       <div class="topbar-wrap">
       <div id="top-bar">
+        <div class="history-group">
+          <button id="btn-save" title="Save" class="tool-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          </button>
+          <button id="btn-undo" title="Undo" class="tool-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button id="btn-redo" title="Redo" class="tool-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+        </div>
+
 
         <div class="tool-group" id="tool-group">
           <button id="btn-brush" class="tool-btn active-tool" title="Brush (1)">
@@ -53,7 +65,6 @@
 
         <button id="toggle-sliders" class="dots-btn" title="Toggle Sliders">⋮</button>
 
-        <button id="toggle-sensitivity" class="dots-btn" title="Toggle Sensitivity">⋮</button>
         
         <div class="flex-grow"></div>
 
@@ -121,17 +132,7 @@
             </div>
         </div>
 
-        <div class="history-group">
-          <button id="btn-save" title="Save" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          </button>
-          <button id="btn-undo" title="Undo" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-          </button>
-          <button id="btn-redo" title="Redo" class="tool-btn">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
-          </button>
-        </div>
+        <button id="toggle-sensitivity" class="dots-btn" title="Toggle Sensitivity">⋮</button>
       </div>
         <div class="topbar-scroll-track" id="midbar-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="midbar-scroll-thumb"></div></div>
       </div>
@@ -365,15 +366,15 @@
                       </div>
             </div>
             <!-- PERSISTENT PINNED CAMERA GUIDELINES LAYER (NOT SCROLLED) -->
-            <div id="ref-camera-slot" class="ref-camera-slot" title="Click row to open Camera Scene Editor">
+<div class="ref-bw-row">
+              <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
+            </div>
+                        <div id="ref-camera-slot" class="ref-camera-slot" title="Click row to open Camera Scene Editor">
               <span class="ref-camera-label">
                 <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                 <span>CAMERA</span>
               </span>
               <button id="btn-ref-camera-toggle" type="button" class="gi-toggle-btn ref-camera-toggle-btn" aria-pressed="false" title="Toggle Camera Perspective Guides">OFF</button>
-            </div>
-            <div class="ref-bw-row">
-              <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
             </div>
             <button id="ref-scroll-up" type="button" class="ref-scroll-edge hidden" title="Scroll references up" aria-label="Scroll references up">
               <span class="ref-scroll-tri ref-scroll-tri-up"></span>
