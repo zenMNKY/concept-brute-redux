@@ -1316,7 +1316,6 @@ class App {
 
   _initToggles() {
     this._uiToggles = [
-        { btn: 'toggle-tools', target: 'tool-group', key: 'toggle_tools' },
         { btn: 'toggle-sliders', target: 'wrap-mid-bar', key: 'toggle_sliders' },
         { btn: 'toggle-sensitivity', target: 'wrap-low-bar', key: 'toggle_sensitivity' }
     ];

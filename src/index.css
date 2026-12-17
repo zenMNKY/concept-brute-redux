@@ -7994,3 +7994,10 @@ select {
 #low-bar .slider-container { height: auto; margin-top: 0; }
 #low-bar .brutal-slider-wrapper { height: 13px; }
 #low-bar .slider-reset-arrow { top: -2px; }
+
+/* Save/Undo/Redo now live in the second toolbar (with the sliders):
+   keep them at the compressed row height, and don't let bar children shrink. */
+#mid-bar > *, #low-bar > * { flex-shrink: 0; }
+#mid-bar .tool-btn { min-width: 24px; height: 24px; }
+#mid-bar .tool-btn svg { width: 10px; height: 10px; }
+#mid-bar .history-group { margin-left: 8px; }
