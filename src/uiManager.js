@@ -2141,8 +2141,8 @@ export function setupUI(app) {
         const rect = cont?.getBoundingClientRect();
         const color = app.engine.pickColor(clientX, clientY - LP_OFFSET);
         if (rect) {
-            lpCrosshair.style.left = `${clientX - rect.left - 19}px`;
-            lpCrosshair.style.top = `${clientY - rect.top - LP_OFFSET - 19}px`;
+            lpCrosshair.style.left = `${clientX - rect.left - 24}px`;
+            lpCrosshair.style.top = `${clientY - rect.top - LP_OFFSET - 24}px`;
         }
         if (lpRing && color) {
             lpRing.style.borderColor = color;

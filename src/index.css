@@ -7978,3 +7978,19 @@ select {
     height: 37px;
     background: #0071BD;
 }
+
+/* Long-press eyedropper crosshair: 30% larger ring (38px -> 49px) */
+#longpress-crosshair { width: 49px; height: 80px; }
+.lpc-ring { width: 49px; height: 49px; }
+.lpc-dot { left: 22px; top: 22px; }
+.lpc-stem { left: 24px; top: 49px; height: 31px; }
+
+/* Unified separator colour across all toolbar rows, and breathing room
+   so sensitivity labels are not clipped by the row above */
+#top-bar, #top-bar-ref, #mid-bar, #low-bar {
+    border-bottom: 2px solid var(--win-border);
+}
+#mid-bar, #low-bar { padding-top: 5px; }
+#low-bar .slider-container { height: auto; margin-top: 0; }
+#low-bar .brutal-slider-wrapper { height: 13px; }
+#low-bar .slider-reset-arrow { top: -2px; }
