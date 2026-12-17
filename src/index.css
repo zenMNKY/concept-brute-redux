@@ -8381,3 +8381,6 @@ select {
     cursor: pointer;
 }
 .color-history-cell:hover { outline: 2px solid #ffffff; outline-offset: -1px; }
+
+/* Colour history cells: flat colour only (no UA button gradient) */
+.color-history-cell { background-image: none !important; }

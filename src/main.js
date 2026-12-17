@@ -124,7 +124,12 @@ class App {
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
-    try { this._colorHistory = JSON.parse(localStorage.getItem('brute_color_history') || '[]'); } catch (_) { this._colorHistory = []; }
+    try {
+        const raw = JSON.parse(localStorage.getItem('brute_color_history') || '[]');
+        this._colorHistory = Array.isArray(raw) ? this._sanitizeHistory(raw) : [];
+    } catch (_) { this._colorHistory = []; }
+    // Persist the cleaned-up history so any previously flooded entries are gone.
+    try { localStorage.setItem('brute_color_history', JSON.stringify(this._colorHistory)); } catch (_) {}
     this.imgHandler = new ImgHandler(this.engine, () => {
         this._updateRefImageList();
         this._triggerAutoSave();
@@ -5864,9 +5869,45 @@ class App {
   }
 
   // Colour history shown below the hex field in the Colour window.
+  // Only settled colours are recorded (see _scheduleColorHistory) so that
+  // dragging a slider does not flood the row with every intermediate shade.
+  _sanitizeHistory(arr) {
+    const out = [];
+    for (const c of arr) {
+      const hex = normalizeHex(c, '#000000');
+      if (out.length && this._colorDistance(out[out.length - 1], hex) < 10) continue;
+      if (!out.includes(hex)) out.push(hex);
+      if (out.length >= 64) break;
+    }
+    return out;
+  }
+
+  _colorDistance(hexA, hexB) {
+    try {
+      const a = hexToRgb(hexA); const b = hexToRgb(hexB);
+      return Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
+    } catch (_) { return 999; }
+  }
+
+  _scheduleColorHistory(color) {
+    this._pendingColorHistory = normalizeHex(color, '#000000');
+    if (this._colorHistoryTimer) clearTimeout(this._colorHistoryTimer);
+    this._colorHistoryTimer = setTimeout(() => {
+      this._colorHistoryTimer = null;
+      const hex = this._pendingColorHistory;
+      this._pendingColorHistory = null;
+      if (hex) this._pushColorHistory(hex);
+    }, 450);
+  }
+
   _pushColorHistory(color) {
     const hex = normalizeHex(color, '#000000');
     const h = this._colorHistory || (this._colorHistory = []);
+    // Skip when it is the same / a near-identical shade to the newest entry.
+    if (h.length && this._colorDistance(h[0], hex) < 10) {
+      if (h[0] !== hex) { h[0] = hex; try { localStorage.setItem('brute_color_history', JSON.stringify(h)); } catch (_) {} this._renderColorHistory(); }
+      return;
+    }
     const i = h.indexOf(hex);
     if (i >= 0) h.splice(i, 1);
     h.unshift(hex);
@@ -5918,7 +5959,7 @@ class App {
         }
     }
     this._updateColorUI({ deferUi, pickerHex: pickerTarget, displayHex: color });
-    this._pushColorHistory(color);
+    this._scheduleColorHistory(color);
     this.scheduleTipWarmup(50);
     if (this.activeTool === TOOLS.FLUID && oilSettings.mode !== 'fluid') {
         renderOilBristlePreview(this.engine);
