@@ -1583,6 +1583,10 @@ export class PaletteStudio {
             const texDrawer = document.getElementById('texture-settings');
             if (texDrawer) texDrawer.style.width = `${w}px`;
         }
+        // Colour sliders window as wide as the colour cube (options)
+        // window by default, so the sliders/cube get the full length.
+        const cubePanel = document.getElementById('panel-color-cube');
+        if (cubePanel) cubePanel.style.width = `${w}px`;
 
         const shape = 'sv-square'; // cube picker only (square/triangle selection removed)
         cfg.pickerShape = shape;

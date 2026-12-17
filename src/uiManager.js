@@ -1833,7 +1833,6 @@ export function setupUI(app) {
             btn.title = minimized ? 'Expand window' : 'Minimize window';
         };
     });
-    app._makeDraggable(document.getElementById('panel-touch-shortcuts'), document.getElementById('handle-touch-shortcuts'));
     app._makeDraggable(document.getElementById('modal-new-project'), document.getElementById('handle-new-project'));
     const modalProjectDetails = document.getElementById('modal-project-details');
     const handleProjectDetails = document.getElementById('handle-project-details');
@@ -2066,50 +2065,19 @@ export function setupUI(app) {
         };
     }
 
-    // Touch Kit auto-popup: shown at the bottom of a fresh selection
+    // Touch Kit buttons now live at the top of the Selection/Stencil
+    // window (above LASSO/SHAPE/WAND/COLOR), so the "auto-popup" on a
+    // fresh selection simply makes sure that window is on screen.
     app.showTouchKitAtSelection = () => {
-        const panel = document.getElementById('panel-touch-shortcuts');
-        const container = document.getElementById('canvas-container');
-        const eng = app.engine;
-        if (!panel || !container || !eng) return;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const eat = (x, y) => {
-            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-            if (x < minX) minX = x;
-            if (y < minY) minY = y;
-            if (x > maxX) maxX = x;
-            if (y > maxY) maxY = y;
-        };
-        if (eng.floatingSelection) {
-            const f = eng.floatingSelection;
-            eat(f.x, f.y);
-            eat(f.x + (f.width || 0), f.y + (f.height || 0));
-        }
-        if (eng.activeSelectionPath) {
-            for (const entry of eng.activeSelectionPath) {
-                if (entry.kind === 'mask') {
-                    eat(entry.x, entry.y);
-                    eat(entry.x + (entry.width || 0), entry.y + (entry.height || 0));
-                } else if (Array.isArray(entry.points)) {
-                    for (const p of entry.points) eat(p.x, p.y);
-                }
-            }
-        }
-        if (!Number.isFinite(minX)) return;
-        const bottom = eng._worldToScreen((minX + maxX) / 2, maxY);
+        const panel = document.getElementById('panel-selection');
+        if (!panel) return;
         panel.classList.remove('hidden');
-        const pw = panel.offsetWidth || 180;
-        const ph = panel.offsetHeight || 80;
-        const cw = container.clientWidth || window.innerWidth;
-        const ch = container.clientHeight || window.innerHeight;
-        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-        panel.style.left = `${clamp(bottom.x - pw / 2, 4, Math.max(4, cw - pw - 4))}px`;
-        panel.style.top = `${clamp(bottom.y + 10, 4, Math.max(4, ch - ph - 4))}px`;
-        panel.style.right = 'auto';
-        panel.style.bottom = 'auto';
+        app.clampPanelsToView?.();
     };
     app.hideTouchKit = () => {
-        document.getElementById('panel-touch-shortcuts')?.classList.add('hidden');
+        // Nothing separate to hide: the buttons stay visible in the
+        // Selection/Stencil window (even when it is minimized) until
+        // the window itself is closed / another tool is picked.
     };
 
     // Long-press eyedropper (touch/pen): hold still, crosshair appears
@@ -2264,7 +2232,11 @@ export function setupUI(app) {
     }
 
     document.getElementById('btn-advanced-brush').onclick = () => {
-        document.getElementById('panel-advanced-brush').classList.toggle('hidden');
+        const advPanel = document.getElementById('panel-advanced-brush');
+        if (!advPanel) return;
+        const willShow = advPanel.classList.contains('hidden');
+        advPanel.classList.toggle('hidden', !willShow);
+        if (willShow) app.clampPanelsToView?.();
     };
     document.getElementById('btn-close-advanced-brush').onclick = () => {
         document.getElementById('panel-advanced-brush').classList.add('hidden');

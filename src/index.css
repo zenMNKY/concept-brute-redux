@@ -8004,3 +8004,54 @@ select {
 
 /* Sensitivity toggle lives at the end of the second toolbar now */
 #mid-bar .dots-btn { height: 24px; font-size: 12px; }
+
+/* ===== Latest fixes: separators, 3rd-toolbar sliders, ref spacing,
+   advanced brush on portrait phones, touch kit inside Selection ===== */
+
+/* Every toolbar separator: same colour AND same size (2px), incl. 2nd toolbar */
+#top-bar, #top-bar-ref, #mid-bar, #low-bar {
+    border-bottom: 2px solid var(--win-border, #5a5a5a) !important;
+}
+
+/* 3rd toolbar (sensitivity) slider background: grey theme like the 2nd toolbar */
+#mid-bar .brutal-range { background: var(--win-bg); border-color: var(--win-border); }
+#low-bar .brutal-range { background: var(--win-bg); border-color: var(--win-border); }
+#low-bar .brutal-range.s-range {
+    background: linear-gradient(to right,
+        var(--win-bg) calc(50% - 1px),
+        var(--win-border) calc(50% - 1px),
+        var(--win-border) calc(50% + 1px),
+        var(--win-bg) calc(50% + 1px)) !important;
+}
+#low-bar .brutal-range::-webkit-slider-thumb { background: var(--win-fg); }
+#low-bar .brutal-range::-moz-range-thumb { background: var(--win-fg); }
+#low-bar .slider-reset-arrow {
+    background: var(--win-bg);
+    border-color: var(--win-border);
+    color: var(--win-fg);
+}
+
+/* Reference window: remove the dead space above Settings/Clear/Full and
+   above the CANVAS B&W button */
+.ref-panel-content { padding-top: 0; gap: 2px; }
+.ref-top-actions { padding: 2px 2px; margin-bottom: 0; }
+.ref-bw-row { padding: 2px 2px; }
+
+/* Advanced Brush window: fully on-screen in portrait (never off the left
+   edge), narrower than the phone width */
+#panel-advanced-brush {
+    left: 8px;
+    top: 64px;
+    width: min(250px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+}
+
+/* Touch Kit buttons inside the Selection/Stencil window, above the
+   LASSO/SHAPE/WAND/COLOR subtools */
+#selection-touchkit { display: flex; flex-direction: column; gap: 4px; }
+#selection-touchkit .touch-kit-row { display: flex; gap: 4px; }
+#selection-touchkit .touch-kit-row .brutal-btn { flex: 1; white-space: nowrap; }
+/* ...and they stay visible when that window is minimized/collapsed */
+#selection-content.panel-subtools-collapsed > :not(#selection-subtools):not(#selection-touchkit) {
+    display: none !important;
+}

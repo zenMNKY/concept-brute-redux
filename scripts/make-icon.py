@@ -3,8 +3,8 @@
 
 The white fingerprint print is extracted from the blue background by
 colour-distance keying, then scaled so the whole shape fits safely:
-legacy icons keep it within ~64% of the frame; adaptive foregrounds
-keep it inside the 66dp-safe zone (~48% of the 108dp canvas).
+legacy icons keep it within ~45% of the frame; adaptive foregrounds
+keep it inside the 66dp-safe zone (~34% of the 108dp canvas).
 """
 import os
 from PIL import Image
@@ -58,11 +58,11 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     root = os.path.join(os.path.dirname(__file__), '..', 'android-assets')
     for name, px in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
-        compose(print_img, px, 0.64, True).save(os.path.join(OUT, f'ic_launcher_{name}.png'))
-        compose(print_img, px, 0.64, True).save(os.path.join(OUT, f'ic_launcher_round_{name}.png'))
+        compose(print_img, px, 0.448, True).save(os.path.join(OUT, f'ic_launcher_{name}.png'))
+        compose(print_img, px, 0.448, True).save(os.path.join(OUT, f'ic_launcher_round_{name}.png'))
         fg = int(px * 108 / 48)
-        compose(print_img, fg, 0.48, False).save(os.path.join(OUT, f'ic_launcher_foreground_{name}.png'))
-    compose(print_img, 512, 0.64, True).save(os.path.join(root, 'icon-512.png'))
+        compose(print_img, fg, 0.336, False).save(os.path.join(OUT, f'ic_launcher_foreground_{name}.png'))
+    compose(print_img, 512, 0.448, True).save(os.path.join(root, 'icon-512.png'))
     print("icons generated in android-assets/mipmap/")
 
 if __name__ == '__main__':

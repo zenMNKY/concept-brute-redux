@@ -893,27 +893,6 @@
           </div>
         </div>
 
-        <!-- TOUCH TOOLKIT PANEL -->
-        <div id="panel-touch-shortcuts" class="ui-panel hidden" style="width: auto;">
-          <div id="handle-touch-shortcuts" class="panel-handle">
-            <span class="panel-title">TOUCH KIT</span>
-            <button id="btn-close-shortcuts" class="mini-btn">X</button>
-          </div>
-          <div class="panel-content touch-kit-content">
-            <div class="touch-kit-row">
-              <button id="btn-touch-size-down" class="brutal-btn" style="height: 32px; padding: 0;" title="Decrease Size">-</button>
-              <button id="btn-touch-size-up" class="brutal-btn" style="height: 32px; padding: 0;" title="Increase Size">+</button>
-              <button id="btn-touch-transform" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Transform">TRAN</button>
-              <button id="btn-touch-apply" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Apply">APPLY</button>
-            </div>
-            <div class="touch-kit-row">
-              <button id="btn-touch-deselect" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Deselect">DESEL</button>
-              <button id="btn-touch-mirror" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Mirror (B)">MIRR</button>
-              <button id="btn-touch-delete" class="brutal-btn" style="height: 32px; font-size: 8px; background-color: #F15B85; color: white;" title="Delete">DEL</button>
-            </div>
-          </div>
-        </div>
-
         <!-- SETTINGS PANEL -->
         <div id="panel-settings" class="ui-panel hidden" style="width: 320px; height: 500px;">
           <div id="handle-settings" class="panel-handle">
@@ -3560,7 +3539,22 @@
         <button id="btn-selection-collapse" class="panel-toggle" style="background: none; border: none; color: white; cursor: pointer; font-weight: bold;">_</button>
       </div>
       <div id="selection-content" class="panel-content" style="padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 88px); overflow-y: auto;">
-        <!-- SUBTOOL MODES -->
+        <!-- TOUCH KIT BUTTONS (moved from the standalone Touch Kit window) -->
+        <div id="selection-touchkit">
+            <div class="touch-kit-row">
+              <button id="btn-touch-size-down" class="brutal-btn" style="height: 32px; padding: 0;" title="Decrease Size">-</button>
+              <button id="btn-touch-size-up" class="brutal-btn" style="height: 32px; padding: 0;" title="Increase Size">+</button>
+              <button id="btn-touch-transform" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Transform">TRAN</button>
+              <button id="btn-touch-apply" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Apply">APPLY</button>
+            </div>
+            <div class="touch-kit-row">
+              <button id="btn-touch-deselect" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Deselect">DESEL</button>
+              <button id="btn-touch-mirror" class="brutal-btn" style="height: 32px; font-size: 8px;" title="Mirror (B)">MIRR</button>
+              <button id="btn-touch-delete" class="brutal-btn" style="height: 32px; font-size: 8px; background-color: #F15B85; color: white;" title="Delete">DEL</button>
+            </div>
+        </div>
+
+                <!-- SUBTOOL MODES -->
         <div id="selection-subtools" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;">
           <button id="btn-sel-sub-lasso" class="brutal-btn active-btn" title="Freehand Lasso (Shift: +Add, Alt: -Sub, Ctrl+Drag: Move)" style="font-size: 7.5px; height: 22px; padding: 0 2px;">LASSO</button>
           <button id="btn-sel-sub-shape" class="brutal-btn" title="Geometric Shape Selection" style="font-size: 7.5px; height: 22px; padding: 0 2px;">SHAPE</button>

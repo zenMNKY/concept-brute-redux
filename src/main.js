@@ -3459,11 +3459,10 @@ class App {
 
   _getPanelDefaultDimensions(id, el) {
       const defaults = {
-          'panel-color': [192, 290],
+          'panel-color': [204, 290],
           'panel-images': [160, 210],
           'panel-brush-tips': [168, 420],
           'panel-layers': [160, 260],
-          'panel-touch-shortcuts': [144, 240],
           'panel-settings': [320, 500],
           'panel-advanced-brush': [250, 420],
           'panel-recording': [290, 480],
@@ -3486,7 +3485,6 @@ class App {
           'panel-images',
           'panel-brush-tips',
           'panel-layers',
-          'panel-touch-shortcuts',
           'panel-settings',
           'panel-advanced-brush',
           'panel-recording',
@@ -3551,7 +3549,6 @@ class App {
           'panel-images',
           'panel-brush-tips',
           'panel-layers',
-          'panel-touch-shortcuts',
           'panel-settings',
           'panel-advanced-brush'
       ];
