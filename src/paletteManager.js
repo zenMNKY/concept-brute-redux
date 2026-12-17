@@ -1819,7 +1819,7 @@ export class PaletteStudio {
                 }
 
                 if (isStart) {
-                    this._dockDragMode = (dist >= innerR - 0.04) ? 'ring' : (shape === 'ring-triangle' ? 'tri' : 'sq');
+                    this._dockDragMode = (shape === 'ring-triangle') ? 'tri' : ((dist >= innerR - 0.04) ? 'ring' : 'sq');
                 }
 
                 if (this._dockDragMode === 'ring') {
@@ -1843,7 +1843,7 @@ export class PaletteStudio {
                 } else if (this._dockDragMode === 'tri') {
                     // Stationary triangle (Pure Hue right, White top-left, Black bottom-left)
                     const wheelAngle = this._geoDragStart ? this._geoDragStart.angle : this._getWheelAngle();
-                    const rTri = innerR - 0.05;
+                    const rTri = 0.95;
                     const cos60 = 0.5;
                     const sin60 = 0.8660254037844386;
                     const ax = rTri, ay = 0;
@@ -2386,25 +2386,27 @@ export class PaletteStudio {
             return;
         }
 
-        // Draw crisp HiDPI outer hue ring
-        const ring = this._getCachedRingBitmap(size, wheelSpace);
-        ctx.drawImage(ring, 0, 0, size, size);
-
         const rad = wheelAngle * (Math.PI / 180);
         const innerPx = half * 0.72;
         const ringMidPx = half * 0.83;
 
-        // Hue cursor on outer ring
-        const hx = half + Math.cos(rad) * ringMidPx;
-        const hy = half + Math.sin(rad) * ringMidPx;
-        ctx.beginPath();
-        ctx.arc(hx, hy, 4.8 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2.8 * scale;
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.4 * scale;
-        ctx.stroke();
+        if (shape !== 'ring-triangle') {
+            // Draw crisp HiDPI outer hue ring (triangle picker has no ring)
+            const ring = this._getCachedRingBitmap(size, wheelSpace);
+            ctx.drawImage(ring, 0, 0, size, size);
+
+            // Hue cursor on outer ring
+            const hx = half + Math.cos(rad) * ringMidPx;
+            const hy = half + Math.sin(rad) * ringMidPx;
+            ctx.beginPath();
+            ctx.arc(hx, hy, 4.8 * scale, 0, Math.PI * 2);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.8 * scale;
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.4 * scale;
+            ctx.stroke();
+        }
 
         if (shape === 'ring-square') {
             const halfSide = Math.floor((innerPx - 7 * scale) * Math.SQRT1_2);
@@ -2448,7 +2450,7 @@ export class PaletteStudio {
         }
 
         // 'ring-triangle' — fixed stationary orientation (Pure Hue right, White top-left, Black bottom-left)
-        const rTri = innerPx - 5 * scale;
+        const rTri = half - 6 * scale;
         const cos60 = 0.5;
         const sin60 = 0.8660254037844386;
         const ax = half + rTri;
