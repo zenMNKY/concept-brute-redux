@@ -13,6 +13,7 @@
       <!--  BRUTALIST TOOLBAR  -->
       <div class="topbar-wrap">
       <div id="top-bar">
+        <button id="btn-quick-export" class="tool-btn" title="Quick Export (PNG / JPEG / PSD per Settings)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <div class="tool-group" id="tool-group">
           <button id="btn-brush" class="tool-btn active-tool" title="Brush (1)">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
@@ -263,6 +264,7 @@
           <button id="btn-toggle-ref-window" type="button" class="tool-btn" title="Show/Hide Reference Window" aria-label="Show or hide Reference window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></button>
           <button id="btn-toggle-brush-tips" type="button" class="tool-btn" title="Show/Hide Brush Textures Window" aria-label="Show or hide Brush Textures window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg></button>
           <button id="btn-toggle-layers-window" type="button" class="tool-btn" title="Show/Hide Layers Window" aria-label="Show or hide Layers window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></button>
+          <button id="btn-toggle-swatches" type="button" class="tool-btn" title="Show/Hide Swatches Window" aria-label="Show or hide swatches window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
           <button id="btn-toggle-color-window" type="button" class="tool-btn" title="Show/Hide Colour Sliders Window" aria-label="Show or hide colour sliders window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></button>
         </div>
         <canvas id="fluid-canvas" class="hidden" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index:10000; cursor: crosshair;"></canvas>
@@ -350,6 +352,25 @@
                     </div>
                 </div>
           </div>
+        </div>
+
+        <div id="panel-swatches" class="ui-panel hidden">
+          <div id="handle-swatches" class="panel-handle">
+            <button class="panel-minimize-btn" type="button" title="Minimize / Expand Swatches" aria-label="Minimize or expand Swatches">_</button>
+            <span class="panel-title">SWATCHES</span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button id="btn-swatches-settings" type="button" class="mini-btn" title="Swatches settings (import ACO / ASE)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+            </div>
+          </div>
+          <div id="swatches-settings" class="hidden" style="padding: 6px; background: var(--win-chrome, #262626); border-bottom: 2px solid var(--win-border, #5a5a5a); display: flex; flex-wrap: wrap; gap: 4px;">
+            <button id="btn-swatches-import-aco" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">IMPORT .ACO</button>
+            <button id="btn-swatches-import-ase" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">IMPORT .ASE</button>
+            <button id="btn-swatches-new-group" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">NEW GROUP</button>
+            <button id="btn-swatches-clear" type="button" class="brutal-btn" style="flex: 1; font-size: 8px; background: #F15B85; color: #ffffff;">CLEAR ALL</button>
+            <input type="file" id="swatches-aco-file" accept=".aco" class="hidden">
+            <input type="file" id="swatches-ase-file" accept=".ase" class="hidden">
+          </div>
+          <div id="swatches-groups" class="panel-content"></div>
         </div>
 
         <div id="panel-images" class="ui-panel">
@@ -1225,6 +1246,18 @@
                  <button id="btn-export-project-file" class="brutal-btn full-width" style="margin-bottom: 8px;" title="Download this project as a portable .brute.json file (all layers, settings and references)">EXPORT PROJECT FILE</button>
                  <button id="btn-import-project-file" class="brutal-btn full-width" style="margin-bottom: 8px;" title="Import a .brute.json project file as a new project">IMPORT PROJECT FILE</button>
                  <input type="file" id="input-project-file" accept=".json,application/json" class="hidden">
+
+                 <div class="settings-group">
+                    <label class="settings-label">QUICK EXPORT FORMAT</label>
+                    <div style="display: flex; gap: 6px; margin-top: 4px;">
+                       <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="png"> PNG</label>
+                       <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="jpeg"> JPEG</label>
+                       <label style="flex: 1; display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-export-format" value="psd"> PSD</label>
+                    </div>
+                    <p style="font-size: 8px; margin-top: 6px; opacity: 0.72; line-height: 1.25;">The Quick Export button (top-left of the top bar) saves PNG / JPEG to the device <b>Pictures</b> folder so it appears in the Android gallery. PSD writes a layered document (all paint layers + reference) to the <b>Brute</b> folder.</p>
+                    <button id="btn-export-psd" class="brutal-btn full-width" style="margin-top: 6px;">EXPORT LAYERED PSD</button>
+                 </div>
+                 <div class="settings-divider"></div>
                  <div class="settings-group">
                     <label class="settings-label">STORAGE INFO</label>
                     <div class="data-info">
@@ -1394,6 +1427,8 @@
                     <div class="hotkey-item"><span>[SHIFT+B]</span> <span>BRUSH TEXTURES WINDOW</span></div>
                     <div class="hotkey-item"><span>[SHIFT+L]</span> <span>LAYERS WINDOW</span></div>
                     <div class="hotkey-item"><span>[SHIFT+C]</span> <span>COLOUR SLIDERS WINDOW</span></div>
+                    <div class="hotkey-item"><span>[SHIFT+W]</span> <span>SWATCHES WINDOW</span></div>
+                    <div class="hotkey-item"><span>[CTRL+SHIFT+E]</span> <span>QUICK EXPORT</span></div>
                  </div>
 
                  <div class="settings-divider"></div>

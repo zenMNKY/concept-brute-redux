@@ -1057,7 +1057,9 @@ export class KeybindsModalController {
         [fmt('side_ref_window'), 'REFERENCE WINDOW'],
         [fmt('side_brush_textures'), 'BRUSH TEXTURES WINDOW'],
         [fmt('side_layers'), 'LAYERS WINDOW'],
-        [fmt('side_colour'), 'COLOUR SLIDERS WINDOW']      ];
+        [fmt('side_colour'), 'COLOUR SLIDERS WINDOW'],
+        [fmt('side_swatches'), 'SWATCHES WINDOW'],
+        [fmt('quick_export'), 'QUICK EXPORT']      ];
       viewListEl.innerHTML = rows
         .map(([k, lbl]) => `<div class="hotkey-item"><span>${this._esc(k)}</span> <span>${this._esc(lbl)}</span></div>`)
         .join('');

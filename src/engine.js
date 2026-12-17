@@ -1237,7 +1237,7 @@ export class Engine {
   _initEvents() {
     const isUiElement = (el) => {
         if (!(el instanceof Element)) return false;
-        return Boolean(el.closest('.ui-panel, .tool-btn, .brutal-btn, .dots-btn, #top-bar, #top-bar-ref, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, .brutal-range, button, input, select, textarea, #recording-selection-box, .rec-handle, #modal-new-project, #modal-project-details, #project-context-menu, #modal-export, #modal-ref-editor, #modal-surface-creator, #modal-color-studio, #modal-layer-color, #modal-camera-editor'));
+        return Boolean(el.closest('.ui-panel, .tool-btn, .brutal-btn, .dots-btn, #top-bar, #top-bar-ref, #side-toolbar, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, .brutal-range, button, input, select, textarea, #recording-selection-box, .rec-handle, #modal-new-project, #modal-project-details, #project-context-menu, #modal-export, #modal-ref-editor, #modal-surface-creator, #modal-color-studio, #modal-layer-color, #modal-camera-editor'));
     };
 
     const countTouchPointers = () => {
@@ -4216,7 +4216,7 @@ export class Engine {
         targetEl !== this.selectionViz &&
         targetEl !== this.cameraGuideCanvas &&
         targetEl !== this.canvasWrapper &&
-        targetEl.closest('.ui-panel, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, button, input, select, textarea, #top-bar, #top-bar-ref')
+        targetEl.closest('.ui-panel, #selection-mode-toolbar, #stencil-top-handle-bar, .stencil-corner-handle, button, input, select, textarea, #top-bar, #top-bar-ref, #side-toolbar')
     ) {
         if (this.brushCursor && this.brushCursor.style.display !== 'none') this.brushCursor.style.display = 'none';
         if (this.brushCrosshair && this.brushCrosshair.style.display !== 'none') this.brushCrosshair.style.display = 'none';

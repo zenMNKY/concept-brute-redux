@@ -8,6 +8,7 @@ import { SURFACE_PRESETS, SURFACE_CATEGORY_ORDER, getPresetCategory } from './en
 import { SurfaceCreatorController, CUSTOM_SURFACES_STORAGE_KEY } from './engine/surfaceCreatorUi.js';
 import { saveProjectsMetadata, closeProjectDetails, refreshProjectWeights, exportProjectFile, importProjectFile } from './projectManager.js';
 import { prefsGet, prefsSet } from './nativePrefs.js';
+import { getExportFormat, setExportFormat } from './exportManager.js';
 
 export function setupUI(app) {
     // Ensures keyboard hotkeys listen immediately when the user touches or interacts with the app
@@ -174,6 +175,7 @@ export function setupUI(app) {
         ['btn-toggle-ref-window', 'panel-images'],
         ['btn-toggle-brush-tips', 'panel-brush-tips'],
         ['btn-toggle-layers-window', 'panel-layers'],
+        ['btn-toggle-swatches', 'panel-swatches'],
         ['btn-toggle-color-window', 'panel-color'],
     ].forEach(([btnId, panelId]) => {
         const btn = document.getElementById(btnId);
@@ -315,6 +317,22 @@ export function setupUI(app) {
     document.getElementById('export-height').oninput = updateDim;
 
     document.getElementById('btn-export-final').onclick = () => app._performExport();
+
+    // Quick export (top-left of the top bar) + PSD export + format radios
+    const btnQuickExport = document.getElementById('btn-quick-export');
+    if (btnQuickExport) {
+        btnQuickExport.onclick = (e) => { e.stopPropagation(); app.quickExport(); };
+    }
+    const btnExportPsd = document.getElementById('btn-export-psd');
+    if (btnExportPsd) {
+        btnExportPsd.onclick = (e) => { e.stopPropagation(); app.exportPsd(); };
+    }
+    const fmtRadios = document.querySelectorAll('input[name="brute-export-format"]');
+    const currentFmt = getExportFormat();
+    fmtRadios.forEach((r) => {
+        r.checked = (r.value === currentFmt);
+        r.onchange = () => { if (r.checked) setExportFormat(r.value); };
+    });
 
     const btnResetUi = document.getElementById('btn-reset-ui');
     if (btnResetUi) {

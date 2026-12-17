@@ -19,6 +19,8 @@
     "@capacitor/android": "8.7.1",
     "@capacitor/core": "8.7.1",
     "@capacitor/preferences": "8.0.1",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "@capacitor/filesystem": "8.1.6",
+    "ag-psd": "^34.2.6"
   }
 }

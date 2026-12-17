@@ -44,6 +44,8 @@ import { CameraEditorController } from './cameraEditorUi.js';
 import { LazyMouseUi } from './lazyMouseUi.js';
 import { TipScriptEngine } from './tipScriptEngine.js';
 import { TipBranchesController } from './tipBranchesUi.js';
+import { SwatchesManager } from './swatchesUi.js';
+import { quickExport, exportPsd } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
 
@@ -121,6 +123,7 @@ class App {
     this.palette.setStorage(this.storage, this.currentProjectId);
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
     this.paletteStudio = new PaletteStudio(this);
+    this.swatches = new SwatchesManager(this);
     this.imgHandler = new ImgHandler(this.engine, () => {
         this._updateRefImageList();
         this._triggerAutoSave();
@@ -2568,8 +2571,17 @@ class App {
     initSumiPaint(this);
     initSelectionPanel(this);
     this.stencilManager?.initPanelBindings?.();
+    this.swatches?.init();
     this.keybindsUI?.init();
     this.syncCanvasMixMode();
+  }
+
+  quickExport() {
+    return quickExport(this);
+  }
+
+  exportPsd() {
+    return exportPsd(this);
   }
 
   toggleSelectionStencilPanel(forceState = null) {
@@ -3471,7 +3483,8 @@ class App {
           'panel-air': [184, 340],
           'panel-sumi': [196, 390],
           'panel-selection': [212, 300],
-          'panel-perf-monitor': [320, 468]
+          'panel-perf-monitor': [320, 468],
+          'panel-swatches': [200, 340]
       };
       const fallback = defaults[id] || [220, 240];
       const w = (el && el.offsetWidth > 0) ? el.offsetWidth : (parseInt(el?.style?.width, 10) || fallback[0]);
@@ -3493,7 +3506,8 @@ class App {
           'panel-air',
           'panel-sumi',
           'panel-selection',
-          'panel-perf-monitor'
+          'panel-perf-monitor',
+          'panel-swatches'
       ];
       const canvasContainer = document.getElementById('canvas-container');
       const topBar = document.getElementById('top-bar');
@@ -3578,7 +3592,8 @@ class App {
           'panel-brush-tips',
           'panel-layers',
           'panel-settings',
-          'panel-advanced-brush'
+          'panel-advanced-brush',
+          'panel-swatches'
       ];
       cssDefaultPanels.forEach(id => {
           const el = document.getElementById(id);
@@ -3838,15 +3853,24 @@ class App {
       }
 
       // 3b. Interface windows (vertical side toolbar buttons)
-      if (hit('side_settings') || hit('side_ref_window') || hit('side_brush_textures') || hit('side_layers') || hit('side_colour')) {
+      if (hit('side_settings') || hit('side_ref_window') || hit('side_brush_textures') || hit('side_layers') || hit('side_swatches') || hit('side_colour')) {
         if (e.repeat) return;
         e.preventDefault();
         const sideBtnId = hit('side_settings') ? 'btn-settings'
           : hit('side_ref_window') ? 'btn-toggle-ref-window'
           : hit('side_brush_textures') ? 'btn-toggle-brush-tips'
           : hit('side_layers') ? 'btn-toggle-layers-window'
+          : hit('side_swatches') ? 'btn-toggle-swatches'
           : 'btn-toggle-color-window';
         document.getElementById(sideBtnId)?.click();
+        return;
+      }
+
+      // 3c. Quick export (PNG / JPEG / PSD per Settings)
+      if (hit('quick_export')) {
+        if (e.repeat) return;
+        e.preventDefault();
+        this.quickExport();
         return;
       }
 
