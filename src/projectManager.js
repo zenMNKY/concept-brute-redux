@@ -829,6 +829,39 @@ function _startInlineProjectRename(app, projId) {
     input.select();
 }
 
+// Export a project's layered PSD to Documents/Brute. If the project is not
+// currently open, it is loaded for the export and the previous project is
+// restored afterwards.
+async function _ensureProjectActive(app, projId) {
+    if (app.currentProjectId === projId && !app._isSwitchingProject) return;
+    try { await switchProject(app, projId); } catch (_) {}
+    let guard = 0;
+    while ((app._isSwitchingProject || app._queuedSwitchId) && guard++ < 240) {
+        await new Promise((r) => setTimeout(r, 150));
+    }
+}
+
+export async function exportProjectPsd(app, projId) {
+    const prevId = app.currentProjectId;
+    const needSwitch = projId && projId !== prevId;
+    const proj = app.projects?.find((p) => p.id === projId);
+    const name = proj ? (proj.name || projId) : projId;
+    try {
+        app._status?.(`PREPARING PSD: ${String(name).toUpperCase()}...`);
+        if (needSwitch) await _ensureProjectActive(app, projId);
+        // Let the freshly loaded project settle before reading its layers.
+        await new Promise((r) => setTimeout(r, 300));
+        if (typeof app.exportPsd === 'function') await app.exportPsd();
+    } catch (err) {
+        console.warn('project PSD export failed', err);
+        app._status?.('PSD EXPORT FAILED');
+    } finally {
+        if (needSwitch) {
+            try { await _ensureProjectActive(app, prevId); } catch (_) {}
+        }
+    }
+}
+
 function _openProjectContextMenu(app, projId, clientX, clientY) {
     closeProjectContextMenu();
     const menu = document.getElementById('project-context-menu');
@@ -866,6 +899,16 @@ function _openProjectContextMenu(app, projId, clientX, clientY) {
             e.stopPropagation();
             closeProjectContextMenu();
             openProjectDetails(app, proj.id);
+        };
+    }
+    const btnPsd = document.getElementById('proj-ctx-psd');
+    if (btnPsd) {
+        btnPsd.disabled = false;
+        btnPsd.innerText = 'EXPORT PSD';
+        btnPsd.onclick = (e) => {
+            e.stopPropagation();
+            closeProjectContextMenu();
+            exportProjectPsd(app, proj.id);
         };
     }
     if (btnDelete) {
