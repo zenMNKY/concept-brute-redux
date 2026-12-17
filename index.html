@@ -232,13 +232,7 @@
         <button id="btn-ref-back" class="tool-btn" title="Back to Drawing">
            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <div class="history-group" style="margin-right: 8px;">
-          <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
-             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </button>
-          <button id="btn-clear" class="brutal-btn">Clear</button>
-          <button id="btn-fullscreen" class="brutal-btn">Full</button>
-        </div>
+        
         <div class="toolbar-divider"></div>
         <div class="tool-group">
           <button id="btn-ref-move" class="tool-btn active-tool" title="Move Image">
@@ -369,6 +363,15 @@
             </div>
           </div>
           <div class="panel-content ref-panel-content">
+            <div class="ref-top-actions">
+              <div class="history-group" >
+                        <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
+                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        </button>
+                        <button id="btn-clear" class="brutal-btn">Clear</button>
+                        <button id="btn-fullscreen" class="brutal-btn">Full</button>
+                      </div>
+            </div>
             <!-- PERSISTENT PINNED CAMERA GUIDELINES LAYER (NOT SCROLLED) -->
             <div id="ref-camera-slot" class="ref-camera-slot" title="Click row to open Camera Scene Editor">
               <span class="ref-camera-label">
@@ -664,6 +667,7 @@
             <span class="panel-title">LAYERS</span>
             <div style="display: flex; align-items: center; gap: 6px;">
               <button id="btn-toggle-shortcuts" class="shortcut-toggle-btn" title="Toggle Touch Toolkit" aria-label="Toggle Touch Toolkit"></button>
+              <button id="btn-merge-layers" type="button" class="mini-btn" title="Merge all paint layers into the bottom paint layer">MERGE</button>
               <div id="status" class="status-indicator">READY</div>
             </div>
           </div>
@@ -1244,6 +1248,9 @@
              <!-- DATA TAB -->
              <div id="tab-data" class="tab-pane">
                  <button id="btn-force-save" class="brutal-btn full-width" style="margin-bottom: 8px;">FORCE SAVE NOW</button>
+                 <button id="btn-export-project-file" class="brutal-btn full-width" style="margin-bottom: 8px;" title="Download this project as a portable .brute.json file (all layers, settings and references)">EXPORT PROJECT FILE</button>
+                 <button id="btn-import-project-file" class="brutal-btn full-width" style="margin-bottom: 8px;" title="Import a .brute.json project file as a new project">IMPORT PROJECT FILE</button>
+                 <input type="file" id="input-project-file" accept=".json,application/json" class="hidden">
                  <div class="settings-group">
                     <label class="settings-label">STORAGE INFO</label>
                     <div class="data-info">

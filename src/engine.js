@@ -6444,6 +6444,64 @@ export class Engine {
       if (this.onDrawEnd) this.onDrawEnd();
   }
 
+  mergeLayersToBottom() {
+      this.flushPendingGpuCommits();
+      this.invalidateLiquifySession();
+      const bottom = 1;
+      const top = LAYERS_COUNT - 1;
+      if (top <= bottom) return false;
+
+      // Snapshot every paint layer for undo (custom 'merge_layers' action,
+      // handled in engine/history.js undo/redo).
+      const mergeBefore = new Map();
+      this.chunks.forEach((chunk, id) => {
+          for (let l = bottom; l <= top; l++) {
+              if (chunk.canvases?.[l]) {
+                  mergeBefore.set(`${id}|${l}`, captureLayerSnapshot(this, chunk, l));
+              }
+          }
+      });
+      this._pushHistory({
+          type: 'merge_layers',
+          mergeBefore,
+          zoom: this.zoom,
+          pan: { ...this.pan }
+      });
+
+      let mergedAny = false;
+      this.chunks.forEach((chunk, id) => {
+          const destCtx = chunk.ctxs?.[bottom];
+          if (!destCtx) return;
+          // Composite visible upper paint layers onto the bottom paint layer
+          for (let l = bottom + 1; l <= top; l++) {
+              const ls = this.layerSettings?.[l];
+              if (ls && ls.visible === false) continue;
+              if (!chunk.canvases?.[l] || chunk.isEmpty?.[l]) continue;
+              destCtx.save();
+              destCtx.globalAlpha = (ls && ls.opacity !== undefined) ? ls.opacity : 1;
+              destCtx.drawImage(chunk.canvases[l], 0, 0, chunk.width, chunk.height);
+              destCtx.restore();
+              mergedAny = true;
+          }
+          // Clear the merged-away (visible) source layers
+          for (let l = bottom + 1; l <= top; l++) {
+              const ls = this.layerSettings?.[l];
+              if (ls && ls.visible === false) continue;
+              if (!chunk.ctxs?.[l]) continue;
+              chunk.ctxs[l].clearRect(0, 0, chunk.width, chunk.height);
+              if (chunk.isEmpty) chunk.isEmpty[l] = true;
+              this._markDirty(id, l, true);
+              clearSumiPassiveArchive(this, l);
+              clearOilPassiveArchive(this, l);
+          }
+          this._markDirty(id, bottom, true);
+      });
+
+      this._status('LAYERS MERGED TO BOTTOM');
+      if (this.onDrawEnd) this.onDrawEnd();
+      return mergedAny;
+  }
+
   clear() {
     this.flushPendingGpuCommits();
     this.invalidateLiquifySession();

@@ -44,6 +44,16 @@ export function _disposeAction(action) {
       });
       action.chunks.clear();
   }
+  if (action.mergeBefore) {
+      action.mergeBefore.forEach(data => {
+          if (data && data.canvas) {
+              releaseBackupCanvas(this, data);
+              data.canvas = null;
+              data.ctx = null;
+          }
+      });
+      action.mergeBefore.clear();
+  }
   if (action.sumiPassive) {
       action.sumiPassive.clear();
       action.sumiPassive = null;
@@ -195,6 +205,24 @@ export function undo() {
           oilSolver.restorePassiveSnapshot(this, action.oilPassive, action.oilLayer);
       }
 
+      if (action.type === 'merge_layers' && action.mergeBefore) {
+          const redoMerge = new Map();
+          action.mergeBefore.forEach((backup, key) => {
+              const sep = key.lastIndexOf('|');
+              const cid = key.slice(0, sep);
+              const layerIdx = parseInt(key.slice(sep + 1), 10);
+              const chunk = this.chunks.get(cid);
+              if (!chunk || !backup || !Number.isFinite(layerIdx)) return;
+              redoMerge.set(key, captureLayerSnapshot(this, chunk, layerIdx));
+              restoreBackupToLayer(this, chunk, cid, backup);
+          });
+          redoAction.mergeBefore = redoMerge;
+          action.mergeBefore.forEach((backup) => {
+              if (backup && backup.canvas) { releaseBackupCanvas(this, backup); backup.canvas = null; backup.ctx = null; }
+          });
+          action.mergeBefore.clear();
+      }
+
       // Restore Selection/Transform state
       if (action.type === 'selection') {
           sumiSolver?.onSelectionWillChange?.(this);
@@ -221,7 +249,7 @@ export function undo() {
       }
 
       // Dispose action containing selection only after restoring it to this.floatingSelection
-      if (action.chunks || action.sumiPassive || action.oilPassive) {
+      if (action.chunks || action.sumiPassive || action.oilPassive || action.mergeBefore) {
           this._disposeAction(action);
       }
   }
@@ -335,6 +363,24 @@ export function redo() {
       }
       if (action.oilPassive && oilSolver?.restorePassiveSnapshot) {
           oilSolver.restorePassiveSnapshot(this, action.oilPassive, action.oilLayer);
+      }
+
+      if (action.type === 'merge_layers' && action.mergeBefore) {
+          const undoMerge = new Map();
+          action.mergeBefore.forEach((backup, key) => {
+              const sep = key.lastIndexOf('|');
+              const cid = key.slice(0, sep);
+              const layerIdx = parseInt(key.slice(sep + 1), 10);
+              const chunk = this.chunks.get(cid);
+              if (!chunk || !backup || !Number.isFinite(layerIdx)) return;
+              undoMerge.set(key, captureLayerSnapshot(this, chunk, layerIdx));
+              restoreBackupToLayer(this, chunk, cid, backup);
+          });
+          undoAction.mergeBefore = undoMerge;
+          action.mergeBefore.forEach((backup) => {
+              if (backup && backup.canvas) { releaseBackupCanvas(this, backup); backup.canvas = null; backup.ctx = null; }
+          });
+          action.mergeBefore.clear();
       }
 
       if (action.type === 'selection') {

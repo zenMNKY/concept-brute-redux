@@ -6,6 +6,7 @@ import { TipManager } from './tipManager.js';
 import { ImgHandler } from './imgHandler.js';
 import { hexToRgb, rgbToHex, normalizeHex, rgbToHsv, hsvToRgb, isCanvasEmpty } from './colorUtils.js';
 import { setupUI } from './uiManager.js';
+import { prefsGet, prefsSet } from './nativePrefs.js';
 import { 
   initProjectSystem, 
   renderProjectList, 
@@ -3412,6 +3413,8 @@ class App {
 
   _saveWindowPositions() {
       this.storage?.saveUiState('window_positions', this.windowPositions);
+      // Mirror to Preferences (Android Auto Backup survives reinstalls)
+      prefsSet('window_positions', JSON.stringify(this.windowPositions));
   }
 
   async _loadWindowPositions() {
@@ -3423,6 +3426,13 @@ class App {
                   saved = JSON.parse(raw);
                   this.storage.saveUiState('window_positions', saved).catch(() => {});
                   localStorage.removeItem('window_positions');
+              }
+          }
+          if (!saved) {
+              // Reinstall restore: window positions backed up in Preferences
+              const prefRaw = await prefsGet('window_positions');
+              if (prefRaw) {
+                  try { saved = JSON.parse(prefRaw); } catch (_) {}
               }
           }
           if (saved && typeof saved === 'object') {

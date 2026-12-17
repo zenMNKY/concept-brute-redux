@@ -2034,6 +2034,140 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
     }
 }
 
+// Portable project file (.brute.json): every layer's chunks as WebP data
+// URLs plus settings/references, so work can be moved to disk and back
+// (browser IndexedDB storage does not survive uninstall/device changes).
+export async function exportProjectFile(app) {
+    const engine = app?.engine;
+    if (!engine) throw new Error('No engine');
+    engine.flushPendingGpuCommits?.();
+    const proj = (app.projects || []).find(p => p.id === app.currentProjectId);
+    const chunks = [];
+    for (const [id, chunk] of engine.chunks) {
+        const layers = new Array(LAYERS_COUNT).fill(null);
+        let any = false;
+        for (let l = 0; l < LAYERS_COUNT; l++) {
+            if (!chunk.canvases?.[l] || chunk.isEmpty?.[l]) continue;
+            layers[l] = await canvasToDataURLAsync(chunk.canvases[l], 'image/webp', 0.92);
+            if (layers[l]) any = true;
+        }
+        if (any) chunks.push({ id, layers });
+    }
+    const refs = (engine.referenceImages || [])
+        .filter(r => r.img?.src && String(r.img.src).startsWith('data:'))
+        .map(r => ({
+            id: r.id, name: r.name, src: r.img.src,
+            x: r.x, y: r.y, rotation: r.rotation, scale: r.scale, opacity: r.opacity,
+            mirrorX: r.mirrorX, mirrorY: r.mirrorY,
+            extractedPalette: r.extractedPalette ? [...r.extractedPalette] : null
+        }));
+    const data = {
+        format: 'brute-project',
+        version: 1,
+        name: (proj?.name || 'BRUTE PROJECT').slice(0, 60),
+        exportedAt: Date.now(),
+        settings: {
+            isStatic: !!engine.isStatic,
+            staticWidth: engine.staticWidth || 0,
+            staticHeight: engine.staticHeight || 0,
+            chunkSize: engine.chunkSize || 512,
+            quality: 0.92,
+            dpi: 300,
+            canvasBg: engine.canvasBg || '#ffffff',
+            layerSettings: engine.serializeLayerSettings ? engine.serializeLayerSettings() : null,
+            layerOrder: engine.getLayerOrder ? engine.getLayerOrder() : null,
+            surface: engine.surfaceManager?.serialize?.() || null,
+            cameraPerspective: app.cameraPerspective?.serialize?.() || null
+        },
+        refs,
+        chunks
+    };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const safeName = String(data.name).replace(/[^\w\- ]+/g, '').trim() || 'BRUTE-PROJECT';
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeName}.brute.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    app._status?.('PROJECT FILE EXPORTED');
+    return data;
+}
+
+export async function importProjectFile(app, file) {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data || data.format !== 'brute-project') throw new Error('Not a Brute project file');
+    const s = data.settings || {};
+    let id = 'prj_' + Date.now();
+    while ((app.projects || []).some(p => p.id === id)) {
+        id = 'prj_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    }
+    const nowTs = Date.now();
+    app.projects.push({
+        id,
+        name: (data.name || 'IMPORTED PROJECT').slice(0, 60),
+        createdAt: nowTs,
+        lastSavedAt: nowTs,
+        saveCount: 0,
+        settings: {
+            chunkSize: s.chunkSize || 512,
+            quality: s.quality ?? 0.92,
+            isStatic: !!s.isStatic,
+            width: s.staticWidth || 2400,
+            height: s.staticHeight || 3600,
+            dpi: s.dpi || 300,
+            dpiScale: 1.0
+        }
+    });
+    await app.switchProject(id, { isNewProject: true, projectsListDirty: true });
+    const engine = app.engine;
+
+    for (const entry of (data.chunks || [])) {
+        const [cx, cy] = String(entry.id).split(',').map(Number);
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+        const chunk = engine._getChunk(cx, cy);
+        if (!chunk) continue;
+        const layers = entry.layers || [];
+        for (let l = 0; l < Math.min(layers.length, LAYERS_COUNT); l++) {
+            if (layers[l]) await decodeAndDrawChunk(layers[l], chunk, l);
+        }
+    }
+
+    if (Array.isArray(s.layerSettings)) {
+        try { engine.setLayerSettingsState(s.layerSettings, { markDirty: false }); } catch (_) {}
+    }
+    if (Array.isArray(s.layerOrder)) {
+        try { engine.setLayerOrder?.(s.layerOrder, { markDirty: false, skipRefresh: true }); } catch (_) {}
+    }
+    if (typeof s.canvasBg === 'string') engine.canvasBg = s.canvasBg;
+    try { engine.setupBoard?.(true); } catch (_) {}
+
+    if (Array.isArray(data.refs) && data.refs.length) {
+        try {
+            const loaded = [];
+            for (const r of data.refs) {
+                if (!r.src) continue;
+                const img = new Image();
+                img.src = r.src;
+                try { await img.decode(); } catch (_) { await new Promise(res => { img.onload = res; img.onerror = res; }); }
+                loaded.push({ id: r.id, name: r.name, img, x: r.x, y: r.y, rotation: r.rotation, scale: r.scale, opacity: r.opacity, mirrorX: r.mirrorX, mirrorY: r.mirrorY, extractedPalette: r.extractedPalette || null });
+            }
+            if (loaded.length) engine.restoreReferenceImagesState(loaded);
+        } catch (_) {}
+    }
+    try { engine.surfaceManager?.deserialize?.(s.surface); } catch (_) {}
+    try { app.cameraPerspective?.deserialize?.(s.cameraPerspective, { silent: true }); } catch (_) {}
+
+    app._renderLayerStack?.();
+    app._updateRefImageList?.();
+    engine.refresh?.();
+    await saveProject(app, true, id);
+    app._status?.('PROJECT IMPORTED');
+}
+
 export async function saveProject(app, force = false, targetProjectId = null) {
     const projId = targetProjectId || app.currentProjectId;
     const engine = app.engine;
@@ -2202,7 +2336,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
             engine.refsDirty = false;
         }
         if (engine.layerOrderDirty) {
-            const order = engine.getLayerOrder ? engine.getLayerOrder() : (engine.layerOrder || [0, 1, 2, 3]);
+            const order = engine.getLayerOrder ? engine.getLayerOrder() : (engine.layerOrder || Array.from({ length: LAYERS_COUNT }, (_, i) => i));
             await app.storage.saveSetting('layerOrder', order, projId);
             engine.layerOrderDirty = false;
         }

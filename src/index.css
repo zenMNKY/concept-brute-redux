@@ -7887,3 +7887,35 @@ select {
 }
 #hue-slider { display: block !important; width: 100%; margin-top: 6px; }
 #color-selector { display: none !important; }
+
+/* Slider rows 2/3: keep original slider widths and label sizes, only
+   compress the vertical height (~60% of the original row height). */
+#mid-bar .slider-group, #low-bar .sensitivity-group { zoom: 1; }
+#mid-bar .slider-container, #low-bar .slider-container {
+    height: 24px;
+    justify-content: flex-start;
+}
+#mid-bar .slider-header, #low-bar .slider-header {
+    height: 11px;
+    align-items: center;
+    margin-bottom: 0;
+}
+#mid-bar .brutal-range, #low-bar .brutal-range { height: 13px; }
+#mid-bar .brutal-range::-webkit-slider-thumb,
+#low-bar .brutal-range::-webkit-slider-thumb { height: 13px; }
+#mid-bar .brutal-range::-moz-range-thumb,
+#low-bar .brutal-range::-moz-range-thumb { height: 13px; }
+
+/* Settings/Clear/Full row at the top of the Reference panel */
+.ref-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+    border-bottom: 2px solid #111111;
+    margin-bottom: 4px;
+}
+.ref-top-actions .history-group { gap: 4px; }
+.ref-top-actions .tool-btn { min-width: 24px; height: 24px; }
+.ref-top-actions .tool-btn svg { width: 10px; height: 10px; }
+.ref-top-actions .brutal-btn { height: 24px; padding: 0 7px; font-size: 8px; }

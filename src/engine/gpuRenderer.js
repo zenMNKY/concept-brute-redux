@@ -2066,7 +2066,7 @@ export class GPURenderer {
         const bw = ls && ls.bw ? '1' : '0';
         layerVisSig += `${vis}:${op}:${bw};`;
       }
-      const layerOrderSig = (engine.getLayerOrder ? engine.getLayerOrder() : (engine.layerOrder || [0, 1, 2, 3])).join(',');
+      const layerOrderSig = (engine.getLayerOrder ? engine.getLayerOrder() : (engine.layerOrder || Array.from({ length: LAYERS_COUNT }, (_, i) => i))).join(',');
       let refSig = '0';
       if (engine.referenceImages && engine.referenceImages.length > 0) {
         const refs = engine.referenceImages;

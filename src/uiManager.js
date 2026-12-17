@@ -6,7 +6,8 @@ import { sumiSettings, syncSumiSettingsFromTip, updateSumiSubtoolUI, syncSumiTip
 import { drySettings, syncDrySettingsFromTip, syncDryTip, sharpenDryTool, applyDryMediaPreset, updateDryMediaUI } from './tools/dryBrush.js';
 import { SURFACE_PRESETS, SURFACE_CATEGORY_ORDER, getPresetCategory } from './engine/canvasSurfaceGpu.js';
 import { SurfaceCreatorController, CUSTOM_SURFACES_STORAGE_KEY } from './engine/surfaceCreatorUi.js';
-import { saveProjectsMetadata, closeProjectDetails, refreshProjectWeights } from './projectManager.js';
+import { saveProjectsMetadata, closeProjectDetails, refreshProjectWeights, exportProjectFile, importProjectFile } from './projectManager.js';
+import { prefsGet, prefsSet } from './nativePrefs.js';
 
 export function setupUI(app) {
     // Ensures keyboard hotkeys listen immediately when the user touches or interacts with the app
@@ -552,6 +553,7 @@ export function setupUI(app) {
         const clamped = Math.max(50, Math.min(150, Number(pct) || 100));
         document.documentElement.style.setProperty('--ui-scale', String(clamped / 100));
         try { localStorage.setItem('interface_scale', String(clamped)); } catch (_) {}
+        prefsSet('interface_scale', String(clamped));
         const valEl = document.getElementById('settings-ui-scale-val');
         if (valEl) valEl.innerText = `${clamped}%`;
         const sliderEl = document.getElementById('settings-ui-scale');
@@ -562,6 +564,13 @@ export function setupUI(app) {
         let savedUiScale = 100;
         try { savedUiScale = parseInt(localStorage.getItem('interface_scale'), 10) || 100; } catch (_) {}
         applyInterfaceScale(savedUiScale);
+        // Reinstall survival: restore the backed-up preference if present
+        prefsGet('interface_scale').then((v) => {
+            const n = parseInt(v, 10);
+            if (Number.isFinite(n) && n >= 50 && n <= 150 && n !== savedUiScale) {
+                applyInterfaceScale(n);
+            }
+        }).catch(() => {});
         uiScaleSlider.oninput = (e) => applyInterfaceScale(parseInt(e.target.value, 10) || 100);
     }
     document.getElementById('settings-bg-color').onchange = () => {
@@ -1544,6 +1553,24 @@ export function setupUI(app) {
         };
     }
 
+    const btnExportProjectFile = document.getElementById('btn-export-project-file');
+    if (btnExportProjectFile) {
+        btnExportProjectFile.onclick = async () => {
+            try { await exportProjectFile(app); } catch (err) { console.warn('[EXPORT] Project file export failed:', err); app._status('EXPORT FAILED'); }
+        };
+    }
+    const btnImportProjectFile = document.getElementById('btn-import-project-file');
+    const inputProjectFile = document.getElementById('input-project-file');
+    if (btnImportProjectFile && inputProjectFile) {
+        btnImportProjectFile.onclick = () => { inputProjectFile.value = ''; inputProjectFile.click(); };
+        inputProjectFile.onchange = async () => {
+            const file = inputProjectFile.files?.[0];
+            if (!file) return;
+            try { await importProjectFile(app, file); } catch (err) { console.warn('[IMPORT] Project file import failed:', err); app._status('IMPORT FAILED'); }
+            inputProjectFile.value = '';
+        };
+    }
+
     const btnSaveModeBg = document.getElementById('btn-save-mode-bg');
     const btnSaveModeFast = document.getElementById('btn-save-mode-fast');
     if (btnSaveModeBg) {
@@ -1943,6 +1970,16 @@ export function setupUI(app) {
     }
 
     // Toggle Touch Shortcuts Panel
+    const btnMergeLayers = document.getElementById('btn-merge-layers');
+    if (btnMergeLayers) {
+        btnMergeLayers.onclick = (e) => {
+            e.stopPropagation();
+            if (app.engine?.mergeLayersToBottom?.()) {
+                app._renderLayerStack?.();
+            }
+        };
+    }
+
     const toggleShortcutsBtn = document.getElementById('btn-toggle-shortcuts');
     const touchShortcutsPanel = document.getElementById('panel-touch-shortcuts');
     if (toggleShortcutsBtn && touchShortcutsPanel) {
