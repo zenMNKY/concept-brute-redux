@@ -2649,7 +2649,7 @@
     </div>
 
     <!-- COLOR SPACE & PALETTE STUDIO MODAL (UNDOCKED) -->
-    <div id="modal-color-studio" class="ui-panel hidden" style="width: 90vw; max-width: 980px; height: auto; max-height: 88vh; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10006; box-shadow: 12px 12px 0 0 #000; overflow: hidden; display: flex; flex-direction: column;">
+    <div id="modal-color-studio" class="ui-panel hidden" style="width: min(92vw, 620px); height: auto; max-height: 88vh; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10006; box-shadow: 12px 12px 0 0 #000; overflow: hidden; display: flex; flex-direction: column;">
         <div id="handle-color-studio" class="panel-handle" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: black; color: white;">
             <div style="display: flex; align-items: center; gap: 10px;">
                 <span class="panel-title" style="font-weight: 950; letter-spacing: 1px; font-size: 11px;">COLOR SPACE STUDIO</span>
@@ -2680,25 +2680,6 @@
                         </div>
 
                         <div class="cs-section-box">
-                            <div class="cs-section-title">ROW MIX SPACE</div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px;">
-                                <button class="brutal-btn cs-seg-btn" data-palette-mode="digital" style="height: 24px; font-size: 8px;">MODE 1: DIGITAL ROWS</button>
-                                <button class="brutal-btn cs-seg-btn" data-palette-mode="physical" style="height: 24px; font-size: 8px;">MODE 2: ARTIST 6-MIX</button>
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 8px;">
-                                <button class="brutal-btn cs-seg-btn" data-mix-space="ryb" style="height: 24px; font-size: 8.5px;">RYB (Y+B=G)</button>
-                                <button class="brutal-btn cs-seg-btn" data-mix-space="oklab" style="height: 24px; font-size: 8.5px;">OKLAB</button>
-                                <button class="brutal-btn cs-seg-btn" data-mix-space="oklch" style="height: 24px; font-size: 8.5px;">OKLCH</button>
-                                <button class="brutal-btn cs-seg-btn" data-mix-space="cmyk" style="height: 24px; font-size: 8.5px;">CMYK</button>
-                                <button class="brutal-btn cs-seg-btn" data-mix-space="rgb" style="height: 24px; font-size: 8.5px;">RGB</button>
-                            </div>
-                            <div style="font-size: 8px; opacity: 0.72; margin-bottom: 6px; line-height: 1.4;">
-                                Row Mix Space = the color model used to blend generated rows: <b>RYB</b> painterly pigment mixing (Y+B=Green) · <b>OKLAB</b> perceptual opponent axes (Lightness / green-red / blue-yellow) · <b>OKLCH</b> Lab in polar form (Lightness / Chroma / Hue angle) · <b>CMYK</b> subtractive ink mixing, like print · <b>RGB</b> plain screen mixing.
-                            </div>
-                            <div id="cs-mix-proof" class="cs-mix-proof"></div>
-                        </div>
-
-                                            <div class="cs-section-box">
                             <div class="cs-section-title">COLOR WINDOW</div>
                             <div class="settings-row" style="margin: 4px 0;">
                                 <label class="settings-label">SHOW HEX INPUT</label>
