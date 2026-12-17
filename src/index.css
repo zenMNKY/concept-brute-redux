@@ -8098,3 +8098,47 @@ select {
 
 /* Colour cube window 20% larger (204px -> 245px), capped to the viewport */
 #panel-color-cube { width: min(245px, 92vw); }
+
+/* ===== Colour preview box wider (3 buttons), side toolbar, Clear by MERGE ===== */
+
+/* Colour box on top of the colour sliders window: as wide as three
+   header buttons (settings + texture + box gaps); the settings/texture
+   buttons sit to its left and shift left accordingly. */
+#current-color-preview { width: 66px; }
+
+/* Vertical toolbar on the right edge, below the top three toolbars
+   (it lives at the top of #canvas-container, so it tracks them).
+   Buttons are the same size as the top-toolbar tool buttons. */
+#side-toolbar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    background: var(--win-bg);
+    border: 2px solid var(--win-border);
+}
+#side-toolbar .tool-btn {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
+    background: var(--win-bg);
+    color: var(--win-fg);
+    border-color: var(--win-border);
+    box-shadow: none;
+}
+#side-toolbar .tool-btn svg { width: 12px; height: 12px; }
+#side-toolbar .tool-btn.active-tool {
+    background: #000000;
+    color: #ffffff;
+    border-color: var(--win-fg);
+}
+
+/* Clear moved into the Layers window, right of a smaller MERGE button */
+.layer-merge-row { gap: 4px; }
+.layer-merge-row #btn-merge-layers { flex: 0 0 44%; }
+.layer-merge-row #btn-clear { flex: 1; height: 20px; padding: 0 7px; font-size: 8px; }

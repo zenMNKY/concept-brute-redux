@@ -152,6 +152,7 @@ export function setupUI(app) {
     app.settingsPanel = document.getElementById('panel-settings');
     document.getElementById('btn-settings').onclick = () => {
         app.settingsPanel.classList.toggle('hidden');
+        document.getElementById('btn-settings')?.classList.toggle('active-tool', !app.settingsPanel.classList.contains('hidden'));
         if (!app.settingsPanel.classList.contains('hidden')) {
             if (!app._isSwitchingProject && !app._queuedSwitchId && !app._slotReadyTimer && app._projectSlotStates?.size > 0) {
                 app._projectSlotStates.clear();
@@ -162,9 +163,30 @@ export function setupUI(app) {
     };
     document.getElementById('btn-close-settings').onclick = () => {
         app.settingsPanel.classList.add('hidden');
+        document.getElementById('btn-settings')?.classList.remove('active-tool');
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         window.focus();
     };
+
+    // Vertical side toolbar (right edge): show/hide the floating windows.
+    // Buttons mirror their panel's visibility with the active-tool state.
+    [
+        ['btn-toggle-ref-window', 'panel-images'],
+        ['btn-toggle-brush-tips', 'panel-brush-tips'],
+        ['btn-toggle-layers-window', 'panel-layers'],
+        ['btn-toggle-color-window', 'panel-color'],
+    ].forEach(([btnId, panelId]) => {
+        const btn = document.getElementById(btnId);
+        const panel = document.getElementById(panelId);
+        if (!btn || !panel) return;
+        const sync = () => btn.classList.toggle('active-tool', !panel.classList.contains('hidden'));
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            panel.classList.toggle('hidden');
+            sync();
+        };
+        sync();
+    });
 
     // Settings Tabs
     document.querySelectorAll('.settings-tab').forEach(tab => {
