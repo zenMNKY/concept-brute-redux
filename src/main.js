@@ -3459,7 +3459,7 @@ class App {
 
   _getPanelDefaultDimensions(id, el) {
       const defaults = {
-          'panel-color': [204, 290],
+          'panel-color': [620, 290],
           'panel-images': [160, 210],
           'panel-brush-tips': [168, 420],
           'panel-layers': [160, 260],

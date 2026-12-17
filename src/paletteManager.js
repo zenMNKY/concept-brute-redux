@@ -144,7 +144,7 @@ export function createDefaultPaletteConfig() {
         swatchHeight: 24,
         swatchGap: 2,
         swatchShape: 'square',  // 'square' | 'rounded'
-        panelWidth: 204,
+        panelWidth: 620, // matches COLOR SPACE STUDIO window (min(92vw, 620px))
         sliderGroups: {
             painterly: false,
             ryb: false,
@@ -346,6 +346,9 @@ export class PaletteManager {
                     ? data.config.rows.map(r => ({ ...r }))
                     : createDefaultRows()
             };
+            // Migrate the old untouched default (204px) to the new
+            // sliders-window width matching the colour options window.
+            if (merged.panelWidth === 204) merged.panelWidth = 620;
             this.config = merged;
         }
         this._groupCoords = this.config.groupLock ? this.captureGroupBaseline() : null;
@@ -1577,16 +1580,15 @@ export class PaletteStudio {
         const paletteGrid = document.getElementById('palette');
         const colorSelector = document.getElementById('color-selector');
 
-        const w = clamp(Number(cfg.panelWidth) || 204, 176, 360);
+        const w = clamp(Number(cfg.panelWidth) || 620, 176, 620);
         if (panelColor) {
-            panelColor.style.width = `${w}px`;
+            // Same horizontal size as the colour options (COLOR SPACE
+            // STUDIO) window by default: min(92vw, 620px). The colour
+            // cube window keeps its own size (204px CSS).
+            panelColor.style.width = `min(${w}px, 92vw)`;
             const texDrawer = document.getElementById('texture-settings');
-            if (texDrawer) texDrawer.style.width = `${w}px`;
+            if (texDrawer) texDrawer.style.width = `min(${w}px, 92vw)`;
         }
-        // Colour sliders window as wide as the colour cube (options)
-        // window by default, so the sliders/cube get the full length.
-        const cubePanel = document.getElementById('panel-color-cube');
-        if (cubePanel) cubePanel.style.width = `${w}px`;
 
         const shape = 'sv-square'; // cube picker only (square/triangle selection removed)
         cfg.pickerShape = shape;
@@ -3243,9 +3245,9 @@ export class PaletteStudio {
         if (chkHex) chkHex.checked = !!cfg.showHex;
         if (chkRounded) chkRounded.checked = cfg.swatchShape === 'rounded';
         if (slWidth) {
-            slWidth.value = cfg.panelWidth ?? 204;
+            slWidth.value = cfg.panelWidth ?? 620;
             const v = document.getElementById('cs-panel-width-val');
-            if (v) v.textContent = `${cfg.panelWidth ?? 204}px`;
+            if (v) v.textContent = `${cfg.panelWidth ?? 620}px`;
         }
         if (slHeight) {
             slHeight.value = cfg.swatchHeight ?? 24;

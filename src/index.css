@@ -8055,3 +8055,21 @@ select {
 #selection-content.panel-subtools-collapsed > :not(#selection-subtools):not(#selection-touchkit) {
     display: none !important;
 }
+
+/* ===== Latest fixes: +/- removed, dots toggle single colour, colour width ===== */
+
+/* Three-dot toolbar toggles: ONE colour in every state (base/hover/active/
+   focus) - no more black -> white flash when clicked/expanded */
+.dots-btn, #toggle-sensitivity, #toggle-sliders {
+    color: var(--win-fg, #e8e8e8);
+    background: transparent;
+}
+.dots-btn:hover, .dots-btn:active, .dots-btn:focus,
+#toggle-sensitivity:hover, #toggle-sensitivity:active, #toggle-sensitivity:focus,
+#toggle-sliders:hover, #toggle-sliders:active, #toggle-sliders:focus {
+    background-color: var(--win-bg-hover);
+    color: var(--win-fg, #e8e8e8);
+}
+
+/* Colour sliders window fallback width = colour options (STUDIO) window */
+#panel-color { width: min(92vw, 620px); }
