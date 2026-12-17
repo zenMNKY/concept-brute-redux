@@ -22,6 +22,8 @@ function defaultState() {
       { id: uid(), name: 'GREYS', collapsed: false, colors: ['#000000', '#3f3f3f', '#7a7a7a', '#b5b5b5', '#e0e0e0', '#ffffff'] },
       { id: uid(), name: 'PRIMARIES', collapsed: false, colors: ['#e11d48', '#f59e0b', '#facc15', '#22c55e', '#06b6d4', '#2563eb', '#7c3aed'] },
     ],
+    swatchSize: 'm', // 's' | 'm' | 'l'
+    selected: null,  // { groupId, index } - cell targeted by the minus button
   };
 }
 
@@ -146,6 +148,15 @@ export class SwatchesManager {
         } catch (_) {}
       });
     }
+    this._migrate();
+  }
+
+  _migrate() {
+    if (this.state.swatchSize !== 's' && this.state.swatchSize !== 'm' && this.state.swatchSize !== 'l') {
+      this.state.swatchSize = 'm';
+    }
+    if (this.state.selected === undefined) this.state.selected = null;
+    if (!Array.isArray(this.state.groups) || !this.state.groups.length) this.state.groups = defaultState().groups;
   }
 
   save({ skipPrefs = false } = {}) {
@@ -202,10 +213,28 @@ export class SwatchesManager {
     if (clearAll) clearAll.onclick = (e) => {
       e.stopPropagation();
       this.state.groups = [{ id: uid(), name: 'GROUP 1', collapsed: false, colors: [] }];
+      this.state.selected = null;
       this.save(); this.render();
     };
 
+    // Swatch size: three options (S = smaller, M = current, L = larger).
+    document.querySelectorAll('#swatches-settings [data-swatch-size]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        this.state.swatchSize = b.dataset.swatchSize;
+        this.save(); this.render(); this._syncSizeButtons();
+      };
+    });
+
+    this._syncSizeButtons();
     this.render();
+  }
+
+  _syncSizeButtons() {
+    const size = this.state.swatchSize || 'm';
+    document.querySelectorAll('#swatches-settings [data-swatch-size]').forEach((b) => {
+      b.classList.toggle('active-size', b.dataset.swatchSize === size);
+    });
   }
 
   importParsed(result, fileName) {
@@ -226,6 +255,8 @@ export class SwatchesManager {
     const container = document.getElementById('swatches-groups');
     if (!container) return;
     container.innerHTML = '';
+    const size = this.state.swatchSize || 'm';
+    container.className = `panel-content swatches-size-${size}`;
 
     this.state.groups.forEach((group) => {
       const gEl = document.createElement('div');
@@ -235,6 +266,7 @@ export class SwatchesManager {
       const head = document.createElement('div');
       head.className = 'swatches-group-head';
 
+      // Drag handle (touch / pen reorder)
       const drag = document.createElement('button');
       drag.className = 'swatch-drag';
       drag.type = 'button';
@@ -242,28 +274,62 @@ export class SwatchesManager {
       drag.textContent = '⠿';
       drag.addEventListener('pointerdown', (e) => this._onDragStart(e, group.id));
 
-      const nameWrap = document.createElement('button');
-      nameWrap.className = 'swatches-group-name';
-      nameWrap.type = 'button';
-      nameWrap.title = 'Click to collapse / expand';
-      nameWrap.textContent = (group.collapsed ? '▸ ' : '▾ ') + group.name;
-      nameWrap.onclick = (e) => {
+      // Collapse triangle
+      const tri = document.createElement('button');
+      tri.className = 'swatch-collapse';
+      tri.type = 'button';
+      tri.title = group.collapsed ? 'Expand group' : 'Collapse group';
+      tri.textContent = group.collapsed ? '▸' : '▾';
+      tri.onclick = (e) => {
         e.stopPropagation();
         group.collapsed = !group.collapsed;
         this.save(); this.render();
+      };
+
+      // Name: single tap toggles collapse, double tap renames
+      const nameEl = document.createElement('button');
+      nameEl.className = 'swatches-group-name';
+      nameEl.type = 'button';
+      nameEl.title = 'Tap to collapse/expand · double-tap to rename';
+      nameEl.textContent = group.name;
+      let tapTimer = null;
+      nameEl.onclick = (e) => {
+        e.stopPropagation();
+        if (tapTimer) {
+          clearTimeout(tapTimer);
+          tapTimer = null;
+          this._renameGroup(group, nameEl);
+          return;
+        }
+        tapTimer = setTimeout(() => {
+          tapTimer = null;
+          group.collapsed = !group.collapsed;
+          this.save(); this.render();
+        }, 240);
       };
 
       const count = document.createElement('span');
       count.className = 'swatches-group-count';
       count.textContent = String(group.colors.length);
 
-      const rename = document.createElement('button');
-      rename.className = 'swatch-gbtn';
-      rename.type = 'button';
-      rename.title = 'Rename group';
-      rename.textContent = '✎';
-      rename.onclick = (e) => { e.stopPropagation(); this._renameGroup(group, nameWrap); };
+      // Minus: removes the currently selected cell
+      const minus = document.createElement('button');
+      minus.className = 'swatch-gbtn';
+      minus.type = 'button';
+      minus.title = 'Remove selected swatch (tap a swatch to select it)';
+      minus.textContent = '−';
+      minus.onclick = (e) => {
+        e.stopPropagation();
+        const sel = this.state.selected;
+        if (!sel) return;
+        const g = this.state.groups.find((x) => x.id === sel.groupId);
+        if (!g || g.colors[sel.index] === undefined) { this.state.selected = null; this.render(); return; }
+        g.colors.splice(sel.index, 1);
+        this.state.selected = null;
+        this.save(); this.render();
+      };
 
+      // Plus: adds the current colour to this group
       const add = document.createElement('button');
       add.className = 'swatch-gbtn';
       add.type = 'button';
@@ -276,8 +342,9 @@ export class SwatchesManager {
         this.save(); this.render();
       };
 
+      // Delete group: small #F15B85 square
       const del = document.createElement('button');
-      del.className = 'swatch-gbtn is-danger';
+      del.className = 'swatch-gbtn swatch-del-square';
       del.type = 'button';
       del.title = 'Delete group';
       del.textContent = '×';
@@ -285,22 +352,27 @@ export class SwatchesManager {
         e.stopPropagation();
         this.state.groups = this.state.groups.filter((g) => g.id !== group.id);
         if (!this.state.groups.length) this.state.groups.push({ id: uid(), name: 'GROUP 1', collapsed: false, colors: [] });
+        this.state.selected = null;
         this.save(); this.render();
       };
 
-      head.append(drag, nameWrap, count, rename, add, del);
+      head.append(drag, tri, nameEl, count, minus, add, del);
 
       const grid = document.createElement('div');
       grid.className = 'swatches-grid';
-      group.colors.forEach((hex) => {
+      const sel = this.state.selected;
+      group.colors.forEach((hex, idx) => {
         const sw = document.createElement('button');
         sw.className = 'swatch-cell';
         sw.type = 'button';
         sw.style.backgroundColor = hex;
-        sw.title = hex;
+        sw.title = hex + ' (tap to use · − removes the selected swatch)';
+        if (sel && sel.groupId === group.id && sel.index === idx) sw.classList.add('selected-cell');
         sw.onclick = (e) => {
           e.stopPropagation();
+          this.state.selected = { groupId: group.id, index: idx };
           this.app.setColor(hex, { detachedFromAnchor: true });
+          this.save(); this.render();
         };
         grid.appendChild(sw);
       });

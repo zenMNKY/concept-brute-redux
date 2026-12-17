@@ -8247,3 +8247,48 @@ select {
     padding: 4px 2px;
     color: var(--win-fg, #e8e8e8);
 }
+
+/* ===== Swatches window refinements ===== */
+/* Collapse actually hides the swatch grid */
+.swatches-group.collapsed .swatches-grid { display: none; }
+.swatch-collapse {
+    background: transparent;
+    border: none;
+    color: var(--win-fg, #e8e8e8);
+    font-size: 11px;
+    line-height: 1;
+    padding: 2px 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+/* Swatch size options */
+#swatches-groups.swatches-size-s .swatches-grid { grid-template-columns: repeat(8, 1fr); }
+#swatches-groups.swatches-size-m .swatches-grid { grid-template-columns: repeat(6, 1fr); }
+#swatches-groups.swatches-size-l .swatches-grid { grid-template-columns: repeat(4, 1fr); }
+#swatches-size-row .active-size {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+/* Selected swatch cell (minus button removes it) */
+.swatch-cell.selected-cell {
+    outline: 3px solid #ffffff;
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px #000000;
+}
+/* Delete-group button: small #F15B85 square */
+.swatch-gbtn.swatch-del-square {
+    background: #F15B85;
+    color: #000000;
+    border-color: #000000;
+}
+.swatch-gbtn.swatch-del-square:hover {
+    background: #ff7ba0;
+}
+
+/* Vertical toolbar: back to the top (below the top three toolbars), flush right */
+#side-toolbar {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    transform: none;
+}
