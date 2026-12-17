@@ -180,6 +180,11 @@ export class TipBranchesController {
     const modal = _el('modal-tip-branches');
     if (!modal) return;
 
+    // Re-fit on rotate/resize so portrait <-> landscape stays correct.
+    const refit = () => { if (this.isOpen) this._fitModalToViewport(); };
+    window.addEventListener('resize', refit);
+    window.addEventListener('orientationchange', refit);
+
     const closeBtn = _el('btn-close-tip-branches');
     const footerCloseBtn = _el('btn-tb-close');
     const applyBtn = _el('btn-tb-apply');
@@ -494,6 +499,48 @@ export class TipBranchesController {
     }
   }
 
+  // Fit the whole Branches window into the viewport EXACTLY as it looks
+  // in landscape: the internal layout has a fixed 332px sandbox column
+  // (flex-shrink: 0) beside the workspace, so on a narrow portrait phone
+  // the workspace column gets crushed off-screen. Instead, lay the modal
+  // out at a fixed landscape-proportioned design size and zoom-scale the
+  // entire window to fit the portrait width/height, centred on screen.
+  _fitModalToViewport() {
+    const modal = _el('modal-tip-branches');
+    if (!modal) return;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (!vw || !vh) return;
+    const DESIGN_W = 900;
+    const DESIGN_H = 600;
+    if (vw >= DESIGN_W) {
+      // Landscape / tablet: stylesheet sizing (92vw x 88vh) + ui-scale zoom.
+      modal.style.zoom = '';
+      modal.style.width = '';
+      modal.style.height = '';
+      modal.style.maxWidth = '';
+      modal.style.maxHeight = '';
+      modal.style.left = '50%';
+      modal.style.top = '50%';
+      modal.style.transform = 'translate(-50%, -50%)';
+      return;
+    }
+    const s = Math.max(0.05, Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H));
+    modal.style.width = `${DESIGN_W}px`;
+    modal.style.height = `${DESIGN_H}px`;
+    modal.style.maxWidth = 'none';
+    modal.style.maxHeight = 'none';
+    modal.style.zoom = String(s);
+    modal.style.transform = 'none';
+    modal.style.left = '0px';
+    modal.style.top = '0px';
+    const r = modal.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      modal.style.left = `${Math.max(0, (vw - r.width) / 2 / s)}px`;
+      modal.style.top = `${Math.max(0, (vh - r.height) / 2 / s)}px`;
+    }
+  }
+
   openModal() {
     this.init();
     const modal = _el('modal-tip-branches');
@@ -505,11 +552,9 @@ export class TipBranchesController {
     const firstHat = this.ts?.slots?.[0]?.script?.blocks?.[0];
     this.selectedContainerId = firstHat ? firstHat.id : null;
 
-    modal.style.left = '50%';
-    modal.style.top = '50%';
-    modal.style.transform = 'translate(-50%, -50%)';
     modal.classList.remove('hidden');
     this.isOpen = true;
+    this._fitModalToViewport();
 
     this._renderAll();
     this._startModalRaf();
@@ -517,7 +562,18 @@ export class TipBranchesController {
 
   closeModal() {
     const modal = _el('modal-tip-branches');
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+      modal.classList.add('hidden');
+      // Drop portrait fit overrides; next open recomputes from viewport.
+      modal.style.zoom = '';
+      modal.style.width = '';
+      modal.style.height = '';
+      modal.style.maxWidth = '';
+      modal.style.maxHeight = '';
+      modal.style.left = '';
+      modal.style.top = '';
+      modal.style.transform = '';
+    }
     this.isOpen = false;
     this.sandboxPainting = false;
     this._stopModalRaf();
