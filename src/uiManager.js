@@ -1573,6 +1573,27 @@ export function setupUI(app) {
         };
     }
 
+    // Vertical toolbar: R = reset rotation, F = fit to view
+    const btnSideRot = document.getElementById('btn-side-rot-reset');
+    if (btnSideRot) {
+        btnSideRot.onclick = (e) => {
+            e.stopPropagation();
+            if (!app.engine) return;
+            app.engine.rotation = 0;
+            app.engine.refresh?.();
+            app._updateZoomUI?.();
+            app._status?.('ROTATION RESET');
+        };
+    }
+    const btnSideFit = document.getElementById('btn-side-fit');
+    if (btnSideFit) {
+        btnSideFit.onclick = (e) => {
+            e.stopPropagation();
+            app.engine.fitZoom();
+            app._updateZoomUI?.();
+        };
+    }
+
     // Autosave inputs
     const autosaveSlider = document.getElementById('settings-autosave');
     const autosaveVal = document.getElementById('autosave-val');

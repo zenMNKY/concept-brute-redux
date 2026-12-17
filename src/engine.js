@@ -1612,8 +1612,17 @@ export class Engine {
         this.isMouseDown = true;
         this._activeStrokePointerId = e.pointerId;
         this._activeStrokePointerType = e.pointerType;
-        if (e.button === 1 || this._isActionKeyHeld('view_pan_drag', e)) { // Middle click or Pan Key
+        if (e.button === 1 || this._isActionKeyHeld('view_pan_drag', e)) { // Middle click / pen barrel => hold to pan
             this.isPanning = true;
+            this.isPanningMode = true;
+            this.lastMousePos = { x: e.clientX, y: e.clientY };
+            this._updateCursor();
+            return;
+        }
+        if (e.button === 2) { // Right click => hold to zoom
+            this.isZooming = true;
+            this.isZoomingMode = true;
+            this.transformAnchor = { x: e.clientX, y: e.clientY };
             this.lastMousePos = { x: e.clientX, y: e.clientY };
             this._updateCursor();
             return;
@@ -1623,6 +1632,8 @@ export class Engine {
 
     // Block browser gestures and selection on the canvas
     this.container.addEventListener('selectstart', (e) => e.preventDefault());
+    // Suppress the browser context menu so right-drag = hold to zoom
+    this.container.addEventListener('contextmenu', (e) => e.preventDefault());
     this.container.addEventListener('gesturestart', (e) => e.preventDefault());
     this.container.addEventListener('gesturechange', (e) => e.preventDefault());
     this.container.addEventListener('gestureend', (e) => e.preventDefault());
@@ -1884,6 +1895,15 @@ export class Engine {
         this.isMouseDown = false;
         if (e.button === 1) {
             this.isPanning = false;
+            this.isPanningMode = false;
+            this._activeStrokePointerId = null;
+            this._activeStrokePointerType = null;
+            this._updateCursor();
+            return;
+        }
+        if (e.button === 2) {
+            this.isZooming = false;
+            this.isZoomingMode = false;
             this._activeStrokePointerId = null;
             this._activeStrokePointerType = null;
             this._updateCursor();
