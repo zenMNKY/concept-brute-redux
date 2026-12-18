@@ -1444,6 +1444,17 @@ class App {
         applyAndroidFullscreen();
         window.addEventListener('focus', () => applyAndroidFullscreen());
         document.addEventListener('visibilitychange', () => { if (!document.hidden) applyAndroidFullscreen(); });
+        // Swipe-revealed system bars (transient) hide again as soon as the
+        // user touches/paints again, instead of staying over the canvas.
+        let lastFullscreenHide = 0;
+        const rehideSystemBars = () => {
+            const now = Date.now();
+            if (now - lastFullscreenHide < 1500) return;
+            lastFullscreenHide = now;
+            applyAndroidFullscreen();
+        };
+        window.addEventListener('pointerdown', rehideSystemBars, true);
+        window.addEventListener('touchstart', rehideSystemBars, { passive: true, capture: true });
 
         // 2. STORAGE & COMPARTMENTS SECONDO (Single IndexedDB open, zero artificial sleep)
         this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'STORAGE', status: 'OPENING PROJECT STORAGE & BRUSH TIPS...', pct: 4.5 });
