@@ -82,42 +82,15 @@ export function setupUI(app) {
     if (btnDry) btnDry.onclick = () => app.selectSumiOrDryTool(true);
 
     document.getElementById('btn-ref_move').onclick = () => app.setTool(TOOLS.REF_MOVE);
-    // Save button (vertical toolbar): export the artwork. Offers the app's
-    // default file format (PNG/JPEG from Settings) with a layered PSD
-    // alternative. PSD is written to Documents/Brute.
-    const openSaveMenu = (anchor) => {
-        document.getElementById('brute-save-menu')?.remove();
-        const menu = document.createElement('div');
-        menu.id = 'brute-save-menu';
-        menu.className = 'brute-save-menu';
-        const ofmt = getExportFormat();
-        const defBtn = document.createElement('button');
-        defBtn.type = 'button';
-        defBtn.className = 'brute-save-menu-btn';
-        defBtn.textContent = `SAVE ${ofmt === 'jpeg' ? 'JPEG' : 'PNG'}`;
-        defBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app._showToolbarToast?.('File saved'); app.quickExport(); };
-        const psdBtn = document.createElement('button');
-        psdBtn.type = 'button';
-        psdBtn.className = 'brute-save-menu-btn is-alt';
-        psdBtn.textContent = 'SAVE AS PSD';
-        psdBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app._showToolbarToast?.('File saved'); app.exportPsd(); };
-        menu.append(defBtn, psdBtn);
-        document.body.appendChild(menu);
-        const r = anchor.getBoundingClientRect();
-        menu.style.left = `${Math.round(r.right + 6)}px`;
-        menu.style.top = `${Math.round(r.top)}px`;
-        setTimeout(() => {
-            const close = (ev) => {
-                if (menu.contains(ev.target)) return;
-                menu.remove();
-                window.removeEventListener('pointerdown', close, true);
-            };
-            window.addEventListener('pointerdown', close, true);
-        }, 0);
-    };
-    document.getElementById('btn-save').onclick = (e) => {
+    // Save button (vertical toolbar): force-save the project now.
+    // (PSD export lives in each project's long-press menu in Settings -> PRJ.)
+    document.getElementById('btn-save').onclick = async (e) => {
         e.stopPropagation();
-        openSaveMenu(document.getElementById('btn-save'));
+        try { await app.save(true); } catch (_) {}
+        app._status('FORCE SAVED');
+        app._showToolbarToast?.('File saved');
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+        window.focus();
     };
 
     document.getElementById('btn-undo').onclick = () => app.engine.undo();
