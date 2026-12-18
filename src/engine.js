@@ -1615,6 +1615,7 @@ export class Engine {
         if (e.button === 1 || this._isActionKeyHeld('view_pan_drag', e)) { // Middle click / pen barrel => hold to pan
             this.isPanning = true;
             this.isPanningMode = true;
+            this.app?._onPanZoomStart?.();
             this.lastMousePos = { x: e.clientX, y: e.clientY };
             this._updateCursor();
             return;
@@ -1622,6 +1623,7 @@ export class Engine {
         if (e.button === 2) { // Right click => hold to zoom
             this.isZooming = true;
             this.isZoomingMode = true;
+            this.app?._onPanZoomStart?.();
             this.transformAnchor = { x: e.clientX, y: e.clientY };
             this.lastMousePos = { x: e.clientX, y: e.clientY };
             this._updateCursor();
@@ -1754,7 +1756,7 @@ export class Engine {
       }
 
       // Enqueue high-Hz active pointermove samples into a rAF-drained buffer (never submit WebGL draw commands synchronously on pointermove)
-      const isRotatingNow = this._isActionKeyHeld('view_rotate_drag', e) && this.isMouseDown;
+      const isRotatingNow = (this._isActionKeyHeld('view_rotate_drag', e) || this._ringRotateMode) && this.isMouseDown;
       const isActiveInteraction = this.isDrawing || this.isPanning || this.isZooming || isRotatingNow;
       if (!isActiveInteraction) {
           this._handleHoverPointerMove(e);
@@ -1896,6 +1898,7 @@ export class Engine {
         if (e.button === 1) {
             this.isPanning = false;
             this.isPanningMode = false;
+            this.app?._onPanZoomEnd?.();
             this._activeStrokePointerId = null;
             this._activeStrokePointerType = null;
             this._updateCursor();
@@ -1904,6 +1907,7 @@ export class Engine {
         if (e.button === 2) {
             this.isZooming = false;
             this.isZoomingMode = false;
+            this.app?._onPanZoomEnd?.();
             this._activeStrokePointerId = null;
             this._activeStrokePointerType = null;
             this._updateCursor();
@@ -2161,16 +2165,15 @@ export class Engine {
     }, { passive: false });
   }
 
-  // Reset canvas rotation to 0 while keeping the world point that is at the
-  // centre of the screen pinned to that centre (no visible shift).
-  resetRotation() {
-    if (this.rotation === 0) { this.refresh(); return true; }
+  // Set rotation while keeping the world point at the centre of the screen
+  // pinned to that centre (no visible shift of the painted area).
+  _setRotationAroundCenter(newAngle) {
     const rect = this.getContainerRect();
     const cx = Math.floor(rect.width / 2);
     const cy = Math.floor(rect.height / 2);
     const worldCenter = this._screenToWorld(cx, cy);
     const before = this._worldToScreen(worldCenter.wx, worldCenter.wy);
-    this.rotation = 0;
+    this.rotation = newAngle;
     this.refresh();
     const after = this._worldToScreen(worldCenter.wx, worldCenter.wy);
     this.pan.x += before.x - after.x;
@@ -2178,6 +2181,17 @@ export class Engine {
     this.refresh();
     this.saveViewport();
     return true;
+  }
+
+  // Reset canvas rotation to 0 around the screen centre.
+  resetRotation() {
+    if (this.rotation === 0) { this.refresh(); return true; }
+    return this._setRotationAroundCenter(0);
+  }
+
+  // Rotate the canvas by delta radians around the screen centre.
+  rotateCanvasBy(delta) {
+    return this._setRotationAroundCenter(this.rotation + delta);
   }
 
   toggleMirror() {

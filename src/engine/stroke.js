@@ -160,14 +160,22 @@ export function _startStroke(e) {
   // Check if we are panning, zooming, or rotating
   if (this._isActionKeyHeld('view_pan_drag', e) || this.isPanningMode) {
       this.isPanning = true;
+      if (e.button === 1) this.app?._onPanZoomStart?.();
       return;
   }
   
   const zoomKeyHeld = this._isActionKeyHeld('view_zoom_drag', e);
   const rotateKeyHeld = this._isActionKeyHeld('view_rotate_drag', e);
-  if (zoomKeyHeld || this.isZoomingMode || rotateKeyHeld) {
-      this.isZooming = zoomKeyHeld || this.isZoomingMode;
-      this.transformAnchor = { x: e.clientX, y: e.clientY };
+  const ringRotateHeld = this._ringRotateMode && e.button === 0;
+  if (zoomKeyHeld || this.isZoomingMode || rotateKeyHeld || ringRotateHeld) {
+      this.isZooming = (zoomKeyHeld || this.isZoomingMode) && !ringRotateHeld;
+      if (e.button === 2) this.app?._onPanZoomStart?.();
+      if (ringRotateHeld) {
+          const rect = this.getContainerRect();
+          this.transformAnchor = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      } else {
+          this.transformAnchor = { x: e.clientX, y: e.clientY };
+      }
       this.lastMousePos = { x: e.clientX, y: e.clientY };
       return;
   }
@@ -697,7 +705,7 @@ export function _moveStroke(e) {
   const _pmMove0 = (this.perfMonitor && this.perfMonitor.enabled) ? performance.now() : 0;
   if (this.isDrawing && this.onDrawMove) this.onDrawMove();
 
-  const isRotateDragHeld = this._isActionKeyHeld('view_rotate_drag', e);
+  const isRotateDragHeld = this._isActionKeyHeld('view_rotate_drag', e) || this._ringRotateMode;
   if (this.isPanning || (isRotateDragHeld && this.isMouseDown)) {
       let dx = e.clientX - this.lastMousePos.x;
       let dy = e.clientY - this.lastMousePos.y;

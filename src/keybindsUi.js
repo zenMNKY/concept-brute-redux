@@ -1041,6 +1041,7 @@ export class KeybindsModalController {
         [fmt('view_pan_drag'), 'PAN (OR 2-FINGER)'],
         [`${fmt('view_zoom_drag')} / WHEEL`, 'ZOOM (OR PINCH)'],
         [`${fmt('view_rotate_drag')} (${f1('view_rotate_reset')})`, 'ROTATE / RESET'],
+        [fmt('view_rotate_step'), 'ROTATE CANVAS +15°'],
         [fmt('view_mirror'), 'MIRROR VIEW / SEL / REF'],
         [fmt('sel_start_transform'), 'TRANSFORM GIZMO'],
         [fmt('sel_stencil_panel'), 'SELECTION / STENCIL PANEL'],

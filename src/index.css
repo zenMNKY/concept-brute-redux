@@ -8473,3 +8473,34 @@ select {
     text-overflow: ellipsis;
 }
 .brute-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Centre ring widget (pan/zoom indicator + rotate-mode toggle).
+   Size matches the long-press picker ring (49px). */
+.center-ring-widget {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 49px;
+    height: 49px;
+    margin: -24.5px 0 0 -24.5px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    border: 2px solid rgba(150, 150, 150, 0.55);
+    box-sizing: border-box;
+    z-index: 9000;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, visibility 0.18s;
+    touch-action: none;
+}
+.center-ring-widget.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+/* Rotate mode active: colours swap */
+.center-ring-widget.active {
+    background: rgba(150, 150, 150, 0.35);
+    border-color: rgba(255, 255, 255, 0.65);
+}

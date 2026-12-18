@@ -3560,6 +3560,65 @@ class App {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this._saveWindowStates(); });
   }
 
+  // Centre ring widget: appears at the screen centre when pan (MMB) or
+  // zoom (RMB) starts. Pressing it toggles rotate-canvas mode (circular
+  // drags rotate around the centre); pressing again hides it. If never
+  // pressed it fades away shortly after pan/zoom ends. It never blocks
+  // painting/tools started outside the ring (pointer-events only on ring).
+  _ensureCenterRing() {
+    if (this._centerRingEl) return this._centerRingEl;
+    const el = document.createElement('div');
+    el.id = 'center-ring-widget';
+    el.className = 'center-ring-widget';
+    el.title = 'Rotate canvas';
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this._toggleCenterRingRotate();
+    }, true);
+    document.body.appendChild(el);
+    this._centerRingEl = el;
+    return el;
+  }
+
+  _scheduleRingHide(ms) {
+    if (this._ringHideTimer) clearTimeout(this._ringHideTimer);
+    this._ringHideTimer = setTimeout(() => {
+      if (!this._ringRotateActive) this._hideCenterRing();
+    }, ms);
+  }
+
+  _hideCenterRing() {
+    if (this._ringHideTimer) { clearTimeout(this._ringHideTimer); this._ringHideTimer = null; }
+    this._ringRotateActive = false;
+    if (this.engine) this.engine._ringRotateMode = false;
+    this._centerRingEl?.classList.remove('show', 'active');
+  }
+
+  _toggleCenterRingRotate() {
+    const el = this._ensureCenterRing();
+    if (this._ringRotateActive) {
+      this._hideCenterRing();
+      return;
+    }
+    this._ringRotateActive = true;
+    if (this._ringHideTimer) { clearTimeout(this._ringHideTimer); this._ringHideTimer = null; }
+    el.classList.add('show', 'active');
+    if (this.engine) this.engine._ringRotateMode = true;
+    this._status?.('ROTATE MODE - DRAG IN CIRCLES');
+  }
+
+  _onPanZoomStart() {
+    if (this._ringRotateActive) return;
+    this._ensureCenterRing().classList.add('show');
+    this._scheduleRingHide(5000);
+  }
+
+  _onPanZoomEnd() {
+    if (this._ringRotateActive) return;
+    this._scheduleRingHide(2500);
+  }
+
   _showToolbarToast(text) {
     const container = document.getElementById('canvas-container');
     if (!container || !text) return;
@@ -4109,6 +4168,14 @@ class App {
           this.lastPaintLayer = this.engine.activeLayer;
           this.setLayer(0);
         }
+        return;
+      }
+
+      if (hit('view_rotate_step')) {
+        if (e.repeat) return;
+        e.preventDefault();
+        if (typeof this.engine.rotateCanvasBy === 'function') this.engine.rotateCanvasBy(Math.PI / 12);
+        this._updateZoomUI?.();
         return;
       }
 
