@@ -8447,10 +8447,11 @@ select {
 /* ===== Side toolbar scales with interface scale (like top toolbar) ===== */
 #side-toolbar { zoom: var(--ui-scale, 1); }
 
-/* Permanent notch/status-bar space at the very top (Android fullscreen:
-   status/nav bars hidden natively; this inset is NOT interface-scaled). */
-:root { --top-inset: env(safe-area-inset-top, 0px); }
-#app { padding-top: var(--top-inset); box-sizing: border-box; }
+/* Permanent empty space above the top toolbar: about half a tool button
+   (12px). Fixed size - intentionally NOT scaled by the interface-scale
+   zoom - and painted with the theme surface colour via #app background. */
+:root { --top-inset: 12px; }
+#app { padding-top: var(--top-inset); box-sizing: border-box; background: var(--win-bg); }
 
 /* Gap of two tool buttons after the first tools (leaves room for the notch) */
 .tool-spacer { flex: 0 0 42px; height: 24px; }

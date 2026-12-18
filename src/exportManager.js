@@ -78,8 +78,8 @@ export async function applyAndroidFullscreen() {
   try {
     const st = await AllFilesAccess.check();
     if (st && st.statusBarHeightDp !== undefined) {
-      // Variant B: no top band - let the toolbar reach the very top.
-      document.documentElement.style.setProperty('--top-inset', '0px');
+      // Permanent half-button space above the top toolbar (12px, unscaled).
+      document.documentElement.style.setProperty('--top-inset', '12px');
     }
   } catch (_) {}
 }
