@@ -178,15 +178,6 @@ jobs:
                   }
                   call.resolve();
               }
-                          } else {
-                              act.getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                                      WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                          }
-                      }
-                  } catch (Exception ignored) {
-                  }
-                  call.resolve();
-              }
 
               @PluginMethod
               public void request(PluginCall call) {
