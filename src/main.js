@@ -1441,23 +1441,21 @@ class App {
         this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'BOOT', status: 'INITIALIZING UI & HOTKEYS...', pct: 2.0 });
         this._setupUI();
         this._setupHotkeys();
+        const scheduleFullscreen = () => {
+            // Delayed re-applies: at resume/start the window can ignore an
+            // immediate hide, and a swipe-reveal touch can swallow the first
+            // hide attempt, so retry a few times over the next seconds.
+            [0, 350, 1000, 2200].forEach((ms) => setTimeout(() => applyAndroidFullscreen(), ms));
+        };
         applyAndroidFullscreen();
         // Re-apply a few times shortly after start (the window may not be
         // ready on the very first call).
         [300, 900, 1800].forEach((ms) => setTimeout(() => applyAndroidFullscreen(), ms));
-        window.addEventListener('focus', () => applyAndroidFullscreen());
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) applyAndroidFullscreen(); });
+        window.addEventListener('focus', scheduleFullscreen);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleFullscreen(); });
         // Swipe-revealed system bars (transient) hide again as soon as the
         // user touches/paints again, instead of staying over the canvas.
-        let lastFullscreenHide = 0;
-        const rehideSystemBars = () => {
-            const now = Date.now();
-            if (now - lastFullscreenHide < 1500) return;
-            lastFullscreenHide = now;
-            applyAndroidFullscreen();
-        };
-        window.addEventListener('pointerdown', rehideSystemBars, true);
-        window.addEventListener('touchstart', rehideSystemBars, { passive: true, capture: true });
+        window.addEventListener('pointerdown', scheduleFullscreen, true);
 
         // 2. STORAGE & COMPARTMENTS SECONDO (Single IndexedDB open, zero artificial sleep)
         this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'STORAGE', status: 'OPENING PROJECT STORAGE & BRUSH TIPS...', pct: 4.5 });

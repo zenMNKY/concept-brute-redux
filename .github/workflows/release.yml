@@ -140,38 +140,23 @@ jobs:
                   return true;
               }
 
-              @PluginMethod
-              public void check(PluginCall call) {
-                  JSObject ret = new JSObject();
-                  ret.put("granted", isGranted());
-                  try {
-                      int resId = getContext().getResources().getIdentifier("status_bar_height", "dimen", "android");
-                      float dp = 0f;
-                      if (resId > 0) {
-                          dp = getContext().getResources().getDimensionPixelSize(resId)
-                                  / getContext().getResources().getDisplayMetrics().density;
-                      }
-                      ret.put("statusBarHeightDp", dp);
-                  } catch (Exception ignored) {
-                  }
-                  call.resolve(ret);
+              @Override
+              protected void handleOnResume() {
+                  super.handleOnResume();
+                  applyFullscreen();
               }
 
-              @PluginMethod
-              public void fullscreen(PluginCall call) {
+              private void applyFullscreen() {
                   try {
                       android.app.Activity act = getActivity();
                       if (act != null && act.getWindow() != null) {
                           Window w = act.getWindow();
-                          // Draw into the display cutout (notch) instead of letterboxing it.
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                               WindowManager.LayoutParams lp = w.getAttributes();
                               lp.layoutInDisplayCutoutMode =
                                       WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                               w.setAttributes(lp);
                           }
-                          // Transparent system bars (no coloured band behind them),
-                          // then hide them with the insets controller.
                           w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                               w.setStatusBarColor(Color.TRANSPARENT);
@@ -197,6 +182,28 @@ jobs:
                       }
                   } catch (Exception ignored) {
                   }
+              }
+
+              @PluginMethod
+              public void check(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  ret.put("granted", isGranted());
+                  try {
+                      int resId = getContext().getResources().getIdentifier("status_bar_height", "dimen", "android");
+                      float dp = 0f;
+                      if (resId > 0) {
+                          dp = getContext().getResources().getDimensionPixelSize(resId)
+                                  / getContext().getResources().getDisplayMetrics().density;
+                      }
+                      ret.put("statusBarHeightDp", dp);
+                  } catch (Exception ignored) {
+                  }
+                  call.resolve(ret);
+              }
+
+              @PluginMethod
+              public void fullscreen(PluginCall call) {
+                  applyFullscreen();
                   call.resolve();
               }
 
