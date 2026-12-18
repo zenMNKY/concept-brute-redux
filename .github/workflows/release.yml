@@ -157,14 +157,27 @@ jobs:
                   try {
                       android.app.Activity act = getActivity();
                       if (act != null && act.getWindow() != null) {
+                          android.view.Window w = act.getWindow();
+                          // Draw behind the status bar / notch: no reserved band at the top.
+                          w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                              android.view.WindowInsetsController c = act.getWindow().getInsetsController();
+                              w.setDecorFitsSystemWindows(false);
+                              android.view.WindowInsetsController c = w.getInsetsController();
                               if (c != null) {
                                   c.hide(android.view.WindowInsets.Type.statusBars()
                                           | android.view.WindowInsets.Type.navigationBars());
                                   c.setSystemBarsBehavior(
                                           android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                               }
+                          } else {
+                              w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                                      WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                          }
+                      }
+                  } catch (Exception ignored) {
+                  }
+                  call.resolve();
+              }
                           } else {
                               act.getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                                       WindowManager.LayoutParams.FLAG_FULLSCREEN);
