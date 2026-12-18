@@ -163,7 +163,6 @@ jobs:
                       android.app.Activity act = getActivity();
                       if (act != null && act.getWindow() != null) {
                           Window w = act.getWindow();
-                          View decor = w.getDecorView();
                           // Draw into the display cutout (notch) instead of letterboxing it.
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                               WindowManager.LayoutParams lp = w.getAttributes();
@@ -171,21 +170,13 @@ jobs:
                                       WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                               w.setAttributes(lp);
                           }
-                          // Transparent system bars (no grey band behind them).
+                          // Transparent system bars (no coloured band behind them),
+                          // then hide them with the insets controller.
                           w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                               w.setStatusBarColor(Color.TRANSPARENT);
                               w.setNavigationBarColor(Color.TRANSPARENT);
                           }
-                          // Lay out under the system bars and hide them (sticky immersive).
-                          decor.setSystemUiVisibility(
-                                  View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                          | View.SYSTEM_UI_FLAG_FULLSCREEN
-                                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                          | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-                          // Modern controller for API 30+.
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                               WindowInsetsController c = w.getInsetsController();
                               if (c != null) {
@@ -193,6 +184,15 @@ jobs:
                                   c.setSystemBarsBehavior(
                                           WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                               }
+                          } else {
+                              View decor = w.getDecorView();
+                              decor.setSystemUiVisibility(
+                                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                              | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                              | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                              | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
                           }
                       }
                   } catch (Exception ignored) {
