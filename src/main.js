@@ -45,7 +45,7 @@ import { LazyMouseUi } from './lazyMouseUi.js';
 import { TipScriptEngine } from './tipScriptEngine.js';
 import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
-import { quickExport, exportPsd } from './exportManager.js';
+import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
 
@@ -1441,6 +1441,9 @@ class App {
         this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'BOOT', status: 'INITIALIZING UI & HOTKEYS...', pct: 2.0 });
         this._setupUI();
         this._setupHotkeys();
+        applyAndroidFullscreen();
+        window.addEventListener('focus', () => applyAndroidFullscreen());
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) applyAndroidFullscreen(); });
 
         // 2. STORAGE & COMPARTMENTS SECONDO (Single IndexedDB open, zero artificial sleep)
         this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'STORAGE', status: 'OPENING PROJECT STORAGE & BRUSH TIPS...', pct: 4.5 });
@@ -3459,7 +3462,7 @@ class App {
       }
       out[id] = s;
     });
-    try { this.storage?.saveUiState('window_states', out); } catch (_) {}
+    try { this.storage?.saveUiState('window_states', out, true); } catch (_) {}
     try { prefsSet('window_states', JSON.stringify(out)); } catch (_) {}
   }
 
@@ -3497,6 +3500,12 @@ class App {
           if (b) b.textContent = s.subCollapsed ? '+' : '_';
         }
       });
+    } else {
+      // First launch (no remembered states): don't open all windows.
+      // Side-toolbar windows start hidden; open them from the toolbar.
+      ['panel-color', 'panel-images', 'panel-brush-tips', 'panel-layers'].forEach((id) => {
+        document.getElementById(id)?.classList.add('hidden');
+      });
     }
     // Re-sync side-toolbar / settings button highlights with restored visibility.
     [
@@ -3516,6 +3525,7 @@ class App {
       settingsBtn.classList.toggle('active-tool', !settingsPanel.classList.contains('hidden'));
     }
     this._windowStatesReady = true;
+    this._saveWindowStates();
   }
 
   _observeWindowStates() {

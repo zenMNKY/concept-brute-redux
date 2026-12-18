@@ -66,6 +66,22 @@ async function getFilesystemModule() {
   }
 }
 
+// Android fullscreen: hide the status bar and navigation (bottom) bars,
+// and reserve a permanent top inset the size of the status bar (notch
+// space) that does NOT scale with the interface-scale zoom. The inset is
+// exposed as the --top-inset CSS variable (dp -> CSS px from the native side).
+export async function applyAndroidFullscreen() {
+  if (!Capacitor.isNativePlatform || !Capacitor.isNativePlatform()) return;
+  try {
+    const st = await AllFilesAccess.check();
+    const dp = st && Number(st.statusBarHeightDp);
+    if (dp > 0) {
+      document.documentElement.style.setProperty('--top-inset', `${dp}px`);
+    }
+    await AllFilesAccess.fullscreen();
+  } catch (_) {}
+}
+
 // Ask the OS for "All files access" (needed on Android 11+ to write into the
 // shared Pictures / Documents folders). Returns true when access is granted.
 export async function ensureAllFilesAccess(app) {

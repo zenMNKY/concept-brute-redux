@@ -8443,3 +8443,11 @@ select {
     margin-top: 4px;
     overflow: hidden;
 }
+
+/* ===== Side toolbar scales with interface scale (like top toolbar) ===== */
+#side-toolbar { zoom: var(--ui-scale, 1); }
+
+/* Permanent notch/status-bar space at the very top (Android fullscreen:
+   status/nav bars hidden natively; this inset is NOT interface-scaled). */
+:root { --top-inset: env(safe-area-inset-top, 0px); }
+#app { padding-top: var(--top-inset); box-sizing: border-box; }
