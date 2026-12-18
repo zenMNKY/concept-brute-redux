@@ -76,10 +76,11 @@ export async function applyAndroidFullscreen() {
     const st = await AllFilesAccess.check();
     const dp = st && Number(st.statusBarHeightDp);
     if (dp > 0) {
-      // Leave only the status-bar-height space at the top. The raw dimen
+      // Leave only a small status-bar-height space at the top. The raw dimen
       // plus the top toolbar's own top padding overshoots it (measured on
-      // device: status bar 104px vs 116px band), so scale to 90%.
-      document.documentElement.style.setProperty('--top-inset', `${Math.round(dp * 0.9)}px`);
+      // device: status bar 104px vs 116px band), so scale to 90%; then
+      // reduced by a further 60% on request (0.9 * 0.4 = 0.36).
+      document.documentElement.style.setProperty('--top-inset', `${Math.round(dp * 0.36)}px`);
     }
     await AllFilesAccess.fullscreen();
   } catch (_) {}
