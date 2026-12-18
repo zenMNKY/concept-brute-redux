@@ -72,17 +72,15 @@ async function getFilesystemModule() {
 // exposed as the --top-inset CSS variable (dp -> CSS px from the native side).
 export async function applyAndroidFullscreen() {
   if (!Capacitor.isNativePlatform || !Capacitor.isNativePlatform()) return;
+  // Call fullscreen independently of the check() call, so a check failure
+  // can never prevent fullscreen from being applied.
+  try { await AllFilesAccess.fullscreen(); } catch (_) {}
   try {
     const st = await AllFilesAccess.check();
-    const dp = st && Number(st.statusBarHeightDp);
-    if (dp > 0) {
-      // Leave only a small status-bar-height space at the top. The raw dimen
-      // plus the top toolbar's own top padding overshoots it (measured on
-      // device: status bar 104px vs 116px band), so scale to 90%; then
-      // VARIANT (no-top-band): band completely removed (0px).
+    if (st && st.statusBarHeightDp !== undefined) {
+      // Variant B: no top band - let the toolbar reach the very top.
       document.documentElement.style.setProperty('--top-inset', '0px');
     }
-    await AllFilesAccess.fullscreen();
   } catch (_) {}
 }
 

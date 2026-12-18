@@ -1442,6 +1442,9 @@ class App {
         this._setupUI();
         this._setupHotkeys();
         applyAndroidFullscreen();
+        // Re-apply a few times shortly after start (the window may not be
+        // ready on the very first call).
+        [300, 900, 1800].forEach((ms) => setTimeout(() => applyAndroidFullscreen(), ms));
         window.addEventListener('focus', () => applyAndroidFullscreen());
         document.addEventListener('visibilitychange', () => { if (!document.hidden) applyAndroidFullscreen(); });
         // Swipe-revealed system bars (transient) hide again as soon as the
