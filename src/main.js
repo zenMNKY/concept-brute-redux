@@ -6211,7 +6211,7 @@ class App {
   }
 
   _showSaved(source = 'auto') {
-      this._showToolbarToast?.(source === 'file' ? 'File saved' : 'Auto saved successfully');
+      this._showToolbarToast?.(source === 'file' ? 'File saved' : 'Auto-saved');
       const el = document.getElementById('save-status');
       if (!el) return;
       el.classList.remove('hidden');

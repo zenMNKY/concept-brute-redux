@@ -336,7 +336,7 @@ export async function quickExport(app) {
   app._status?.(`EXPORTING ${filename}...`);
   app._showToolbarToast?.(`EXPORTING ${filename}...`);
   const res = await saveFileToDevice(app, { filename, dataBase64, mime }, { kind: 'picture' });
-  app._showToolbarToast?.(res.native && !res.needsAccess ? `SAVED TO ${res.path}` : (res.needsAccess ? 'SAVED (APP STORAGE) - GRANT ALL FILES ACCESS' : `DOWNLOADED ${filename}`));
+  app._showToolbarToast?.('File saved');
   if (res.native && !res.needsAccess) app._status?.(`SAVED TO ${res.path}`);
   else if (res.needsAccess) app._status?.(`SAVED (APP STORAGE) - GRANT "ALL FILES ACCESS" FOR PICTURES/BRUTE`);
   else app._status?.(`DOWNLOADED ${filename}`);
@@ -397,7 +397,7 @@ export async function exportPsd(app) {
     dataBase64,
     mime: 'image/vnd.adobe.photoshop',
   }, { kind: 'document' });
-  app._showToolbarToast?.(res.native && !res.needsAccess ? `PSD SAVED TO ${res.path}` : (res.needsAccess ? 'PSD SAVED (APP STORAGE) - GRANT ALL FILES ACCESS' : `DOWNLOADED ${filename}`));
+  app._showToolbarToast?.('File saved');
   if (res.native && !res.needsAccess) app._status?.(`PSD SAVED TO ${res.path}`);
   else if (res.needsAccess) app._status?.('PSD SAVED (APP STORAGE) - GRANT "ALL FILES ACCESS"');
   else app._status?.(`DOWNLOADED ${filename}`);

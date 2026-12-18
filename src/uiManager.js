@@ -95,12 +95,12 @@ export function setupUI(app) {
         defBtn.type = 'button';
         defBtn.className = 'brute-save-menu-btn';
         defBtn.textContent = `SAVE ${ofmt === 'jpeg' ? 'JPEG' : 'PNG'}`;
-        defBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app.quickExport(); };
+        defBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app._showToolbarToast?.('File saved'); app.quickExport(); };
         const psdBtn = document.createElement('button');
         psdBtn.type = 'button';
         psdBtn.className = 'brute-save-menu-btn is-alt';
         psdBtn.textContent = 'SAVE AS PSD';
-        psdBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app.exportPsd(); };
+        psdBtn.onclick = (e) => { e.stopPropagation(); menu.remove(); app._showToolbarToast?.('File saved'); app.exportPsd(); };
         menu.append(defBtn, psdBtn);
         document.body.appendChild(menu);
         const r = anchor.getBoundingClientRect();
