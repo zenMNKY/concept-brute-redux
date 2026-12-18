@@ -8453,7 +8453,7 @@ select {
 #app { padding-top: var(--top-inset); box-sizing: border-box; }
 
 /* Gap of two tool buttons after the first tools (leaves room for the notch) */
-.tool-spacer { flex: 0 0 28px; height: 24px; }
+.tool-spacer { flex: 0 0 42px; height: 24px; }
 
 /* Temporary popup shown just below the three toolbars (quick export / save) */
 .brute-toast {

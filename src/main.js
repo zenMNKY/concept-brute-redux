@@ -6210,7 +6210,8 @@ class App {
     await saveProject(this, force, targetProjectId);
   }
 
-  _showSaved() {
+  _showSaved(source = 'auto') {
+      this._showToolbarToast?.(source === 'file' ? 'File saved' : 'Auto saved successfully');
       const el = document.getElementById('save-status');
       if (!el) return;
       el.classList.remove('hidden');

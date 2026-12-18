@@ -2242,7 +2242,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
     const preDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasPendingTimelapse || sumiHasCpuDirty || sumiHasDirtyPores;
     if (!preDirty && !force) {
         app._status('SAVED');
-        app._showSaved();
+        app._showSaved(force ? 'file' : 'auto');
         return;
     }
 
@@ -2320,7 +2320,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         const isDirty = (engine.dirtyChunks && engine.dirtyChunks.size > 0) || engine.refsDirty || engine.layerOrderDirty || engine.layerSettingsDirty || hasPendingTimelapse || sumiPoresDirtyNow;
         if (!isDirty && !force) {
             app._status('SAVED');
-            app._showSaved();
+            app._showSaved(force ? 'file' : 'auto');
             return;
         }
 
@@ -2428,7 +2428,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                 app.flushRuntimeResources?.({ reason: 'save', compactRedo: !!force });
             }
             app._status('SAVED');
-            app._showSaved();
+            app._showSaved(force ? 'file' : 'auto');
             return;
         }
 
@@ -2611,7 +2611,7 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         }
 
         app._status('SAVED');
-        app._showSaved();
+        app._showSaved(force ? 'file' : 'auto');
         if (engine.dirtyChunks && engine.dirtyChunks.size > 0 && app.autosaveEnabled) {
             app._triggerAutoSave();
         }
