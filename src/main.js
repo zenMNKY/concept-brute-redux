@@ -4174,8 +4174,8 @@ class App {
       if (hit('view_rotate_step')) {
         if (e.repeat) return;
         e.preventDefault();
-        if (typeof this.engine.rotateCanvasBy === 'function') this.engine.rotateCanvasBy(Math.PI / 12);
-        this._updateZoomUI?.();
+        // Toggle sticky rotate-canvas mode (same state as tapping the centre ring).
+        this._toggleCenterRingRotate();
         return;
       }
 
