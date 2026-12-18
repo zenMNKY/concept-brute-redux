@@ -97,36 +97,16 @@ export function setupUI(app) {
     document.getElementById('btn-redo').onclick = () => app.engine.redo();
     const btnClear = document.getElementById('btn-clear');
     if (btnClear) {
-        btnClear.dataset.state = 'idle';
+        // One-click clear (no confirmation step).
         btnClear.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            
-            if (btnClear.dataset.state === 'idle') {
-                btnClear.dataset.state = 'confirm';
-                btnClear.innerText = 'REALLY?';
-                btnClear.style.backgroundColor = '#ff0000';
-                btnClear.style.color = 'white';
-                
-                setTimeout(() => {
-                    if (btnClear.dataset.state === 'confirm') {
-                        btnClear.dataset.state = 'idle';
-                        btnClear.innerText = 'Clear';
-                        btnClear.style.backgroundColor = '';
-                        btnClear.style.color = '';
-                    }
-                }, 3000);
-            } else {
-                app.engine.clear();
-                app._status('CANVAS PURGED');
-                btnClear.dataset.state = 'idle';
-                btnClear.innerText = 'PURGED!';
-                setTimeout(() => {
-                    btnClear.innerText = 'Clear';
-                    btnClear.style.backgroundColor = '';
-                    btnClear.style.color = '';
-                }, 1000);
-            }
+            app.engine.clear();
+            app._status('CANVAS PURGED');
+            btnClear.innerText = 'PURGED!';
+            setTimeout(() => {
+                btnClear.innerText = 'Clear';
+            }, 1000);
         });
     }
 
@@ -321,7 +301,7 @@ export function setupUI(app) {
     // Theme picker (Settings -> GENERAL -> THEME)
     const themeRadios = document.querySelectorAll('input[name="brute-theme"]');
     const applyTheme = (value) => {
-        const v = ['light', 'default', 'grey', 'darkgrey', 'morandi'].includes(value) ? value : 'default';
+        const v = ['light', 'default', 'grey', 'morandi'].includes(value) ? value : 'default';
         document.documentElement.dataset.theme = v;
         try { localStorage.setItem('brute_theme', v); } catch (_) {}
         try { prefsSet('brute_theme', v); } catch (_) {}

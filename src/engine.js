@@ -6492,6 +6492,31 @@ export class Engine {
       const top = LAYERS_COUNT - 1;
       if (top <= bottom) return false;
 
+      // Only visible layers take part in a merge: hidden layers are
+      // neither composited into the bottom layer nor cleared.
+      const visibleSources = [];
+      for (let l = bottom + 1; l <= top; l++) {
+          const ls = this.layerSettings?.[l];
+          if (ls && ls.visible === false) continue;
+          visibleSources.push(l);
+      }
+      const bottomSettings = this.layerSettings?.[bottom];
+      if (bottomSettings && bottomSettings.visible === false) {
+          this._status('BOTTOM LAYER HIDDEN - MERGE SKIPPED');
+          return false;
+      }
+      let anyPixels = false;
+      this.chunks.forEach((chunk) => {
+          if (anyPixels) return;
+          for (const l of visibleSources) {
+              if (chunk.canvases?.[l] && !(chunk.isEmpty && chunk.isEmpty[l])) { anyPixels = true; break; }
+          }
+      });
+      if (!visibleSources.length || !anyPixels) {
+          this._status('NO VISIBLE LAYERS TO MERGE');
+          return false;
+      }
+
       // Snapshot every paint layer for undo (custom 'merge_layers' action,
       // handled in engine/history.js undo/redo).
       const mergeBefore = new Map();
@@ -6514,9 +6539,8 @@ export class Engine {
           const destCtx = chunk.ctxs?.[bottom];
           if (!destCtx) return;
           // Composite visible upper paint layers onto the bottom paint layer
-          for (let l = bottom + 1; l <= top; l++) {
+          for (const l of visibleSources) {
               const ls = this.layerSettings?.[l];
-              if (ls && ls.visible === false) continue;
               if (!chunk.canvases?.[l] || chunk.isEmpty?.[l]) continue;
               destCtx.save();
               destCtx.globalAlpha = (ls && ls.opacity !== undefined) ? ls.opacity : 1;
@@ -6525,9 +6549,8 @@ export class Engine {
               mergedAny = true;
           }
           // Clear the merged-away (visible) source layers
-          for (let l = bottom + 1; l <= top; l++) {
+          for (const l of visibleSources) {
               const ls = this.layerSettings?.[l];
-              if (ls && ls.visible === false) continue;
               if (!chunk.ctxs?.[l]) continue;
               chunk.ctxs[l].clearRect(0, 0, chunk.width, chunk.height);
               if (chunk.isEmpty) chunk.isEmpty[l] = true;

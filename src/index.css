@@ -8387,7 +8387,7 @@ select {
 
 /* ===== THEMES (Settings -> GENERAL -> THEME) ===== */
 /* Order: LIGHT (Reverie Paint light) / DEFAULT (current) / GREY (Krita
-   Neutral) / DARK GREY (Krita Dark) / MORANDI (Reverie Paint Morandi). */
+   Neutral) / MORANDI (Reverie Paint Morandi). */
 :root[data-theme="light"] {
     --win-bg: #f7f7f9;
     --win-bg-hover: #eaeaee;
@@ -8404,14 +8404,7 @@ select {
     --win-fg-dim: #3d3d3d;
     --win-border: #6e6e6e;
 }
-:root[data-theme="darkgrey"] {
-    --win-bg: #383838;
-    --win-bg-hover: #454545;
-    --win-chrome: #474747;
-    --win-fg: #c8c8c8;
-    --win-fg-dim: #9ca2ae;
-    --win-border: #4b4b4b;
-}
+
 :root[data-theme="morandi"] {
     --win-bg: #1e1e22;
     --win-bg-hover: #2a2a2e;
