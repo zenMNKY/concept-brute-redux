@@ -1,6 +1,8 @@
 import { LAYERS_COUNT, SECTOR_SIZE, TOOLS } from './constants.js';
 import { isCanvasEmpty, isMobileDevice } from './colorUtils.js';
 import { SURFACE_PRESETS } from './engine/canvasSurfaceGpu.js';
+import { Capacitor } from '@capacitor/core';
+import { saveFileToDevice } from './exportManager.js';
 
 function yieldSaveSlice(shouldAbort = null) {
   return new Promise((resolve) => {
@@ -2125,17 +2127,45 @@ export async function exportProjectFile(app) {
         refs,
         chunks
     };
-    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
     const safeName = String(data.name).replace(/[^\w\- ]+/g, '').trim() || 'BRUTE-PROJECT';
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeName}.brute.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    app._status?.('PROJECT FILE EXPORTED');
+    const filename = `${safeName}.brute.json`;
+    const jsonText = JSON.stringify(data);
+    let savedNative = false;
+    if (Capacitor.isNativePlatform && Capacitor.isNativePlatform()) {
+        // Android: save into the Brute folder in Documents (created on demand).
+        try {
+            const bytes = new TextEncoder().encode(jsonText);
+            let binary = '';
+            const CH = 0x8000;
+            for (let i = 0; i < bytes.length; i += CH) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+            }
+            const res = await saveFileToDevice(app, {
+                filename,
+                dataBase64: btoa(binary),
+                mime: 'application/json',
+            }, { kind: 'document' });
+            if (res && res.native) {
+                savedNative = true;
+                app._status?.(`PROJECT FILE EXPORTED TO ${res.path}`);
+            }
+        } catch (err) {
+            console.warn('[EXPORT] native project save failed, falling back to download', err);
+        }
+    }
+    if (!savedNative) {
+        // Web/desktop fallback: plain browser download.
+        const blob = new Blob([jsonText], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        app._status?.('PROJECT FILE EXPORTED');
+    }
     app._showToolbarToast?.('PROJECT FILE EXPORTED');
     return data;
 }
