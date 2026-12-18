@@ -2161,6 +2161,25 @@ export class Engine {
     }, { passive: false });
   }
 
+  // Reset canvas rotation to 0 while keeping the world point that is at the
+  // centre of the screen pinned to that centre (no visible shift).
+  resetRotation() {
+    if (this.rotation === 0) { this.refresh(); return true; }
+    const rect = this.getContainerRect();
+    const cx = Math.floor(rect.width / 2);
+    const cy = Math.floor(rect.height / 2);
+    const worldCenter = this._screenToWorld(cx, cy);
+    const before = this._worldToScreen(worldCenter.wx, worldCenter.wy);
+    this.rotation = 0;
+    this.refresh();
+    const after = this._worldToScreen(worldCenter.wx, worldCenter.wy);
+    this.pan.x += before.x - after.x;
+    this.pan.y += before.y - after.y;
+    this.refresh();
+    this.saveViewport();
+    return true;
+  }
+
   toggleMirror() {
     const rect = this.getContainerRect();
     const cx = Math.floor(rect.width / 2);

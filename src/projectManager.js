@@ -2136,6 +2136,7 @@ export async function exportProjectFile(app) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     app._status?.('PROJECT FILE EXPORTED');
+    app._showToolbarToast?.('PROJECT FILE EXPORTED');
     return data;
 }
 

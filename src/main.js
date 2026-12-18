@@ -3559,6 +3559,22 @@ class App {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this._saveWindowStates(); });
   }
 
+  _showToolbarToast(text) {
+    const container = document.getElementById('canvas-container');
+    if (!container || !text) return;
+    let el = document.getElementById('brute-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'brute-toast';
+      el.className = 'brute-toast';
+      container.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
   _saveWindowPositions() {
       this.storage?.saveUiState('window_positions', this.windowPositions);
       // Mirror to Preferences (Android Auto Backup survives reinstalls)

@@ -113,10 +113,15 @@ jobs:
           package com.conceptbrute.app;
 
           import android.content.Intent;
+          import android.graphics.Color;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Environment;
           import android.provider.Settings;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
           import android.view.WindowManager;
 
           import com.getcapacitor.JSObject;
@@ -157,21 +162,37 @@ jobs:
                   try {
                       android.app.Activity act = getActivity();
                       if (act != null && act.getWindow() != null) {
-                          android.view.Window w = act.getWindow();
-                          // Draw behind the status bar / notch: no reserved band at the top.
-                          w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+                          Window w = act.getWindow();
+                          // Draw into the display cutout (notch) instead of letterboxing it.
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                              WindowManager.LayoutParams lp = w.getAttributes();
+                              lp.layoutInDisplayCutoutMode =
+                                      WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                              w.setAttributes(lp);
+                          }
+                          // Transparent system bars so no grey band shows behind them.
+                          w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                              w.setStatusBarColor(Color.TRANSPARENT);
+                              w.setNavigationBarColor(Color.TRANSPARENT);
+                          }
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                               w.setDecorFitsSystemWindows(false);
-                              android.view.WindowInsetsController c = w.getInsetsController();
+                              WindowInsetsController c = w.getInsetsController();
                               if (c != null) {
-                                  c.hide(android.view.WindowInsets.Type.statusBars()
-                                          | android.view.WindowInsets.Type.navigationBars());
+                                  c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                                   c.setSystemBarsBehavior(
-                                          android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                                          WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                               }
                           } else {
-                              w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                                      WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                              View decor = w.getDecorView();
+                              decor.setSystemUiVisibility(
+                                      View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                              | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                              | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                              | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
                           }
                       }
                   } catch (Exception ignored) {
@@ -206,6 +227,7 @@ jobs:
                   call.resolve(ret);
               }
           }
+
           JAVA
           python3 - <<'PY'
           import json

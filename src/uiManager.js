@@ -1578,8 +1578,8 @@ export function setupUI(app) {
     if (btnZoomRot) {
         btnZoomRot.onclick = () => {
             if (!app.engine) return;
-            app.engine.rotation = 0;
-            app.engine.refresh?.();
+            if (typeof app.engine.resetRotation === 'function') app.engine.resetRotation();
+            else { app.engine.rotation = 0; app.engine.refresh?.(); }
             app._updateZoomUI?.();
         };
     }
@@ -1590,8 +1590,8 @@ export function setupUI(app) {
         btnSideRot.onclick = (e) => {
             e.stopPropagation();
             if (!app.engine) return;
-            app.engine.rotation = 0;
-            app.engine.refresh?.();
+            if (typeof app.engine.resetRotation === 'function') app.engine.resetRotation();
+            else { app.engine.rotation = 0; app.engine.refresh?.(); }
             app._updateZoomUI?.();
             app._status?.('ROTATION RESET');
         };

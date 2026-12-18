@@ -8451,3 +8451,31 @@ select {
    status/nav bars hidden natively; this inset is NOT interface-scaled). */
 :root { --top-inset: env(safe-area-inset-top, 0px); }
 #app { padding-top: var(--top-inset); box-sizing: border-box; }
+
+/* Gap of two tool buttons after the first tools (leaves room for the notch) */
+.tool-spacer { flex: 0 0 56px; height: 24px; }
+
+/* Temporary popup shown just below the three toolbars (quick export / save) */
+.brute-toast {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    z-index: 9000;
+    background: rgba(18, 18, 20, 0.94);
+    color: #ffffff;
+    border: 2px solid var(--win-border, #5a5a5a);
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    padding: 6px 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.brute-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
