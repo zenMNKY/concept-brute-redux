@@ -7,6 +7,7 @@
     <title>Brute</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><rect x='20' y='20' width='60' height='60' fill='white'/></svg>">
     <link rel="stylesheet" href="./src/index.css">
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem('brute_theme')||'default';}catch(e){}</script>
   </head>
   <body>
     <div id="app">
@@ -260,7 +261,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
         </button>
           <button id="btn-side-rot-reset" type="button" class="tool-btn" title="Reset Rotation" aria-label="Reset canvas rotation"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><text x="12" y="16" font-size="9" font-weight="900" text-anchor="middle" fill="currentColor" stroke="none">R</text></svg></button>
-          <button id="btn-side-fit" type="button" class="tool-btn" title="Fit to View" aria-label="Fit canvas to view"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><text x="12" y="16" font-size="10" font-weight="900" text-anchor="middle" fill="currentColor" stroke="none">F</text></svg></button>
+          <button id="btn-side-fit" type="button" class="tool-btn" title="Fit to View" aria-label="Fit canvas to view"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><rect x="9" y="9" width="6" height="6"/></svg></button>
           <button id="btn-settings" title="Settings" class="tool-btn with-shadow">
                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
@@ -347,6 +348,7 @@
                            <div class="sv-cursor"></div>
                         </div>
                         <input type="range" id="hue-slider" min="0" max="360" value="0">
+                        <div class="cube-hue-separator"></div>
                     </div>
                     <div id="oklch-picker-wrap" class="hidden">
                         <canvas id="oklch-2d-canvas" width="360" height="300"></canvas>
@@ -355,6 +357,8 @@
                         </div>
                     </div>
                 </div>
+                <div id="color-history-row-cube-1" class="color-history-row-cube" title="Colour history — tap a swatch to reuse"></div>
+                <div id="color-history-row-cube-2" class="color-history-row-cube" title="Colour history — tap a swatch to reuse"></div>
           </div>
         </div>
 
@@ -393,12 +397,7 @@
             </div>
           </div>
           <div class="panel-content ref-panel-content">
-            <div class="ref-top-actions">
-              <div class="history-group" >
-                        <button id="btn-fullscreen" class="brutal-btn">Full</button>
-                      </div>
-            </div>
-            <!-- PERSISTENT PINNED CAMERA GUIDELINES LAYER (NOT SCROLLED) -->
+<!-- PERSISTENT PINNED CAMERA GUIDELINES LAYER (NOT SCROLLED) -->
 <div class="ref-bw-row">
               <button id="btn-canvas-bw-toggle" type="button" class="layer-drawer-toggle-btn ref-bw-btn" title="Non-destructive full-canvas grayscale value check">CANVAS B&amp;W</button>
             </div>
@@ -942,6 +941,16 @@
           <div class="panel-content settings-main" style="flex-grow: 1; overflow-y: auto;">
              <!-- GENERAL TAB -->
               <div id="tab-general" class="tab-pane active">
+                  <div class="settings-group">
+                     <label class="settings-label">THEME</label>
+                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;">
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-theme" value="light"> LIGHT</label>
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-theme" value="default"> DEFAULT</label>
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-theme" value="grey"> GREY</label>
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-theme" value="darkgrey"> DARK GREY</label>
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 900; cursor: pointer;"><input type="radio" name="brute-theme" value="morandi"> MORANDI</label>
+                     </div>
+                  </div>
                   <div class="settings-group">
                      <label class="settings-label">CANVAS BACKGROUND</label>
                      <input type="color" id="settings-bg-color" value="#ffffff" class="settings-input-color">

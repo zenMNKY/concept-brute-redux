@@ -1449,9 +1449,11 @@ class App {
             this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'STORAGE', status: 'RESTORING PANELS & PREFERENCES...', pct: 6.5 });
             await Promise.all([
                 this._loadWindowPositions(),
+                this._loadWindowStates(),
                 this._restoreUiTogglesAndCategories()
             ]);
             this._restoreWindowPositions();
+            this._restoreWindowStates();
 
             this._updateLoadingScreenUI({ step: 0, total: 10, tool: 'PROJECT', status: 'INITIALIZING PROJECT & PALETTE...', pct: 8.5 });
             await this.initProjectSystem();
@@ -1460,6 +1462,7 @@ class App {
         } catch (e) {
             console.error("Storage init failed", e);
             this._status('STORAGE ERROR');
+            this._windowStatesReady = true;
         }
 
         await this.tipManager.ready;
@@ -2582,6 +2585,7 @@ class App {
     this.keybindsUI?.init();
     this.syncCanvasMixMode();
     this._renderColorHistory();
+    this._observeWindowStates();
   }
 
   quickExport() {
@@ -3430,6 +3434,110 @@ class App {
     this.setTool(this.activeTool, true);
   }
 
+  _windowStateIds() {
+    return [
+      'panel-color', 'panel-color-cube', 'panel-images', 'panel-brush-tips',
+      'panel-layers', 'panel-swatches', 'panel-settings', 'panel-advanced-brush',
+      'panel-recording', 'panel-lazy-mouse', 'panel-fluid', 'panel-sumi',
+      'panel-selection', 'panel-perf-monitor'
+    ];
+  }
+
+  _saveWindowStates() {
+    if (!this._windowStatesReady) return;
+    const out = {};
+    this._windowStateIds().forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const s = {
+        hidden: el.classList.contains('hidden'),
+        minimized: el.classList.contains('panel-minimized'),
+      };
+      if (id === 'panel-selection') {
+        const c = document.getElementById('selection-content');
+        if (c) s.subCollapsed = c.classList.contains('panel-subtools-collapsed');
+      }
+      out[id] = s;
+    });
+    try { this.storage?.saveUiState('window_states', out); } catch (_) {}
+    try { prefsSet('window_states', JSON.stringify(out)); } catch (_) {}
+  }
+
+  async _loadWindowStates() {
+    try {
+      let saved = await this.storage.loadUiState('window_states');
+      if (!saved) {
+        const raw = await prefsGet('window_states');
+        if (raw) { try { saved = JSON.parse(raw); } catch (_) {} }
+      }
+      if (saved && typeof saved === 'object') this._savedWindowStates = saved;
+    } catch (_) {}
+  }
+
+  _restoreWindowStates() {
+    const saved = this._savedWindowStates;
+    if (saved && typeof saved === 'object') {
+      this._windowStateIds().forEach((id) => {
+        const s = saved[id];
+        if (!s || typeof s !== 'object') return;
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('hidden', !!s.hidden);
+        const minimized = !!s.minimized;
+        el.classList.toggle('panel-minimized', minimized);
+        const mBtn = el.querySelector('.panel-minimize-btn');
+        if (mBtn) {
+          mBtn.innerText = minimized ? '+' : '_';
+          mBtn.title = minimized ? 'Expand window' : 'Minimize window';
+        }
+        if (id === 'panel-selection' && typeof s.subCollapsed === 'boolean') {
+          const c = document.getElementById('selection-content');
+          const b = document.getElementById('btn-selection-collapse');
+          if (c) c.classList.toggle('panel-subtools-collapsed', s.subCollapsed);
+          if (b) b.textContent = s.subCollapsed ? '+' : '_';
+        }
+      });
+    }
+    // Re-sync side-toolbar / settings button highlights with restored visibility.
+    [
+      ['btn-toggle-ref-window', 'panel-images'],
+      ['btn-toggle-brush-tips', 'panel-brush-tips'],
+      ['btn-toggle-layers-window', 'panel-layers'],
+      ['btn-toggle-swatches', 'panel-swatches'],
+      ['btn-toggle-color-window', 'panel-color'],
+    ].forEach(([btnId, panelId]) => {
+      const btn = document.getElementById(btnId);
+      const panel = document.getElementById(panelId);
+      if (btn && panel) btn.classList.toggle('active-tool', !panel.classList.contains('hidden'));
+    });
+    const settingsPanel = document.getElementById('panel-settings');
+    const settingsBtn = document.getElementById('btn-settings');
+    if (settingsBtn && settingsPanel) {
+      settingsBtn.classList.toggle('active-tool', !settingsPanel.classList.contains('hidden'));
+    }
+    this._windowStatesReady = true;
+  }
+
+  _observeWindowStates() {
+    if (this._windowStatesObserving) return;
+    this._windowStatesObserving = true;
+    let timer = null;
+    const schedule = () => {
+      if (!this._windowStatesReady) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => this._saveWindowStates(), 250);
+    };
+    this._windowStateIds().forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      new MutationObserver(schedule).observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    const selContent = document.getElementById('selection-content');
+    if (selContent) new MutationObserver(schedule).observe(selContent, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('beforeunload', () => this._saveWindowStates());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this._saveWindowStates(); });
+  }
+
   _saveWindowPositions() {
       this.storage?.saveUiState('window_positions', this.windowPositions);
       // Mirror to Preferences (Android Auto Backup survives reinstalls)
@@ -3593,6 +3701,8 @@ class App {
   resetUILayout() {
       this.windowPositions = {};
       this.storage?.deleteUiState('window_positions');
+      this.storage?.deleteUiState('window_states');
+      try { prefsSet('window_states', ''); } catch (_) {}
 
       const cssDefaultPanels = [
           'panel-color',
@@ -5916,15 +6026,14 @@ class App {
     this._renderColorHistory();
   }
 
-  _renderColorHistory() {
-    const row = document.getElementById('color-history-row');
-    if (!row) return;
+  _fillHistoryRow(row, startIdx) {
+    if (!row) return 0;
     const hist = this._colorHistory || [];
     const cell = 18; // 1x swatch size
     const gap = 2;
     const w = row.clientWidth || row.parentElement?.clientWidth || 180;
     const count = Math.max(1, Math.floor((w + gap) / (cell + gap)));
-    const items = hist.slice(0, count);
+    const items = hist.slice(startIdx, startIdx + count);
     row.innerHTML = '';
     items.forEach((hex) => {
       const b = document.createElement('button');
@@ -5935,6 +6044,13 @@ class App {
       b.onclick = (e) => { e.stopPropagation(); this.setColor(hex, { detachedFromAnchor: true }); };
       row.appendChild(b);
     });
+    return items.length;
+  }
+
+  _renderColorHistory() {
+    this._fillHistoryRow(document.getElementById('color-history-row'), 0);
+    const n1 = this._fillHistoryRow(document.getElementById('color-history-row-cube-1'), 0);
+    this._fillHistoryRow(document.getElementById('color-history-row-cube-2'), n1);
   }
 
   setColor(color, { skipSave = false, preserveHsv = false, deferUi = false, baseHex = null, detachedFromAnchor = null } = {}) {

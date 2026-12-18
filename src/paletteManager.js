@@ -1557,6 +1557,7 @@ export class PaletteStudio {
                     popup.dataset.positioned = '1';
                 }
             }
+            this.app._renderColorHistory?.();
             this.syncColorUI(this.getActivePickerHex(), {});
         }
     }

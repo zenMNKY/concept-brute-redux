@@ -8384,3 +8384,62 @@ select {
 
 /* Colour history cells: flat colour only (no UA button gradient) */
 .color-history-cell { background-image: none !important; }
+
+/* ===== THEMES (Settings -> GENERAL -> THEME) ===== */
+/* Order: LIGHT (Reverie Paint light) / DEFAULT (current) / GREY (Krita
+   Neutral) / DARK GREY (Krita Dark) / MORANDI (Reverie Paint Morandi). */
+:root[data-theme="light"] {
+    --win-bg: #f7f7f9;
+    --win-bg-hover: #eaeaee;
+    --win-chrome: #eaeaee;
+    --win-fg: #242426;
+    --win-fg-dim: #8a8a8e;
+    --win-border: #d8d8de;
+}
+:root[data-theme="grey"] {
+    --win-bg: #aaaaaa;
+    --win-bg-hover: #9a9a9a;
+    --win-chrome: #808080;
+    --win-fg: #1e1e1e;
+    --win-fg-dim: #3d3d3d;
+    --win-border: #6e6e6e;
+}
+:root[data-theme="darkgrey"] {
+    --win-bg: #383838;
+    --win-bg-hover: #454545;
+    --win-chrome: #474747;
+    --win-fg: #c8c8c8;
+    --win-fg-dim: #9ca2ae;
+    --win-border: #4b4b4b;
+}
+:root[data-theme="morandi"] {
+    --win-bg: #1e1e22;
+    --win-bg-hover: #2a2a2e;
+    --win-chrome: #141416;
+    --win-fg: #f5f5f7;
+    --win-fg-dim: #8e8e93;
+    --win-border: #3a3a42;
+}
+/* Morandi / Reverie accent (periwinkle #879ED1) on active controls */
+:root[data-theme="morandi"] .brutal-btn.active-btn,
+:root[data-theme="morandi"] .mini-btn.active-btn,
+:root[data-theme="light"] .brutal-btn.active-btn,
+:root[data-theme="light"] .mini-btn.active-btn {
+    background: #879ED1 !important;
+    color: #262d38 !important;
+    border-color: #879ED1 !important;
+}
+:root[data-theme="morandi"] #current-color-preview,
+:root[data-theme="light"] #current-color-preview { border-color: #879ED1; }
+
+/* Cube history rows + separator after the hue strip */
+.cube-hue-separator {
+    border-top: 2px solid var(--win-border, #5a5a5a);
+    margin-top: 6px;
+}
+.color-history-row-cube {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+    overflow: hidden;
+}

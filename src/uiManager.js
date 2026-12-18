@@ -156,13 +156,6 @@ export function setupUI(app) {
             }
         });
     }
-    document.getElementById('btn-fullscreen').onclick = () => {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen();
-        } else {
-            document.exitFullscreen();
-        }
-    };
 
     document.getElementById('btn-import').onclick = () => document.getElementById('file-import').click();
     document.getElementById('file-import').onchange = (e) => app._handleImport(e);
@@ -350,6 +343,24 @@ export function setupUI(app) {
     fmtRadios.forEach((r) => {
         r.checked = (r.value === currentFmt);
         r.onchange = () => { if (r.checked) setExportFormat(r.value); };
+    });
+
+    // Theme picker (Settings -> GENERAL -> THEME)
+    const themeRadios = document.querySelectorAll('input[name="brute-theme"]');
+    const applyTheme = (value) => {
+        const v = ['light', 'default', 'grey', 'darkgrey', 'morandi'].includes(value) ? value : 'default';
+        document.documentElement.dataset.theme = v;
+        try { localStorage.setItem('brute_theme', v); } catch (_) {}
+        try { prefsSet('brute_theme', v); } catch (_) {}
+        themeRadios.forEach((r) => { r.checked = (r.value === v); });
+        return v;
+    };
+    let initialTheme = 'default';
+    try { initialTheme = localStorage.getItem('brute_theme') || document.documentElement.dataset.theme || 'default'; } catch (_) {}
+    applyTheme(initialTheme);
+    prefsGet('brute_theme').then((v) => { if (v && v !== initialTheme) applyTheme(v); }).catch(() => {});
+    themeRadios.forEach((r) => {
+        r.onchange = () => { if (r.checked) applyTheme(r.value); };
     });
 
     const btnResetUi = document.getElementById('btn-reset-ui');
