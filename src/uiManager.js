@@ -2021,8 +2021,13 @@ export function setupUI(app) {
             app.engine.refresh?.();
             app._renderLayerStack?.();
             const gr = app.engine.gpuRenderer;
-            const diag = !gr?.blendProgram ? ' [PREVIEW OFF: SHADER]' : (gr._blendFboStatus && gr._blendFboStatus !== 0x8CD5 ? ` [PREVIEW FBO ${gr._blendFboStatus.toString(16)}]` : '');
-            app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}${next === 'normal' ? '' : diag}`);
+            app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}`);
+            if (next !== 'normal') {
+              setTimeout(() => {
+                const code = `BLEND ${next === 'color-dodge' ? 'D' : 'O'} P${gr?.blendProgram ? 1 : 0} A${gr?._lastBlendActive ? 1 : 0} F${gr?._blendFboStatus ? gr._blendFboStatus.toString(16).toUpperCase() : '-'} B${gr?.blendLocs?.u_backdrop ? 1 : 0}`;
+                app._showToolbarToast?.(code);
+              }, 600);
+            }
             app._triggerAutoSave?.();
         };
     }

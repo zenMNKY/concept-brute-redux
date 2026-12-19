@@ -815,11 +815,16 @@ export class GPURenderer {
       gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, targetW, targetH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     } else {
-      // Fallback: direct copy from the default framebuffer.
+      // Fallback: readPixels upload (works regardless of MSAA resolve).
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const need = targetW * targetH * 4;
+      if (!this._blendReadback || this._blendReadback.length !== need) {
+        this._blendReadback = new Uint8Array(need);
+      }
+      gl.readPixels(0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, targetW, targetH, 0);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
       gl.activeTexture(gl.TEXTURE0);
     }
     // Keep the backdrop bound on TEXTURE2 for the blend draws that follow
@@ -2765,6 +2770,8 @@ export class GPURenderer {
         : (layerSettings && layerSettings.blendMode === 'overlay') ? 1 : 0;
       const blendActive = layerBlendMode > 0 && !!this.blendProgram && !!this.blendLocs
         && !captureFloatingCache && !activeOverlay && !useCC;
+      this._lastBlendActive = blendActive;
+      this._lastBlendMode = layerBlendMode;
       if (blendActive) {
         this._captureBlendBackdrop(gl, targetW, targetH);
         gl.disable(gl.BLEND);
