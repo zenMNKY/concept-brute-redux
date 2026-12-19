@@ -8504,3 +8504,29 @@ select {
     background: rgba(150, 150, 150, 0.35);
     border-color: rgba(255, 255, 255, 0.65);
 }
+
+/* Layers header row: mode button + equal MERGE / CLEAR */
+.layer-merge-row #btn-layer-mode-cycle { flex: 0 0 30px; }
+.layer-merge-row #btn-merge-layers { flex: 1; }
+.layer-merge-row #btn-clear { flex: 1; }
+
+/* Blend-mode strip on the left edge of layer rows */
+.layer-btn { position: relative; }
+.layer-btn.mode-dodge::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: #F15B85;
+}
+.layer-btn.mode-overlay::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: #0071BD;
+}

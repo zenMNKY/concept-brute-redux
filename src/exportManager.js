@@ -267,6 +267,7 @@ function drawPaintLayer(app, ctx, layerIndex) {
   const layerBw = !!(ls && ls.bw);
   ctx.save();
   ctx.globalAlpha = layerOpacity;
+  ctx.globalCompositeOperation = (ls && ls.blendMode === 'color-dodge') ? 'color-dodge' : (ls && ls.blendMode === 'overlay') ? 'overlay' : 'source-over';
   if (layerBw && 'filter' in ctx) ctx.filter = 'grayscale(100%)';
   eng.chunks.forEach((chunk) => {
     if (chunk.isEmpty && chunk.isEmpty[layerIndex]) return;

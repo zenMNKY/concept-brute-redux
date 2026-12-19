@@ -1522,40 +1522,33 @@ export function setupUI(app) {
         app.engine.setZoom(prevZoom);
         app._updateZoomUI();
     };
-    document.getElementById('btn-zoom-fit').onclick = () => {
+    // Shared by the Layers-window ROT/FIT buttons and the vertical toolbar R/F.
+    const doResetRotation = () => {
+        if (!app.engine) return;
+        if (typeof app.engine.resetRotation === 'function') app.engine.resetRotation();
+        else { app.engine.rotation = 0; app.engine.refresh?.(); }
+        app._updateZoomUI?.();
+        app._status?.('ROTATION RESET');
+    };
+    const doFitView = () => {
+        if (!app.engine) return;
         app.engine.fitZoom();
-        app._updateZoomUI();
+        app._updateZoomUI?.();
     };
 
+    document.getElementById('btn-zoom-fit').onclick = () => doFitView();
+
     const btnZoomRot = document.getElementById('btn-zoom-rot');
-    if (btnZoomRot) {
-        btnZoomRot.onclick = () => {
-            if (!app.engine) return;
-            if (typeof app.engine.resetRotation === 'function') app.engine.resetRotation();
-            else { app.engine.rotation = 0; app.engine.refresh?.(); }
-            app._updateZoomUI?.();
-        };
-    }
+    if (btnZoomRot) btnZoomRot.onclick = () => doResetRotation();
 
     // Vertical toolbar: R = reset rotation, F = fit to view
     const btnSideRot = document.getElementById('btn-side-rot-reset');
     if (btnSideRot) {
-        btnSideRot.onclick = (e) => {
-            e.stopPropagation();
-            if (!app.engine) return;
-            if (typeof app.engine.resetRotation === 'function') app.engine.resetRotation();
-            else { app.engine.rotation = 0; app.engine.refresh?.(); }
-            app._updateZoomUI?.();
-            app._status?.('ROTATION RESET');
-        };
+        btnSideRot.onclick = (e) => { e.stopPropagation(); doResetRotation(); };
     }
     const btnSideFit = document.getElementById('btn-side-fit');
     if (btnSideFit) {
-        btnSideFit.onclick = (e) => {
-            e.stopPropagation();
-            app.engine.fitZoom();
-            app._updateZoomUI?.();
-        };
+        btnSideFit.onclick = (e) => { e.stopPropagation(); doFitView(); };
     }
 
     // Autosave inputs
@@ -2012,6 +2005,26 @@ export function setupUI(app) {
     }
 
     // Toggle Touch Shortcuts Panel
+    // Blend-mode cycle (left of MERGE): Normal -> Colour Dodge -> Overlay.
+    const btnModeCycle = document.getElementById('btn-layer-mode-cycle');
+    if (btnModeCycle) {
+        btnModeCycle.onclick = (e) => {
+            e.stopPropagation();
+            const i = app.engine?.activeLayer;
+            if (i === undefined || i <= 0 || !app.engine.layerSettings?.[i]) {
+                app._status?.('SELECT A PAINT LAYER');
+                return;
+            }
+            const cur = app.engine.layerSettings[i].blendMode;
+            const next = cur === 'color-dodge' ? 'overlay' : cur === 'overlay' ? 'normal' : 'color-dodge';
+            app.engine.layerSettings[i].blendMode = next;
+            app.engine.refresh?.();
+            app._renderLayerStack?.();
+            app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}`);
+            app._triggerAutoSave?.();
+        };
+    }
+
     const btnMergeLayers = document.getElementById('btn-merge-layers');
     if (btnMergeLayers) {
         btnMergeLayers.onclick = (e) => {
@@ -3239,6 +3252,8 @@ function renderLayerStack(app) {
 
         const ls = app.engine.layerSettings?.[i];
         const layerName = app.engine.getLayerName ? app.engine.getLayerName(i) : (i === 0 ? 'IMG REF' : `PAINT ${i}`);
+        if (ls && ls.blendMode === 'color-dodge') btn.classList.add('mode-dodge');
+        else if (ls && ls.blendMode === 'overlay') btn.classList.add('mode-overlay');
         const layerOpacityPct = ls && ls.opacity !== undefined ? Math.round(ls.opacity * 100) : 100;
         const layerBw = !!(ls && ls.bw);
 
@@ -3400,6 +3415,14 @@ function renderLayerStack(app) {
 
     bindLayerStackDrag(app, layerStack);
     app.syncLayerControlsUI?.();
+
+    // Blend-mode cycle button label follows the active layer.
+    const modeBtn = document.getElementById('btn-layer-mode-cycle');
+    if (modeBtn) {
+        const m = app.engine.layerSettings?.[app.engine.activeLayer]?.blendMode;
+        modeBtn.textContent = m === 'color-dodge' ? 'D' : m === 'overlay' ? 'O' : 'N';
+        modeBtn.title = `Layer blend mode: ${m === 'color-dodge' ? 'Colour Dodge' : m === 'overlay' ? 'Overlay' : 'Normal'} (click to cycle)`;
+    }
 }
 
 // Replace a layer's name span with an inline text input for renaming.
