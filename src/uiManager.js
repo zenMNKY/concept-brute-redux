@@ -2021,6 +2021,14 @@ export function setupUI(app) {
             app.engine.refresh?.();
             app._renderLayerStack?.();
             app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}`);
+            if (next !== 'normal') {
+              const gr = app.engine.gpuRenderer;
+              setTimeout(() => {
+                if (!gr) return;
+                const code = `BLEND ${next === 'color-dodge' ? 'D' : 'O'} P${gr.blendProgram ? 1 : 0} A${gr._lastBlendActive ? 1 : 0} F${gr._blendFboStatus ? gr._blendFboStatus.toString(16).toUpperCase() : '-'}`;
+                app._showToolbarToast?.(code);
+              }, 600);
+            }
             app._triggerAutoSave?.();
         };
     }
