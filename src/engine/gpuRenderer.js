@@ -825,6 +825,64 @@ export class GPURenderer {
     return tex;
   }
 
+  _ensureSceneTarget(gl, w, h) {
+    if (!this._sceneTex) {
+      this._sceneTex = gl.createTexture();
+      this._sceneFbo = gl.createFramebuffer();
+      this._sceneW = 0; this._sceneH = 0;
+    }
+    if (this._sceneW !== w || this._sceneH !== h) {
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, this._sceneTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this._sceneFbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this._sceneTex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this._sceneW = w; this._sceneH = h;
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    return this._sceneFbo;
+  }
+
+  _captureBlendBackdropFromScene(gl, w, h) {
+    // Snapshot the offscreen scene into the backdrop (single -> single blit:
+    // always valid, unlike copying the multisampled default framebuffer).
+    const tex = this._ensureBlendBackdrop(gl, w, h);
+    if (!this._blendBackdropFbo) this._blendBackdropFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this._sceneFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this._blendBackdropFbo);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this._sceneFbo);
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.activeTexture(gl.TEXTURE0);
+    return tex;
+  }
+
+  _presentSceneTexture(gl, w, h) {
+    if (!this._ensureBlitProg()) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, w, h);
+    gl.bindVertexArray(this.vao);
+    gl.useProgram(this._blitProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this._sceneTex);
+    gl.uniform1i(this._blitTexLoc, 0);
+    gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(this.quadProgram);
+  }
+
   _initGL() {
     const gl = this.gl;
     if (!gl || gl.isContextLost()) {
@@ -835,6 +893,10 @@ export class GPURenderer {
     this.gridProgram = this._createProgram(GRID_VS, GRID_FS);
     this._blendBackdropTex = null;
     this._blendBackdropFbo = null;
+    this._sceneTex = null;
+    this._sceneFbo = null;
+    this._sceneW = 0;
+    this._sceneH = 0;
     this._blendBackdropW = 0;
     this._blendBackdropH = 0;
     this.blendProgram = this._createProgram(QUAD_VS, BLEND_FS);
@@ -2154,6 +2216,7 @@ export class GPURenderer {
       ? engine.perfMonitor.sumiFrameStats
       : null;
     const _tRender0 = (_sumiPerf || _pm) ? performance.now() : 0;
+    this._lastBlendActive = false;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.round(rect.width * dpr);
@@ -2473,7 +2536,15 @@ export class GPURenderer {
     );
 
     // Bind destination framebuffer: offscreen backdrop FBO if capturing, else screen
-    gl.bindFramebuffer(gl.FRAMEBUFFER, captureFloatingCache ? this._floatingBgFbo : null);
+    const blendUsed = !captureFloatingCache && !hasFloatingSel && (() => {
+      for (let l = 1; l < LAYERS_COUNT; l++) {
+        const ls = engine.layerSettings[l];
+        if (!ls || ls.visible === false) continue;
+        if (ls.blendMode === 'color-dodge' || ls.blendMode === 'overlay') return true;
+      }
+      return false;
+    })();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, captureFloatingCache ? this._floatingBgFbo : (blendUsed ? this._ensureSceneTarget(gl, targetW, targetH) : null));
     gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
@@ -2761,10 +2832,10 @@ export class GPURenderer {
         : (layerSettings && layerSettings.blendMode === 'overlay') ? 1 : 0;
       const blendActive = layerBlendMode > 0 && !!this.blendProgram && !!this.blendLocs
         && !captureFloatingCache && !activeOverlay && !useCC;
-      this._lastBlendActive = blendActive;
+      if (blendActive) this._lastBlendActive = true;
       this._lastBlendMode = layerBlendMode;
       if (blendActive) {
-        this._captureBlendBackdrop(gl, targetW, targetH);
+        this._captureBlendBackdropFromScene(gl, targetW, targetH);
         gl.disable(gl.BLEND);
         gl.useProgram(this.blendProgram);
         const BL = this.blendLocs;
@@ -2975,6 +3046,7 @@ export class GPURenderer {
       this._floatingBgKey = bgKey;
       presentFloatingSnapshot();
     } else {
+      if (blendUsed) this._presentSceneTexture(gl, targetW, targetH);
       renderStencilOverlay();
       renderCameraGuides();
       renderLazyMouse();
