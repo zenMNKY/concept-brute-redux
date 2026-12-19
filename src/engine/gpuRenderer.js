@@ -2599,6 +2599,7 @@ export class GPURenderer {
 
     const globalValueCheck = !!engine.valueCheck;
 
+    const drawSceneBg = () => {
     // 1. Clear Desk / Infinite Canvas Background
     const bgRgb = parseHexColor(engine.canvasBg || '#ffffff');
     if (engine.isStatic) {
@@ -2610,15 +2611,6 @@ export class GPURenderer {
       gl.clearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1.0);
     }
     gl.clear(gl.COLOR_BUFFER_BIT);
-
-    if (blendUsed) {
-      this._ensureBackdropPaintTarget(gl, targetW, targetH);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this._backdropPaintFbo);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, targetW, targetH);
-    }
 
     gl.bindVertexArray(this.vao);
     gl.useProgram(this.quadProgram);
@@ -2747,6 +2739,20 @@ export class GPURenderer {
       gl.useProgram(this.quadProgram);
     }
 
+    };
+
+    // Painter's order below the blend layer is rendered into the backdrop so
+    // the blend works on the canvas paper/background as well as the paint.
+    drawSceneBg();
+    if (blendUsed) {
+      this._ensureBackdropPaintTarget(gl, targetW, targetH);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this._backdropPaintFbo);
+      gl.viewport(0, 0, targetW, targetH);
+      drawSceneBg();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, targetW, targetH);
+    }
+
     // 4 & 5. Render Reference Layer (0) and Paint Layers (1..3) in bottom-to-top layerOrder
     let switchedToFgFbo = false;
     let drewFgLayer = false;
@@ -2763,8 +2769,7 @@ export class GPURenderer {
     const backdropLayers = new Set();
     if (blendUsed && firstBlendOrderIdx >= 0) {
       for (let oi = 0; oi < firstBlendOrderIdx; oi++) {
-        const l = layerOrder[oi];
-        if (l > 0) backdropLayers.add(l);
+        backdropLayers.add(layerOrder[oi]);
       }
     }
 
@@ -2789,7 +2794,7 @@ export class GPURenderer {
       // paint-only backdrop buffer (the blend layer brings them back in
       // through its composite), so nothing is double-counted and the
       // canvas paper/surface stays out of the blend.
-      const intoBackdrop = blendUsed && layer > 0 && backdropLayers.has(layer);
+      const intoBackdrop = blendUsed && backdropLayers.has(layer);
       if (intoBackdrop) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this._backdropPaintFbo);
         gl.viewport(0, 0, targetW, targetH);
@@ -2871,6 +2876,10 @@ export class GPURenderer {
           gl.uniform1i(this.quadLocs.u_useSolidColor, 0);
           gl.uniform1i(this.quadLocs.u_bw, 0);
           gl.uniform1i(this.quadLocs.u_clipToBoard, engine.isStatic ? 1 : 0);
+        }
+        if (intoBackdrop) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, targetW, targetH);
         }
         continue;
       }
