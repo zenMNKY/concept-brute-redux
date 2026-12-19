@@ -6558,7 +6558,6 @@ export class Engine {
               if (!chunk.canvases?.[l] || chunk.isEmpty?.[l]) continue;
               destCtx.save();
               destCtx.globalAlpha = (ls && ls.opacity !== undefined) ? ls.opacity : 1;
-              destCtx.globalCompositeOperation = (ls && ls.blendMode === 'color-dodge') ? 'color-dodge' : (ls && ls.blendMode === 'overlay') ? 'overlay' : 'source-over';
               destCtx.drawImage(chunk.canvases[l], 0, 0, chunk.width, chunk.height);
               destCtx.restore();
               mergedAny = true;

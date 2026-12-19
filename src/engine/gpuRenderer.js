@@ -205,64 +205,6 @@ void main() {
 `;
 
 
-// Blend pass: same vertex transform as QUAD_FS, but the fragment shader
-// blends the layer texel with a copy of the current framebuffer (backdrop)
-// using PDF/canvas colour-dodge (2) or overlay (1) formulas. Chunks of one
-// layer are disjoint tiles, so a single backdrop copy per blend layer is
-// sufficient (later chunks never overlap earlier ones).
-const BLEND_FS = `#version 300 es
-precision highp float;
-
-in vec2 v_uv;
-in vec2 v_worldPos;
-
-uniform sampler2D u_tex;
-uniform sampler2D u_backdrop;
-uniform int u_blendMode;
-uniform vec2 u_targetSize;
-uniform float u_opacity;
-uniform int u_bw;
-uniform int u_clipToBoard;
-uniform vec2 u_boardHalfSize;
-
-out vec4 outColor;
-
-vec3 blendColour(vec3 b, vec3 s) {
-    if (u_blendMode == 2) {
-        // Colour dodge: b == 1 -> 1, else min(1, b / (1 - s))
-        vec3 denom = clamp(vec3(1.0) - s, vec3(0.0001), vec3(1.0));
-        return min(vec3(1.0), b / denom);
-    }
-    // Overlay
-    vec3 lo = vec3(2.0) * b * s;
-    vec3 hi = vec3(1.0) - vec3(2.0) * (vec3(1.0) - b) * (vec3(1.0) - s);
-    return mix(lo, hi, step(vec3(0.5), b));
-}
-
-void main() {
-    if (u_clipToBoard == 1) {
-        if (abs(v_worldPos.x) > u_boardHalfSize.x || abs(v_worldPos.y) > u_boardHalfSize.y) {
-            discard;
-        }
-    }
-    vec4 srcP = texture(u_tex, v_uv);
-    float sa = srcP.a * u_opacity;
-    if (sa <= 0.001) discard;
-    vec3 cs = clamp(srcP.rgb / max(srcP.a, 0.0001), 0.0, 1.0);
-    if (u_bw == 1) {
-        cs = vec3(dot(cs, vec3(0.2126, 0.7152, 0.0722)));
-    }
-    vec2 buv = gl_FragCoord.xy / u_targetSize;
-    vec4 dstP = texture(u_backdrop, buv);
-    float ba = dstP.a;
-    vec3 cb = dstP.rgb / max(dstP.a, 0.0001);
-    vec3 B = blendColour(cb, cs);
-    float ao = sa + ba - sa * ba;
-    vec3 co = sa * (1.0 - ba) * cs + sa * ba * B + (1.0 - sa) * ba * cb;
-    outColor = vec4(co, ao);
-}
-`;
-
 const GRID_VS = `#version 300 es
 precision highp float;
 
@@ -780,61 +722,6 @@ export class GPURenderer {
     return prog;
   }
 
-  _ensureBlendBackdrop(gl, targetW, targetH) {
-    if (!this._blendBackdropTex) {
-      this._blendBackdropTex = gl.createTexture();
-      this._blendBackdropW = 0;
-      this._blendBackdropH = 0;
-    }
-    if (this._blendBackdropW !== targetW || this._blendBackdropH !== targetH) {
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, this._blendBackdropTex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, targetW, targetH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      this._blendBackdropW = targetW;
-      this._blendBackdropH = targetH;
-      gl.activeTexture(gl.TEXTURE0);
-    }
-    return this._blendBackdropTex;
-  }
-
-  _captureBlendBackdrop(gl, targetW, targetH) {
-    const tex = this._ensureBlendBackdrop(gl, targetW, targetH);
-    // The drawing buffer is multisampled (antialias: true), so
-    // copyTexImage2D from it is invalid - resolve with blitFramebuffer.
-    if (!this._blendBackdropFbo) this._blendBackdropFbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this._blendBackdropFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    const fboStatus = gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER);
-    this._blendFboStatus = fboStatus;
-    if (fboStatus === gl.FRAMEBUFFER_COMPLETE) {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, targetW, targetH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    } else {
-      // Fallback: readPixels upload (works regardless of MSAA resolve).
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      const need = targetW * targetH * 4;
-      if (!this._blendReadback || this._blendReadback.length !== need) {
-        this._blendReadback = new Uint8Array(need);
-      }
-      gl.readPixels(0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
-      gl.activeTexture(gl.TEXTURE0);
-    }
-    // Keep the backdrop bound on TEXTURE2 for the blend draws that follow
-    // (other passes rebind TEXTURE2, e.g. the surface background).
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.activeTexture(gl.TEXTURE0);
-    return tex;
-  }
-
   _initGL() {
     const gl = this.gl;
     if (!gl || gl.isContextLost()) {
@@ -843,37 +730,6 @@ export class GPURenderer {
     }
     this.quadProgram = this._createProgram(QUAD_VS, QUAD_FS);
     this.gridProgram = this._createProgram(GRID_VS, GRID_FS);
-    this._blendBackdropTex = null;
-    this._blendBackdropFbo = null;
-    this._blendBackdropW = 0;
-    this._blendBackdropH = 0;
-    this.blendProgram = this._createProgram(QUAD_VS, BLEND_FS);
-    this._blendError = this.blendProgram ? null : 'shader/link failed';
-    this.blendLocs = null;
-    if (this.blendProgram) {
-      const bp = this.blendProgram;
-      this.blendLocs = {
-        u_viewport: gl.getUniformLocation(bp, 'u_viewport'),
-        u_invDpr: gl.getUniformLocation(bp, 'u_invDpr'),
-        u_viewCenter: gl.getUniformLocation(bp, 'u_viewCenter'),
-        u_pan: gl.getUniformLocation(bp, 'u_pan'),
-        u_zoom: gl.getUniformLocation(bp, 'u_zoom'),
-        u_cosR: gl.getUniformLocation(bp, 'u_cosR'),
-        u_sinR: gl.getUniformLocation(bp, 'u_sinR'),
-        u_isMirrored: gl.getUniformLocation(bp, 'u_isMirrored'),
-        u_mode: gl.getUniformLocation(bp, 'u_mode'),
-        u_rect: gl.getUniformLocation(bp, 'u_rect'),
-        u_uvRect: gl.getUniformLocation(bp, 'u_uvRect'),
-        u_tex: gl.getUniformLocation(bp, 'u_tex'),
-        u_opacity: gl.getUniformLocation(bp, 'u_opacity'),
-        u_clipToBoard: gl.getUniformLocation(bp, 'u_clipToBoard'),
-        u_boardHalfSize: gl.getUniformLocation(bp, 'u_boardHalfSize'),
-        u_backdrop: gl.getUniformLocation(bp, 'u_backdrop'),
-        u_blendMode: gl.getUniformLocation(bp, 'u_blendMode'),
-        u_targetSize: gl.getUniformLocation(bp, 'u_targetSize'),
-        u_bw: gl.getUniformLocation(bp, 'u_bw')
-      };
-    }
     if (!this.quadProgram || !this.gridProgram) {
       this.supported = false;
       return;
@@ -2209,8 +2065,7 @@ export class GPURenderer {
         const vis = !ls || ls.visible ? '1' : '0';
         const op = ls && ls.opacity !== undefined ? Math.round(ls.opacity * 100) : 100;
         const bw = ls && ls.bw ? '1' : '0';
-        const bm = (ls && ls.blendMode) || 'normal';
-        layerVisSig += `${vis}:${op}:${bw}:${bm};`;
+        layerVisSig += `${vis}:${op}:${bw};`;
       }
       const layerOrderSig = (engine.getLayerOrder ? engine.getLayerOrder() : (engine.layerOrder || Array.from({ length: LAYERS_COUNT }, (_, i) => i))).join(',');
       let refSig = '0';
@@ -2766,37 +2621,6 @@ export class GPURenderer {
         gl.activeTexture(gl.TEXTURE0);
       }
 
-      const layerBlendMode = (layerSettings && layerSettings.blendMode === 'color-dodge') ? 2
-        : (layerSettings && layerSettings.blendMode === 'overlay') ? 1 : 0;
-      const blendActive = layerBlendMode > 0 && !!this.blendProgram && !!this.blendLocs
-        && !captureFloatingCache && !activeOverlay && !useCC;
-      this._lastBlendActive = blendActive;
-      this._lastBlendMode = layerBlendMode;
-      if (blendActive) {
-        this._captureBlendBackdrop(gl, targetW, targetH);
-        gl.disable(gl.BLEND);
-        gl.useProgram(this.blendProgram);
-        const BL = this.blendLocs;
-        gl.uniform2f(BL.u_viewport, viewW, viewH);
-        gl.uniform2f(BL.u_invDpr, viewW / targetW, viewH / targetH);
-        gl.uniform2f(BL.u_viewCenter, cx, cy);
-        gl.uniform2f(BL.u_pan, px, py);
-        gl.uniform1f(BL.u_zoom, zoom);
-        gl.uniform1f(BL.u_cosR, cosR);
-        gl.uniform1f(BL.u_sinR, sinR);
-        gl.uniform1f(BL.u_isMirrored, isMirrored);
-        gl.uniform1i(BL.u_mode, 0);
-        gl.uniform1i(BL.u_clipToBoard, engine.isStatic ? 1 : 0);
-        gl.uniform2f(BL.u_boardHalfSize, engine.staticWidth * 0.5, engine.staticHeight * 0.5);
-        gl.uniform4f(BL.u_uvRect, 0, 0, 1, 1);
-        gl.uniform1i(BL.u_tex, 0);
-        gl.uniform1i(BL.u_backdrop, 2);
-        gl.uniform2f(BL.u_targetSize, targetW, targetH);
-        gl.uniform1i(BL.u_blendMode, layerBlendMode);
-        gl.uniform1f(BL.u_opacity, layerOpacity);
-        gl.uniform1i(BL.u_bw, layerBw ? 1 : 0);
-      }
-
       for (let i = 0; i < visibleChunks.length; i++) {
         const { chunk, wx, wy, cw, ch } = visibleChunks[i];
         if (!chunk.gpuTextures) {
@@ -2864,11 +2688,7 @@ export class GPURenderer {
         }
 
         if (switchedToFgFbo) drewFgLayer = true;
-        if (blendActive) {
-          gl.uniform4f(this.blendLocs.u_rect, wx, wy, cw, ch);
-        } else {
-          gl.uniform4f(this.quadLocs.u_rect, wx, wy, cw, ch);
-        }
+        gl.uniform4f(this.quadLocs.u_rect, wx, wy, cw, ch);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, chunk.gpuTextures[layer]);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -2878,13 +2698,6 @@ export class GPURenderer {
         gl.uniform1i(this.quadLocs.u_ccActive, 0);
       }
 
-      if (blendActive) {
-        gl.useProgram(this.quadProgram);
-        gl.enable(gl.BLEND);
-        gl.blendEquation(gl.FUNC_ADD);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.activeTexture(gl.TEXTURE0);
-      }
 
       if (activeOverlay) {
         gl.uniform1i(this.quadLocs.u_excludeActive, 2);

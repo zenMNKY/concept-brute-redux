@@ -2751,7 +2751,6 @@ export async function generateThumbnail(app, options = {}) {
             if (!layerCanvas || layerCanvas.width <= 0 || layerCanvas.height <= 0) continue;
             tctx.save();
             tctx.globalAlpha = layerOpacity;
-            tctx.globalCompositeOperation = (ls && ls.blendMode === 'color-dodge') ? 'color-dodge' : (ls && ls.blendMode === 'overlay') ? 'overlay' : 'source-over';
             if (ls && ls.bw && 'filter' in tctx) tctx.filter = 'grayscale(100%)';
             tctx.drawImage(layerCanvas, lx, ly);
             tctx.restore();
@@ -2899,7 +2898,6 @@ export async function performExport(app) {
         } else {
             tempCtx.save();
             tempCtx.globalAlpha = layerOpacity;
-            tempCtx.globalCompositeOperation = (ls && ls.blendMode === 'color-dodge') ? 'color-dodge' : (ls && ls.blendMode === 'overlay') ? 'overlay' : 'source-over';
             if (layerBw && 'filter' in tempCtx) tempCtx.filter = 'grayscale(100%)';
             for (let ci = 0; ci < overlappingChunks.length; ci++) {
                 const { chunk, lx, ly, chunkW, chunkH } = overlappingChunks[ci];
