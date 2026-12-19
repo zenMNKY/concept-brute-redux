@@ -42,12 +42,8 @@ Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry
 
 Work on the `main` branch; the remote is `origin` (https://github.com/zenMNKY/concept-brute-redux).
 
-## Android APK download (after every successful build)
+## CI / APK builds: do not wait, do not download
 
-This environment runs on the user's phone: `/storage/emulated/0/Download/` is mounted and writable. **After every successful CI build (compile), download the APK artifact to the phone's Download folder** by running:
+**Once changes are committed and pushed, stop.** Do not wait for GitHub Actions to compile, do not poll or watch CI runs, and do not run `scripts/download-apk.sh` (or otherwise download APK artifacts). The user downloads APKs themselves when they want them. A normal turn ends right after `git push`, with a short summary of what changed.
 
-```bash
-scripts/download-apk.sh
-```
-
-This fetches the latest successful run's `concept-brute-apk-*` artifact via the GitHub API (token from `GH_TOKEN` or `~/.git-credentials`), unpacks it, and saves `Brute-run<run-id>-arm64-v8a.apk` plus `Brute-latest-arm64-v8a.apk` into `/storage/emulated/0/Download/`. Run it automatically once a build is confirmed green; report the saved path to the user. Optionally pass a specific run id: `scripts/download-apk.sh <run-id>`.
+**Ask before pushing — every time.** Never run `git push` without the user's explicit approval for that push. Work flow per turn: make the edits, commit locally, summarize the change, then ask the user whether to push. Only push when the user says so (e.g. "push", "go ahead", "yes"). If the user has just instructed a change in the same message, that still does not count as push approval — ask.

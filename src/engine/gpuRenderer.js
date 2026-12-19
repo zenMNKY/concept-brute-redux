@@ -803,10 +803,14 @@ export class GPURenderer {
 
   _captureBlendBackdrop(gl, targetW, targetH) {
     const tex = this._ensureBlendBackdrop(gl, targetW, targetH);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, targetW, targetH, 0);
-    gl.activeTexture(gl.TEXTURE0);
+    // The drawing buffer is multisampled (antialias: true), so
+    // copyTexImage2D from it is invalid - resolve with blitFramebuffer.
+    if (!this._blendBackdropFbo) this._blendBackdropFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this._blendBackdropFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, targetW, targetH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return tex;
   }
 
@@ -818,6 +822,10 @@ export class GPURenderer {
     }
     this.quadProgram = this._createProgram(QUAD_VS, QUAD_FS);
     this.gridProgram = this._createProgram(GRID_VS, GRID_FS);
+    this._blendBackdropTex = null;
+    this._blendBackdropFbo = null;
+    this._blendBackdropW = 0;
+    this._blendBackdropH = 0;
     this.blendProgram = this._createProgram(QUAD_VS, BLEND_FS);
     this.blendLocs = null;
     if (this.blendProgram) {
