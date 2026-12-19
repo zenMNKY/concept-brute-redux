@@ -808,9 +808,25 @@ export class GPURenderer {
     if (!this._blendBackdropFbo) this._blendBackdropFbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._blendBackdropFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-    gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, targetW, targetH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const fboStatus = gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER);
+    this._blendFboStatus = fboStatus;
+    if (fboStatus === gl.FRAMEBUFFER_COMPLETE) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, targetW, targetH, 0, 0, targetW, targetH, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    } else {
+      // Fallback: direct copy from the default framebuffer.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, targetW, targetH, 0);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    // Keep the backdrop bound on TEXTURE2 for the blend draws that follow
+    // (other passes rebind TEXTURE2, e.g. the surface background).
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.activeTexture(gl.TEXTURE0);
     return tex;
   }
 
@@ -827,6 +843,7 @@ export class GPURenderer {
     this._blendBackdropW = 0;
     this._blendBackdropH = 0;
     this.blendProgram = this._createProgram(QUAD_VS, BLEND_FS);
+    this._blendError = this.blendProgram ? null : 'shader/link failed';
     this.blendLocs = null;
     if (this.blendProgram) {
       const bp = this.blendProgram;

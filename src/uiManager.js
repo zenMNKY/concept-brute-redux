@@ -2020,7 +2020,9 @@ export function setupUI(app) {
             app.engine.layerSettings[i].blendMode = next;
             app.engine.refresh?.();
             app._renderLayerStack?.();
-            app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}`);
+            const gr = app.engine.gpuRenderer;
+            const diag = !gr?.blendProgram ? ' [PREVIEW OFF: SHADER]' : (gr._blendFboStatus && gr._blendFboStatus !== 0x8CD5 ? ` [PREVIEW FBO ${gr._blendFboStatus.toString(16)}]` : '');
+            app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}${next === 'normal' ? '' : diag}`);
             app._triggerAutoSave?.();
         };
     }
