@@ -6392,6 +6392,7 @@ class App {
     const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
     const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
     const order = engine.getLayerOrder ? engine.getLayerOrder() : [0, 1, 2, 3, 4, 5];
+    const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
     let cr = 0, cg = 0, cb = 0, ca = 0;
     for (const layer of order) {
       if (layer === 0) continue;
@@ -6402,8 +6403,8 @@ class App {
         const o = engine.isStatic
           ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
           : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
-        const ix0 = Math.max(0, Math.floor(x0 - o.x)), ix1 = Math.min(chunk.width, Math.ceil(x1 - o.x));
-        const iy0 = Math.max(0, Math.floor(y0 - o.y)), iy1 = Math.min(chunk.height, Math.ceil(y1 - o.y));
+        const ix0 = Math.max(0, Math.floor((x0 - o.x) * scale)), ix1 = Math.min(chunk.width, Math.ceil((x1 - o.x) * scale));
+        const iy0 = Math.max(0, Math.floor((y0 - o.y) * scale)), iy1 = Math.min(chunk.height, Math.ceil((y1 - o.y) * scale));
         if (ix1 <= ix0 || iy1 <= iy0) continue;
         const ctx = chunk.ctxs && chunk.ctxs[layer];
         if (!ctx) continue;
@@ -6413,7 +6414,7 @@ class App {
         const stride = Math.max(1, Math.floor(r / 8));
         for (let py = iy0; py < iy1; py += stride) {
           for (let px = ix0; px < ix1; px += stride) {
-            const dx = o.x + px + 0.5 - x, dy = o.y + py + 0.5 - y;
+            const dx = o.x + (px + 0.5) / scale - x, dy = o.y + (py + 0.5) / scale - y;
             if (dx * dx + dy * dy > r * r) continue;
             const idx = ((py - iy0) * (ix1 - ix0) + (px - ix0)) * 4;
             pr += toLin(data[idx] / 255);

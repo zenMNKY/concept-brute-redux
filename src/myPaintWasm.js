@@ -1,3 +1,5 @@
+import { backupChunkRect } from './engine/backupPool.js';
+
 // Lazy loader + stroke engine for the libmypaint WASM module (built in
 // CI by scripts/build-libmypaint-wasm.sh into dist/libmypaint.js/.wasm).
 // When the module is unavailable every function resolves to null/false
@@ -255,6 +257,7 @@ export function drawMyPaintDabs(engine, dabs) {
   if (layer === 0) return false;
   const chunks = Array.from(engine.chunks.entries());
   if (!chunks.length) return false;
+  const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
   let touched = false;
   // Freeze guard: never process an unbounded dab batch in one call.
   const dabLimit = Math.min(dabs.length, 600 * 12);
@@ -275,6 +278,7 @@ export function drawMyPaintDabs(engine, dabs) {
     if (opaque <= 0.001 && alphaEraser <= 0.001) continue;
 
     const reach = radius * Math.max(1, aspect) + 2;
+    const reachPx = reach * scale;
     const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
 
     for (const [chunkId, chunk] of chunks) {
@@ -283,14 +287,26 @@ export function drawMyPaintDabs(engine, dabs) {
       if (x + reach < o.x || x - reach > o.x + cw || y + reach < o.y || y - reach > o.y + ch) continue;
       const ctx = chunk.ctxs && chunk.ctxs[layer];
       if (!ctx) continue;
-      const lx = x - o.x, ly = y - o.y;
+      // History: snapshot this chunk region BEFORE first modification in the
+      // stroke, exactly like the CPU stamp path (backupChunkRect). Without
+      // it undo/redo only restore the stroke-start chunk (fragment leftovers).
+      if (engine.isDrawing || engine._isEndingStroke) {
+        backupChunkRect(engine, chunk, chunkId, {
+          x: Math.max(0, Math.floor((x - o.x) * scale - reachPx)),
+          y: Math.max(0, Math.floor((y - o.y) * scale - reachPx)),
+          w: Math.min(chunk.width, Math.ceil((x - o.x) * scale + reachPx)) - Math.max(0, Math.floor((x - o.x) * scale - reachPx)),
+          h: Math.min(chunk.height, Math.ceil((y - o.y) * scale + reachPx)) - Math.max(0, Math.floor((y - o.y) * scale - reachPx))
+        }, { layer });
+      }
+      const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
+      const radiusPx = radius * scale;
 
       const usePerPixel = (paint > 0.01 || alphaEraser > 0.01) && radius <= 90;
       if (usePerPixel) {
         // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
         // dabs fall through to the gradient path below to avoid freezes.
-        const x0 = Math.max(0, Math.floor(lx - reach)), x1 = Math.min(cw, Math.ceil(lx + reach));
-        const y0 = Math.max(0, Math.floor(ly - reach)), y1 = Math.min(ch, Math.ceil(ly + reach));
+        const x0 = Math.max(0, Math.floor(lx - reachPx)), x1 = Math.min(cw, Math.ceil(lx + reachPx));
+        const y0 = Math.max(0, Math.floor(ly - reachPx)), y1 = Math.min(ch, Math.ceil(ly + reachPx));
         if (x1 <= x0 || y1 <= y0) continue;
         const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
         const px = img.data;
@@ -300,7 +316,7 @@ export function drawMyPaintDabs(engine, dabs) {
             const dx = pxx + 0.5 - lx, dy = py + 0.5 - ly;
             const ex = dx * cosA - dy * sinA;
             const ey = dx * sinA + dy * cosA;
-            const norm = Math.sqrt((ex / radius) ** 2 + (ey * aspect / radius) ** 2);
+            const norm = Math.sqrt((ex / radiusPx) ** 2 + (ey * aspect / radiusPx) ** 2);
             if (norm >= 1) continue;
             let mask;
             if (hardness >= 0.999) mask = 1;
@@ -378,13 +394,13 @@ export function drawMyPaintDabs(engine, dabs) {
           ctx.translate(lx, ly);
           ctx.rotate(angle);
           ctx.scale(1, 1 / aspect);
-          const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+          const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radiusPx);
           grad.addColorStop(0, `${col}${opaque})`);
           grad.addColorStop(Math.max(0.001, hardness * 0.85), `${col}${opaque})`);
           grad.addColorStop(1, `${col}0)`);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.arc(0, 0, radiusPx, 0, Math.PI * 2);
           ctx.fill();
         } finally {
           ctx.restore();
