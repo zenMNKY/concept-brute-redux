@@ -2588,7 +2588,10 @@ export class GPURenderer {
       }
       return false;
     })();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, captureFloatingCache ? this._floatingBgFbo : null);
+    gl.bindFramebuffer(
+      gl.FRAMEBUFFER,
+      captureFloatingCache ? this._floatingBgFbo : (blendUsed ? this._ensureSceneTarget(gl, targetW, targetH) : null)
+    );
     gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
@@ -2741,37 +2744,14 @@ export class GPURenderer {
 
     };
 
-    // Painter's order below the blend layer is rendered into the backdrop so
-    // the blend works on the canvas paper/background as well as the paint.
+    // When blend layers are active the whole scene renders into the offscreen
+    // scene FBO; before each blend layer its current contents are snapshotted
+    // into the backdrop so stacked blend layers compose in painter's order.
     drawSceneBg();
-    if (blendUsed) {
-      this._ensureBackdropPaintTarget(gl, targetW, targetH);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this._backdropPaintFbo);
-      gl.viewport(0, 0, targetW, targetH);
-      drawSceneBg();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, targetW, targetH);
-    }
 
     // 4 & 5. Render Reference Layer (0) and Paint Layers (1..3) in bottom-to-top layerOrder
     let switchedToFgFbo = false;
     let drewFgLayer = false;
-
-    let firstBlendOrderIdx = -1;
-    for (let oi = 0; oi < layerOrder.length; oi++) {
-      const l = layerOrder[oi];
-      const ls = engine.layerSettings[l];
-      if (l > 0 && ls && ls.visible !== false && (ls.blendMode === 'color-dodge' || ls.blendMode === 'overlay')) {
-        firstBlendOrderIdx = oi;
-        break;
-      }
-    }
-    const backdropLayers = new Set();
-    if (blendUsed && firstBlendOrderIdx >= 0) {
-      for (let oi = 0; oi < firstBlendOrderIdx; oi++) {
-        backdropLayers.add(layerOrder[oi]);
-      }
-    }
 
     for (let oi = 0; oi < layerOrder.length; oi++) {
       const layer = layerOrder[oi];
@@ -2789,15 +2769,6 @@ export class GPURenderer {
       const layerSettings = engine.layerSettings[layer];
       if (layerSettings && !layerSettings.visible) {
         continue;
-      }
-      // Paint layers below the first blend layer are rendered ONLY into the
-      // paint-only backdrop buffer (the blend layer brings them back in
-      // through its composite), so nothing is double-counted and the
-      // canvas paper/surface stays out of the blend.
-      const intoBackdrop = blendUsed && backdropLayers.has(layer);
-      if (intoBackdrop) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this._backdropPaintFbo);
-        gl.viewport(0, 0, targetW, targetH);
       }
       const layerOpacity = (layerSettings && layerSettings.opacity !== undefined) ? layerSettings.opacity : 1.0;
       const layerBw = !!(layerSettings && layerSettings.bw) || globalValueCheck;
@@ -2877,10 +2848,6 @@ export class GPURenderer {
           gl.uniform1i(this.quadLocs.u_bw, 0);
           gl.uniform1i(this.quadLocs.u_clipToBoard, engine.isStatic ? 1 : 0);
         }
-        if (intoBackdrop) {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-          gl.viewport(0, 0, targetW, targetH);
-        }
         continue;
       }
 
@@ -2923,12 +2890,11 @@ export class GPURenderer {
       if (blendActive) this._lastBlendActive = true;
       this._lastBlendMode = layerBlendMode;
       if (blendActive) {
-        gl.enable(gl.BLEND);
-        gl.blendEquation(gl.FUNC_ADD);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.activeTexture(gl.TEXTURE2);
-        gl.bindTexture(gl.TEXTURE_2D, this._backdropPaintTex);
-        gl.activeTexture(gl.TEXTURE0);
+        // Snapshot everything drawn so far (background, lower layers, lower
+        // blend results) as this layer's backdrop; the blend shader outputs
+        // the opaque composite, so draw without blending over the scene FBO.
+        this._captureBlendBackdropFromScene(gl, targetW, targetH);
+        gl.disable(gl.BLEND);
         gl.useProgram(this.blendProgram);
         const BL = this.blendLocs;
         gl.uniform2f(BL.u_viewport, viewW, viewH);
@@ -3040,11 +3006,6 @@ export class GPURenderer {
         gl.activeTexture(gl.TEXTURE0);
       }
 
-      if (intoBackdrop) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, targetW, targetH);
-      }
-
 
       if (activeOverlay) {
         gl.uniform1i(this.quadLocs.u_excludeActive, 2);
@@ -3143,6 +3104,7 @@ export class GPURenderer {
       this._floatingBgKey = bgKey;
       presentFloatingSnapshot();
     } else {
+      if (blendUsed) this._presentSceneTexture(gl, targetW, targetH);
       renderStencilOverlay();
       renderCameraGuides();
       renderLazyMouse();
