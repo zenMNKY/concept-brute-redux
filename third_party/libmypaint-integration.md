@@ -1,8 +1,18 @@
 # libmypaint integration plan
 
-Status: **source vendored, not yet compiled or wired into the app.**
+Status: **source vendored; WASM wiring started.**
+Version note: v1.6.1 (the last stable of the MyPaint 2.x series) already
+contains the pigment system — the `paint_mode` brush setting, the
+`BlendMode_*_Paint` spectral dab blending in `brushmodes.c`, and the
+Surface2 `draw_dab_pigment`/`get_color_pigment` callbacks — so the
+2.0.0 beta line is not required for real pigment mixing. The betas add
+extra settings/inputs (gridmap, viewzoom, posterize controls) on top.
 The app currently maps `.myb` settings onto its own stamp engine in
-`src/myPaintBrushes.js` (parser + approximate parameter mapping).
+`src/myPaintBrushes.js` (parser + approximate parameter mapping), and
+CI builds the real libmypaint to WASM (`scripts/build-libmypaint-wasm.sh`,
+tolerant step) for the exact-match stroke path. `.myb` files are JSON
+in MyPaint 2.x (version 3, `settings->{base_value,inputs}`); the JS
+parser handles both JSON and legacy text formats.
 
 ## Vendored version
 

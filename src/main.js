@@ -47,6 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm } from './myPaintWasm.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -430,6 +431,9 @@ class App {
         },
         onMyPaintBrushSelected: (brush, stamp, params, opts = {}) => {
             if (!this.engine || !brush || !stamp) return;
+            // Lazily load the real libmypaint engine when available (no-op
+            // fallback to the JS mapping below when it is not built).
+            ensureMyPaintWasm().then((mod) => { if (mod) selfTestMyPaintWasm(brush); }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;
             this.engine.brush.tip = stamp;
             if (params) {

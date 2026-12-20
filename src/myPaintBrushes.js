@@ -11,7 +11,11 @@ const STORAGE_KEY = 'brute_mypaint_brushes_v1';
 
 export const MYPAINT_INPUTS = new Set([
   'pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction',
-  'tilt_declination', 'tilt_azimuth', 'custom_angle'
+  'tilt_declination', 'tilt_azimuth', 'custom_angle',
+  // libmypaint 2.x additions
+  'tilt_ascension', 'direction_angle', 'attack_angle', 'tilt_declinationx',
+  'tilt_declinationy', 'gridmap_x', 'gridmap_y', 'viewzoom', 'brush_radius',
+  'barrel_rotation', 'custom'
 ]);
 
 function uid() {
@@ -27,6 +31,47 @@ function clamp(v, lo, hi) {
 //   setting_name base_value | input x y x y ... input x y ...
 //   color r g b            (0..1 floats)
 export function parseMyb(text, fallbackName = 'MYPAINT BRUSH') {
+  // MyPaint 2.x .myb files are JSON: {version:3, settings:{key:{base_value, inputs:{input:[[x,y],...]}}}}
+  const trimmed = String(text || '').trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const data = JSON.parse(trimmed);
+      if (data && data.settings && typeof data.settings === 'object') {
+        const settings = {};
+        Object.keys(data.settings).forEach((key) => {
+          const v = data.settings[key];
+          if (v && typeof v === 'object') {
+            const curves = {};
+            const inputs = (v.inputs && typeof v.inputs === 'object') ? v.inputs : {};
+            Object.keys(inputs).forEach((inputName) => {
+              const pts = inputs[inputName];
+              if (Array.isArray(pts)) {
+                const clean = pts
+                  .filter((pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]))
+                  .map((pt) => [pt[0], pt[1]]);
+                if (clean.length) curves[inputName] = clean;
+              }
+            });
+            settings[key] = { value: Number.isFinite(v.base_value) ? v.base_value : 0, curves };
+          } else if (Number.isFinite(v)) {
+            settings[key] = { value: v, curves: {} };
+          }
+        });
+        let color = null;
+        if (Array.isArray(data.color) && data.color.length >= 3) color = data.color.slice(0, 3).map((n) => parseFloat(n));
+        else if (data.color && typeof data.color === 'object') {
+          const c = [parseFloat(data.color.r), parseFloat(data.color.g), parseFloat(data.color.b)];
+          if (c.every((n) => Number.isFinite(n))) color = c;
+        }
+        return {
+          id: uid(),
+          name: (fallbackName || 'MYPAINT BRUSH').replace(/\.myb$/i, '').toUpperCase().slice(0, 24),
+          color,
+          settings
+        };
+      }
+    } catch (_) { /* fall through to the legacy text parser */ }
+  }
   const settings = {};
   let color = null;
   const lines = String(text || '').split(/\r?\n/);

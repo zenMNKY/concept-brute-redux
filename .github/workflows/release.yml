@@ -74,6 +74,18 @@ jobs:
       - name: Build web app (Vite)
         run: npm run build
 
+      - name: Set up Emscripten (libmypaint WASM)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+        continue-on-error: true
+
+      - name: Build libmypaint WASM (optional; falls back to JS mapping)
+        continue-on-error: true
+        run: |
+          bash scripts/build-libmypaint-wasm.sh || echo "::warning::libmypaint WASM build failed; app will use the JS MyPaint fallback"
+          ls -la dist/libmypaint* || true
+
       - name: Copy runtime assets into web build
         # tipManager.js fetches ./main_brushtip.png at runtime, so it must sit at
         # the root of the built web directory (unlike the bundler-processed assets).
