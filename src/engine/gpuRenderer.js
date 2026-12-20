@@ -849,6 +849,7 @@ export class GPURenderer {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this._sceneTex, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       this._sceneW = w; this._sceneH = h;
+      gl.bindTexture(gl.TEXTURE_2D, null); // don't leave the FBO texture bound (feedback loop)
       gl.activeTexture(gl.TEXTURE0);
     }
     return this._sceneFbo;
@@ -883,6 +884,10 @@ export class GPURenderer {
     gl.uniform1i(this._blitTexLoc, 0);
     gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    // Detach the scene texture from TEXTURE0 so the next frame never draws
+    // into its own FBO with the attachment bound (feedback loop: some
+    // drivers then drop the whole background/surface pass).
+    gl.bindTexture(gl.TEXTURE_2D, this._ensureEmptyBlendTex(gl));
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -2602,6 +2607,7 @@ export class GPURenderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.activeTexture(gl.TEXTURE0);
+    if (blendUsed) gl.bindTexture(gl.TEXTURE_2D, this._ensureEmptyBlendTex(gl));
     gl.viewport(0, 0, targetW, targetH);
 
     const globalValueCheck = !!engine.valueCheck;

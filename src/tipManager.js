@@ -1,4 +1,4 @@
-import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb } from './myPaintBrushes.js';
+import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractMybFilesFromZip } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
   'pressureEnabled', 'pressureOpacityInfluence', 'pressureSizeInfluence',
@@ -1143,10 +1143,22 @@ export class TipManager {
         if (!files || !files.length) return;
         try {
           for (const file of Array.from(files)) {
-            const text = await file.text();
-            const brush = parseMyb(text, file.name);
-            if (brush && Object.keys(brush.settings).length) {
-              this.appendMyPaintBrush(brush);
+            const lower = (file.name || '').toLowerCase();
+            if (lower.endsWith('.zip')) {
+              // MyPaint brush pack: import every .myb inside as its own brush.
+              const entries = await extractMybFilesFromZip(await file.arrayBuffer());
+              for (const entry of entries) {
+                const brush = parseMyb(entry.text, entry.name);
+                if (brush && Object.keys(brush.settings).length) {
+                  this.appendMyPaintBrush(brush);
+                }
+              }
+            } else {
+              const text = await file.text();
+              const brush = parseMyb(text, file.name);
+              if (brush && Object.keys(brush.settings).length) {
+                this.appendMyPaintBrush(brush);
+              }
             }
           }
         } catch (err) {

@@ -440,16 +440,12 @@ export class CameraEditorController {
     });
   }
 
-  // Show the whole Camera window in portrait at its landscape size/layout:
-  // the internal layout is a two-column landscape design (stage + 390px
-  // controls column, 980x700 design size = the stylesheet maxima). On a
-  // narrow portrait phone that design is laid out at full 980x700 and the
-  // WHOLE window is transform-scaled to fit the viewport, centred, so every
-  // control is visible and the window can be dragged by its title bar
-  // (see _makeDraggable, which honours modal._fitScale). Transform scale is
-  // used instead of CSS zoom because zoom support/positioning varies by
-  // WebView and could leave the window overflowing off-screen.
-  // Landscape/tablet keeps normal stylesheet sizing.
+  // Portrait phones: show the Camera window exactly like the Advanced
+  // (Brushtip Branches) window — at its SAME landscape size (980x700
+  // design), no shrinking, anchored top-left so the title bar and controls
+  // are reachable; the user drags it around by the title bar to work on
+  // whichever part they need. (Shrinking to fit made it an unreadable
+  // strip.) Landscape/tablet keeps normal stylesheet sizing.
   _fitModalToViewport() {
     const modal = this.modal;
     if (!modal) return;
@@ -477,28 +473,19 @@ export class CameraEditorController {
       modal.style.transform = 'translate(-50%, -50%)';
       return;
     }
-    const s = Math.max(0.05, Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H));
-    modal._fitScale = s;
-    modal.style.zoom = '1'; // neutralize .ui-panel interface-scale zoom; visual scale is s
+    // Portrait: full landscape size, no scaling, title bar top-left
+    // (same presentation as the Brushtip Branches advanced window).
+    modal._fitScale = null;
+    modal.style.zoom = '';
     modal.style.width = `${DESIGN_W}px`;
     modal.style.height = `${DESIGN_H}px`;
     modal.style.maxWidth = 'none';
     modal.style.maxHeight = 'none';
     modal.style.boxSizing = 'border-box';
-    modal.style.transformOrigin = '0 0';
-    modal.style.transform = `scale(${s})`;
-    modal.style.left = '0px';
-    modal.style.top = '0px';
-    const r = modal.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      // Centre the scaled window in the viewport. With transform-origin
-      // at the element's own top-left corner, that corner stays at the
-      // layout left/top, so layout deltas move the visual corner 1:1.
-      const desiredLeft = Math.max(8, (vw - r.width) / 2);
-      const desiredTop = Math.max(8, (vh - r.height) / 2);
-      modal.style.left = `${(parseFloat(modal.style.left) || 0) + (desiredLeft - r.left)}px`;
-      modal.style.top = `${(parseFloat(modal.style.top) || 0) + (desiredTop - r.top)}px`;
-    }
+    modal.style.transformOrigin = '';
+    modal.style.transform = 'none';
+    modal.style.left = '8px';
+    modal.style.top = '48px';
   }
 
   openModal() {

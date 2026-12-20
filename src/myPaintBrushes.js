@@ -180,8 +180,8 @@ dabs_per_current_radius 2.0 |
 radius_by_random 0.05 |
 opacity 0.95 |
 flow 0.8 |
-elliptical_dab_ratio 0.32 |
-elliptical_dab_angle 0.7 | direction 0.0 0.0 1.0 1.0
+elliptical_dab_ratio 3.0 |
+elliptical_dab_angle 45.0 | direction 0.0 0.0 1.0 1.0
 smudge 0.1 |
 eraser 0.0 |
 color 0.12 0.12 0.12
@@ -241,14 +241,15 @@ export function buildMyPaintStamp(brush) {
   c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
   const hardness = clamp(getMyPaintSetting(brush, 'hardness', 0.8), 0, 1);
-  const ratio = clamp(getMyPaintSetting(brush, 'elliptical_dab_ratio', 1), 0.05, 1);
-  const angleVal = getMyPaintSetting(brush, 'elliptical_dab_angle', 0);
-  const rad = Math.abs(angleVal) > 6.3 ? (angleVal * Math.PI) / 180 : angleVal;
+  // libmypaint spec: elliptical_dab_ratio >= 1 (1 = round dab), angle in degrees.
+  const ratio = clamp(getMyPaintSetting(brush, 'elliptical_dab_ratio', 1), 1, 10);
+  const angleDeg = getMyPaintSetting(brush, 'elliptical_dab_angle', 90);
+  const rad = (angleDeg * Math.PI) / 180;
 
   ctx.save();
   ctx.translate(64, 64);
   ctx.rotate(rad);
-  ctx.scale(1, ratio);
+  ctx.scale(1, 1 / ratio);
   const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 62);
   grad.addColorStop(0, 'rgba(0,0,0,1)');
   grad.addColorStop(Math.max(0.001, hardness * 0.85), 'rgba(0,0,0,1)');
@@ -285,8 +286,8 @@ const SETTING_FIELDS = [
   { key: 'flow', label: 'FLOW', min: 0, max: 1, step: 0.01, def: 0.8, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'dabs_per_actual_radius', label: 'DABS / RADIUS', min: 0.2, max: 4, step: 0.05, def: 1, fmt: (v) => v.toFixed(2) },
   { key: 'radius_by_random', label: 'RADIUS RANDOM', min: 0, max: 1, step: 0.01, def: 0, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'elliptical_dab_ratio', label: 'ELLIPTICAL RATIO', min: 0.05, max: 1, step: 0.01, def: 1, fmt: (v) => v.toFixed(2) },
-  { key: 'elliptical_dab_angle', label: 'ELLIPTICAL ANGLE', min: 0, max: 180, step: 1, def: 0, deg: true, fmt: (v) => `${Math.round(v)}°` },
+  { key: 'elliptical_dab_ratio', label: 'ELLIPTICAL RATIO', min: 1, max: 5, step: 0.01, def: 1, fmt: (v) => v.toFixed(2) },
+  { key: 'elliptical_dab_angle', label: 'ELLIPTICAL ANGLE', min: 0, max: 180, step: 1, def: 90, fmt: (v) => `${Math.round(v)}°` },
   { key: 'smudge', label: 'SMUDGE', min: 0, max: 1, step: 0.01, def: 0, fmt: (v) => `${Math.round(v * 100)}%` }
 ];
 
@@ -361,7 +362,7 @@ export class MyPaintSettingsUi {
   _onFieldInput(field, rawValue, valEl) {
     const brush = this._activeBrush();
     if (!brush) return;
-    const stored = field.deg ? (rawValue * Math.PI) / 180 : rawValue;
+    const stored = rawValue; // elliptical angle is stored in degrees (libmypaint spec)
     this._setSetting(brush, field.key, stored);
     if (valEl) valEl.textContent = field.fmt(rawValue);
     this._apply(brush);
@@ -395,14 +396,63 @@ export class MyPaintSettingsUi {
     SETTING_FIELDS.forEach((field) => {
       const refs = this._rows.get(field.key);
       if (!refs) return;
-      const stored = getMyPaintSetting(brush, field.key, field.def);
-      const display = field.deg
-        ? (Math.abs(stored) > 6.3 ? stored : (stored * 180) / Math.PI)
-        : stored;
+      const display = getMyPaintSetting(brush, field.key, field.def);
       refs.slider.value = String(clamp(display, field.min, field.max));
       refs.val.textContent = field.fmt(clamp(display, field.min, field.max));
     });
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) eraserChk.checked = getMyPaintSetting(brush, 'eraser', 0) > 0.5;
   }
+}
+
+// --------------------------------------------------------------- zip packs
+// MyPaint brush packs ship as .zip archives full of .myb files. Minimal
+// ZIP reader (central directory + store/deflate via DecompressionStream).
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('DecompressionStream unavailable');
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export async function extractMybFilesFromZip(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const dv = new DataView(buffer);
+  // Find End Of Central Directory record.
+  let eocd = -1;
+  const minPos = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= minPos; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a ZIP file');
+  const total = dv.getUint16(eocd + 10, true);
+  let pos = dv.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder();
+  const out = [];
+  for (let n = 0; n < total; n++) {
+    if (pos + 46 > bytes.length || dv.getUint32(pos, true) !== 0x02014b50) break;
+    const method = dv.getUint16(pos + 10, true);
+    const compSize = dv.getUint32(pos + 20, true);
+    const nameLen = dv.getUint16(pos + 28, true);
+    const extraLen = dv.getUint16(pos + 30, true);
+    const commentLen = dv.getUint16(pos + 32, true);
+    const localOffset = dv.getUint32(pos + 42, true);
+    const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+    const lower = name.toLowerCase();
+    if (!lower.endsWith('.myb') || name.startsWith('__MACOSX/') || name.split('/').pop().startsWith('._')) continue;
+    // Local header -> file data.
+    if (localOffset + 30 > bytes.length || dv.getUint32(localOffset, true) !== 0x04034b50) continue;
+    const lNameLen = dv.getUint16(localOffset + 26, true);
+    const lExtraLen = dv.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const comp = bytes.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = comp;
+    else if (method === 8) data = await inflateRaw(comp);
+    else continue;
+    out.push({ name: name.split('/').pop(), text: decoder.decode(data) });
+  }
+  return out;
 }

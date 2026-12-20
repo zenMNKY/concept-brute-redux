@@ -451,6 +451,12 @@ class App {
             if (params?.eraser && this.activeTool === TOOLS.BRUSH) {
                 this.setTool(TOOLS.ERASER);
             }
+            // MyPaint restore_color: set the active colour to the brush's saved colour.
+            const restoreColor = brush.settings?.restore_color?.value || 0;
+            if (restoreColor > 0.5 && Array.isArray(brush.color) && brush.color.length >= 3) {
+                const toHex = (v) => Math.max(0, Math.min(255, Math.round(Math.max(0, Math.min(1, v)) * 255))).toString(16).padStart(2, '0');
+                try { this.setColor(`#${toHex(brush.color[0])}${toHex(brush.color[1])}${toHex(brush.color[2])}`, { detachedFromAnchor: true }); } catch (_) {}
+            }
             if (opts?.fromSelect) {
                 this._status?.(`MYPAINT: ${brush.name}`);
             }
