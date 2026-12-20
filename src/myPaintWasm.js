@@ -1,13 +1,22 @@
-// Lazy loader for the libmypaint WASM module (built in CI by
-// scripts/build-libmypaint-wasm.sh into dist/libmypaint.js/.wasm).
-// When the module is unavailable (dev build, failed CI compile) every
-// function resolves to null/0 and the app keeps using the JS mapping
-// in myPaintBrushes.js — painting with MyPaint brushes never depends
-// on this module loading.
+// Lazy loader + stroke engine for the libmypaint WASM module (built in
+// CI by scripts/build-libmypaint-wasm.sh into dist/libmypaint.js/.wasm).
+// When the module is unavailable every function resolves to null/false
+// and the app keeps using the JS mapping in myPaintBrushes.js.
+//
+// Dab rendering: libmypaint computes per-dab parameters (position,
+// radius, opacity, hardness, colour, angle, aspect, eraser, spectral
+// pigment factor) — including all input curves and dynamics. Dabs are
+// rendered onto chunk canvases here: normal/eraser dabs via canvas
+// gradients, pigment dabs (paint > 0) via a JS port of libmypaint's
+// spectral BlendMode_Normal_Paint (weighted geometric mean of spectral
+// reflectances, tables from helpers.c).
 
 let loadPromise = null;
 let wasmModule = null;
 let selfTestDone = false;
+let api = null; // wrapped cwrap set
+let currentHandle = null;
+let currentKey = '';
 
 export function ensureMyPaintWasm() {
   if (!loadPromise) {
@@ -25,6 +34,19 @@ export function ensureMyPaintWasm() {
         wasmModule = await factory({
           locateFile: (path) => (path.endsWith('.wasm') ? './libmypaint.wasm' : path)
         });
+        api = {
+          init: wasmModule.cwrap('brute_init', 'number', []),
+          brushNew: wasmModule.cwrap('brute_brush_new', 'number', []),
+          brushFree: wasmModule.cwrap('brute_brush_free', null, ['number']),
+          fromJson: wasmModule.cwrap('brute_brush_from_json', 'number', ['number', 'string']),
+          fromDefaults: wasmModule.cwrap('brute_brush_from_defaults', null, ['number']),
+          setBase: wasmModule.cwrap('brute_set_base_by_name', null, ['number', 'string', 'number']),
+          newStroke: wasmModule.cwrap('brute_new_stroke', null, ['number']),
+          strokeTo: wasmModule.cwrap('brute_stroke_to_2', 'number', ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'number']),
+          dabsPtr: wasmModule.cwrap('brute_dabs', 'number', []),
+          dabCount: wasmModule.cwrap('brute_dab_count', 'number', [])
+        };
+        api.init();
         return wasmModule;
       } catch (err) {
         console.warn('libmypaint WASM unavailable, using JS MyPaint mapping:', err);
@@ -33,6 +55,10 @@ export function ensureMyPaintWasm() {
     })();
   }
   return loadPromise;
+}
+
+export function setMyPaintSampler(fn) {
+  globalThis.__bruteSampleColor = fn;
 }
 
 // Serialize a parsed brush (myPaintBrushes.js format) into the
@@ -55,33 +81,310 @@ export function brushToLibMyPaintJson(brush) {
   return JSON.stringify({ version: 3, settings });
 }
 
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [h / 360, max === 0 ? 0 : d / max, max];
+}
+
+function simpleHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  return `${str.length}:${h}`;
+}
+
+function buildHandleSync(brush, colorHex) {
+  if (!api || !brush) return null;
+  const [hexR, hexG, hexB] = hexToRgb255(colorHex);
+  const key = `${brush.id}|${simpleHash(brushToLibMyPaintJson(brush))}|${colorHex || ''}`;
+  if (currentHandle && currentKey === key) return currentHandle;
+  if (currentHandle) { try { api.brushFree(currentHandle); } catch (_) {} currentHandle = null; }
+  const handle = api.brushNew();
+  if (!handle) return null;
+  const ok = api.fromJson(handle, brushToLibMyPaintJson(brush));
+  if (!ok) api.fromDefaults(handle);
+  const [h, s, v] = rgbToHsv(hexR, hexG, hexB);
+  api.setBase(handle, 'color_h', h);
+  api.setBase(handle, 'color_s', s);
+  api.setBase(handle, 'color_v', v);
+  currentHandle = handle;
+  currentKey = key;
+  return handle;
+}
+
+// Create (or reuse) the native brush for the given .myb brush + colour.
+// Returns the handle number, or null when WASM is unavailable.
+export async function ensureMyPaintBrushHandle(brush, colorHex) {
+  const mod = await ensureMyPaintWasm();
+  if (!mod || !api || !brush) return null;
+  try {
+    return buildHandleSync(brush, colorHex);
+  } catch (err) {
+    console.warn('libmypaint brush setup failed, using JS mapping:', err);
+    return null;
+  }
+}
+
+// Synchronous variant for use inside the stroke path (module already loaded).
+export function syncMyPaintBrushHandle(brush, colorHex) {
+  if (!api || !brush) return null;
+  try { return buildHandleSync(brush, colorHex); } catch (_) { return null; }
+}
+
+function hexToRgb255(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '#000000'));
+  if (!m) return [0, 0, 0];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function setMyPaintColor(colorHex) {
+  if (!api || !currentHandle) return false;
+  try {
+    const [r, g, b] = hexToRgb255(colorHex);
+    const [h, s, v] = rgbToHsv(r, g, b);
+    api.setBase(currentHandle, 'color_h', h);
+    api.setBase(currentHandle, 'color_s', s);
+    api.setBase(currentHandle, 'color_v', v);
+    return true;
+  } catch (_) { return false; }
+}
+
+export function beginMyPaintStroke() {
+  if (!api || !currentHandle) return false;
+  try { api.newStroke(currentHandle); return true; } catch (_) { return false; }
+}
+
+// Feed one pointer sample; returns copied dab floats:
+// [x,y,radius,opaque,hardness,r,g,b,angle,aspect,alpha_eraser,paint] * n (linear sRGB colours)
+export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom) {
+  if (!api || !currentHandle) return null;
+  try {
+    const count = api.strokeTo(currentHandle, x, y, pressure, 0, 0, dt, viewzoom);
+    if (!count) return new Float32Array(0);
+    const ptr = api.dabsPtr();
+    return wasmModule.HEAPF32.slice(ptr / 4, ptr / 4 + count * 12);
+  } catch (err) {
+    console.warn('libmypaint stroke failed:', err);
+    return null;
+  }
+}
+
+// ------------------------------------------------------------ dab rendering
+const SPECTRAL_R = [0.009281362787953, 0.009732627042016, 0.011254252737167, 0.015105578649573, 0.024797924177217, 0.083622585502406, 0.977865045723212, 1.0, 0.999961046144372, 0.999999992756822];
+const SPECTRAL_G = [0.002854127435775, 0.003917589679914, 0.012132151699187, 0.748259205918013, 1.0, 0.865695937531795, 0.037477469241101, 0.022816789725717, 0.021747419446456, 0.021384940572308];
+const SPECTRAL_B = [0.537052150373386, 0.546646402401469, 0.575501819073983, 0.258778829633924, 0.041709923751716, 0.012662638828324, 0.007485593127390, 0.006766900622462, 0.006699764779016, 0.006676219883241];
+const T_MATRIX = [
+  [0.026595621243689, 0.049779426257903, 0.022449850859496, -0.218453689278271, -0.256894883201278, 0.445881722194840, 0.772365886289756, 0.194498761382537, 0.014038157587820, 0.007687264480513],
+  [-0.032601672674412, -0.061021043498478, -0.052490001018404, 0.206659098273522, 0.572496335158169, 0.317837248815438, -0.021216624031211, -0.019387668756117, -0.001521339050858, -0.000835181622534],
+  [0.339475473216284, 0.635401374177222, 0.771520797089589, 0.113222640692379, -0.055251113343776, -0.048222578468680, -0.012966666339586, -0.001523814504223, -0.000094718948810, -0.000051604594741]
+];
+const WGM_EPS = 0.001;
+
+function rgbToSpectral(r, g, b, out) {
+  const offset = 1 - WGM_EPS;
+  r = r * offset + WGM_EPS;
+  g = g * offset + WGM_EPS;
+  b = b * offset + WGM_EPS;
+  for (let i = 0; i < 10; i++) out[i] = SPECTRAL_R[i] * r + SPECTRAL_G[i] * g + SPECTRAL_B[i] * b;
+}
+
+function spectralToRgb(spec, out) {
+  const offset = 1 - WGM_EPS;
+  for (let c = 0; c < 3; c++) {
+    let t = 0;
+    for (let i = 0; i < 10; i++) t += T_MATRIX[c][i] * spec[i];
+    out[c] = Math.max(0, Math.min(1, (t - WGM_EPS) / offset));
+  }
+}
+
+const srgbToLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+const linearToSrgb = (v) => {
+  v = Math.max(0, Math.min(1, v));
+  return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+};
+
+function chunkOrigin(engine, chunk) {
+  if (engine.isStatic) {
+    return { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 };
+  }
+  return { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
+}
+
+// Draw libmypaint dabs onto the active layer's chunk canvases.
+// Returns true when at least one chunk was touched.
+export function drawMyPaintDabs(engine, dabs) {
+  if (!engine || !dabs || !dabs.length) return false;
+  const layer = engine.activeLayer;
+  if (layer === 0) return false;
+  const chunks = Array.from(engine.chunks.entries());
+  if (!chunks.length) return false;
+  let touched = false;
+  const specA = new Float32Array(10);
+  const specB = new Float32Array(10);
+  const specR = new Float32Array(10);
+  const rgbR = [0, 0, 0];
+
+  for (let d = 0; d + 11 < dabs.length + 1 && d < dabs.length; d += 12) {
+    const x = dabs[d], y = dabs[d + 1], radius = Math.max(0.1, dabs[d + 2]);
+    const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
+    const hardness = Math.max(0, Math.min(1, dabs[d + 4]));
+    const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7]; // linear straight
+    const angle = dabs[d + 8];
+    const aspect = Math.max(0.05, dabs[d + 9] || 1);
+    const alphaEraser = Math.max(0, Math.min(1, dabs[d + 10]));
+    const paint = Math.max(0, Math.min(1, dabs[d + 11]));
+    if (opaque <= 0.001 && alphaEraser <= 0.001) continue;
+
+    const reach = radius * Math.max(1, aspect) + 2;
+    const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
+
+    for (const [chunkId, chunk] of chunks) {
+      const o = chunkOrigin(engine, chunk);
+      const cw = chunk.width, ch = chunk.height;
+      if (x + reach < o.x || x - reach > o.x + cw || y + reach < o.y || y - reach > o.y + ch) continue;
+      const ctx = chunk.ctxs && chunk.ctxs[layer];
+      if (!ctx) continue;
+      const lx = x - o.x, ly = y - o.y;
+
+      if (paint > 0.01 || alphaEraser > 0.01) {
+        // Per-pixel path (pigment spectral blend and/or eraser).
+        const x0 = Math.max(0, Math.floor(lx - reach)), x1 = Math.min(cw, Math.ceil(lx + reach));
+        const y0 = Math.max(0, Math.floor(ly - reach)), y1 = Math.min(ch, Math.ceil(ly + reach));
+        if (x1 <= x0 || y1 <= y0) continue;
+        const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+        const px = img.data;
+        rgbToSpectral(cr, cg, cb, specA);
+        for (let py = y0; py < y1; py++) {
+          for (let pxx = x0; pxx < x1; pxx++) {
+            const dx = pxx + 0.5 - lx, dy = py + 0.5 - ly;
+            const ex = dx * cosA - dy * sinA;
+            const ey = dx * sinA + dy * cosA;
+            const norm = Math.sqrt((ex / radius) ** 2 + (ey * aspect / radius) ** 2);
+            if (norm >= 1) continue;
+            let mask;
+            if (hardness >= 0.999) mask = 1;
+            else if (norm <= hardness) mask = 1;
+            else {
+              const t = (1 - norm) / Math.max(0.001, 1 - hardness);
+              mask = t * t * (3 - 2 * t);
+            }
+            if (mask <= 0.001) continue;
+            const idx = ((py - y0) * (x1 - x0) + (pxx - x0)) * 4;
+            const ba = px[idx + 3] / 255;
+            // Bottom straight linear colour.
+            let br = 0, bg = 0, bb = 0;
+            if (ba > 0.001) {
+              // px[] is premultiplied sRGB: straighten, then linearize.
+              br = srgbToLinear(Math.min(1, (px[idx] / 255) / ba));
+              bg = srgbToLinear(Math.min(1, (px[idx + 1] / 255) / ba));
+              bb = srgbToLinear(Math.min(1, (px[idx + 2] / 255) / ba));
+            }
+            let outA = ba, outR = br, outG = bg, outB = bb;
+            // Eraser portion (alpha removal).
+            if (alphaEraser > 0) {
+              const k = 1 - mask * opaque * alphaEraser;
+              outA = ba * k;
+            }
+            // Normal portion.
+            const opaN = mask * opaque * (1 - alphaEraser) * (1 - paint);
+            if (opaN > 0.001) {
+              const na = opaN + (1 - opaN) * outA;
+              outR = (opaN * cr + (1 - opaN) * outA * outR) / Math.max(na, 0.0001);
+              outG = (opaN * cg + (1 - opaN) * outA * outG) / Math.max(na, 0.0001);
+              outB = (opaN * cb + (1 - opaN) * outA * outB) / Math.max(na, 0.0001);
+              outA = na;
+            }
+            // Pigment (spectral) portion.
+            const opaP = mask * opaque * (1 - alphaEraser) * paint;
+            if (opaP > 0.001) {
+              if (outA > 0.001) {
+                rgbToSpectral(outR, outG, outB, specB);
+                const denom = opaP + (1 - opaP) * outA;
+                const facA = opaP / Math.max(denom, 0.0001);
+                const facB = 1 - facA;
+                for (let i = 0; i < 10; i++) {
+                  specR[i] = Math.pow(Math.max(specA[i], 0), facA) * Math.pow(Math.max(specB[i], 0), facB);
+                }
+                spectralToRgb(specR, rgbR);
+                const na = opaP + (1 - opaP) * outA;
+                outR = (opaP * rgbR[0] + (1 - opaP) * outA * outR) / Math.max(na, 0.0001);
+                outG = (opaP * rgbR[1] + (1 - opaP) * outA * outG) / Math.max(na, 0.0001);
+                outB = (opaP * rgbR[2] + (1 - opaP) * outA * outB) / Math.max(na, 0.0001);
+                outA = na;
+              } else {
+                const na = opaP + (1 - opaP) * outA;
+                outR = (opaP * cr + (1 - opaP) * outA * outR) / Math.max(na, 0.0001);
+                outG = (opaP * cg + (1 - opaP) * outA * outG) / Math.max(na, 0.0001);
+                outB = (opaP * cb + (1 - opaP) * outA * outB) / Math.max(na, 0.0001);
+                outA = na;
+              }
+            }
+            const pa = Math.max(0, Math.min(1, outA));
+            px[idx] = Math.round(linearToSrgb(outR) * pa * 255);
+            px[idx + 1] = Math.round(linearToSrgb(outG) * pa * 255);
+            px[idx + 2] = Math.round(linearToSrgb(outB) * pa * 255);
+            px[idx + 3] = Math.round(pa * 255);
+          }
+        }
+        ctx.putImageData(img, x0, y0);
+      } else {
+        // Fast path: elliptical radial-gradient dab, normal blend.
+        const sr = linearToSrgb(cr), sg = linearToSrgb(cg), sb = linearToSrgb(cb);
+        const col = `rgba(${Math.round(sr * 255)},${Math.round(sg * 255)},${Math.round(sb * 255)},`;
+        ctx.save();
+        try {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.translate(lx, ly);
+          ctx.rotate(angle);
+          ctx.scale(1, 1 / aspect);
+          const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+          grad.addColorStop(0, `${col}${opaque})`);
+          grad.addColorStop(Math.max(0.001, hardness * 0.85), `${col}${opaque})`);
+          grad.addColorStop(1, `${col}0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
+      }
+
+      touched = true;
+      try { engine._markDirty(chunkId, layer); } catch (_) {}
+      engine.strokeMinX = Math.min(engine.strokeMinX ?? Infinity, x - reach);
+      engine.strokeMaxX = Math.max(engine.strokeMaxX ?? -Infinity, x + reach);
+      engine.strokeMinY = Math.min(engine.strokeMinY ?? Infinity, y - reach);
+      engine.strokeMaxY = Math.max(engine.strokeMaxY ?? -Infinity, y + reach);
+    }
+  }
+  return touched;
+}
+
 // One-time smoke test: drive the real libmypaint dynamics with a short
 // synthetic stroke and log how many dabs it produced (console only).
 export async function selfTestMyPaintWasm(brush) {
   if (selfTestDone) return 0;
   selfTestDone = true;
-  const mod = await ensureMyPaintWasm();
-  if (!mod) return 0;
+  const handle = await ensureMyPaintBrushHandle(brush, '#000000');
+  if (!handle) return 0;
   try {
-    const brushNew = mod.cwrap('brute_brush_new', 'number', []);
-    const brushFree = mod.cwrap('brute_brush_free', null, ['number']);
-    const fromJson = mod.cwrap('brute_brush_from_json', 'number', ['number', 'string']);
-    const fromDefaults = mod.cwrap('brute_brush_from_defaults', null, ['number']);
-    const newStroke = mod.cwrap('brute_new_stroke', null, ['number']);
-    const strokeTo = mod.cwrap('brute_stroke_to_2', 'number', ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'number']);
-    const dabCount = mod.cwrap('brute_dab_count', 'number', []);
-
-    const handle = brushNew();
-    if (!handle) return 0;
-    let ok = 0;
-    if (brush) ok = fromJson(handle, brushToLibMyPaintJson(brush));
-    if (!ok) fromDefaults(handle);
-    newStroke(handle);
+    beginMyPaintStroke();
     let total = 0;
     for (let i = 0; i <= 10; i++) {
-      total = strokeTo(handle, i * 10, 0, 0.8, 0, 0, 0.016, 0);
+      const dabs = strokeMyPaintDabs(i * 10, 0, 0.8, 0.016, 0);
+      total = dabs ? dabs.length / 12 : 0;
     }
-    brushFree(handle);
     console.info(`[MyPaint] libmypaint WASM ready, synthetic stroke produced ${total} dabs (pigment via paint_mode)`);
     return total;
   } catch (err) {

@@ -416,7 +416,7 @@ async function inflateRaw(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function extractMybFilesFromZip(buffer) {
+export async function extractZipEntries(buffer) {
   const bytes = new Uint8Array(buffer);
   const dv = new DataView(buffer);
   // Find End Of Central Directory record.
@@ -440,8 +440,7 @@ export async function extractMybFilesFromZip(buffer) {
     const localOffset = dv.getUint32(pos + 42, true);
     const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
     pos += 46 + nameLen + extraLen + commentLen;
-    const lower = name.toLowerCase();
-    if (!lower.endsWith('.myb') || name.startsWith('__MACOSX/') || name.split('/').pop().startsWith('._')) continue;
+    if (!name || name.endsWith('/') || name.startsWith('__MACOSX/') || name.split('/').pop().startsWith('._')) continue;
     // Local header -> file data.
     if (localOffset + 30 > bytes.length || dv.getUint32(localOffset, true) !== 0x04034b50) continue;
     const lNameLen = dv.getUint16(localOffset + 26, true);
@@ -452,7 +451,35 @@ export async function extractMybFilesFromZip(buffer) {
     if (method === 0) data = comp;
     else if (method === 8) data = await inflateRaw(comp);
     else continue;
-    out.push({ name: name.split('/').pop(), text: decoder.decode(data) });
+    out.push({ name: name.split('/').pop(), bytes: data });
   }
   return out;
+}
+
+export async function extractMybFilesFromZip(buffer) {
+  const entries = await extractZipEntries(buffer);
+  const decoder = new TextDecoder();
+  return entries
+    .filter((e) => e.name.toLowerCase().endsWith('.myb'))
+    .map((e) => ({ name: e.name, text: decoder.decode(e.bytes) }));
+}
+
+// Downscale a preview image (brush-pack PNG/JPG) to a small data URL for
+// the palette cell thumbnail. Returns null on any failure.
+export async function imageBytesToThumbDataURL(bytes, mime = 'image/png') {
+  try {
+    if (typeof createImageBitmap !== 'function') return null;
+    const bmp = await createImageBitmap(new Blob([bytes], { type: mime }));
+    const maxDim = 72;
+    const scale = Math.min(1, maxDim / Math.max(1, bmp.width), maxDim / Math.max(1, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    if (bmp.close) bmp.close();
+    return c.toDataURL('image/webp', 0.6);
+  } catch (_) {
+    return null;
+  }
 }

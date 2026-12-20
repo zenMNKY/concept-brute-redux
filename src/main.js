@@ -47,7 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
-import { ensureMyPaintWasm, selfTestMyPaintWasm } from './myPaintWasm.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -432,8 +432,15 @@ class App {
         onMyPaintBrushSelected: (brush, stamp, params, opts = {}) => {
             if (!this.engine || !brush || !stamp) return;
             // Lazily load the real libmypaint engine when available (no-op
-            // fallback to the JS mapping below when it is not built).
-            ensureMyPaintWasm().then((mod) => { if (mod) selfTestMyPaintWasm(brush); }).catch(() => {});
+            // fallback to the JS mapping above when it is not built).
+            this._mpState = { ready: false, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
+            ensureMyPaintWasm().then(async (mod) => {
+                if (!mod) return;
+                this._ensureMyPaintSampler();
+                const handle = await ensureMyPaintBrushHandle(brush, this.engine.brush.color);
+                this._mpState = { ready: !!handle, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
+                selfTestMyPaintWasm(brush);
+            }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;
             this.engine.brush.tip = stamp;
             if (params) {
@@ -6345,6 +6352,105 @@ class App {
   openLayerColorCorrection(layerIndex) {
     if (!this.layerColorController || layerIndex <= 0) return;
     this.layerColorController.open(layerIndex);
+  }
+
+  _ensureMyPaintSampler() {
+    if (this._mpSamplerRegistered) return;
+    this._mpSamplerRegistered = true;
+    setMyPaintSampler((x, y, radius) => this._sampleMyPaintColor(x, y, radius));
+  }
+
+  // Average straight-linear colour over a disc on the active layer's chunk
+  // canvases (feeds libmypaint smudge via the glue surface callbacks).
+  _sampleMyPaintColor(x, y, radius) {
+    const engine = this.engine;
+    if (!engine || engine.activeLayer === 0) return [0, 0, 0, 0];
+    const layer = engine.activeLayer;
+    const r = Math.max(1, radius || 1);
+    const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
+    let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
+    const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    for (const chunk of engine.chunks.values()) {
+      const o = engine.isStatic
+        ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
+        : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
+      const ix0 = Math.max(0, Math.floor(x0 - o.x)), ix1 = Math.min(chunk.width, Math.ceil(x1 - o.x));
+      const iy0 = Math.max(0, Math.floor(y0 - o.y)), iy1 = Math.min(chunk.height, Math.ceil(y1 - o.y));
+      if (ix1 <= ix0 || iy1 <= iy0) continue;
+      const ctx = chunk.ctxs && chunk.ctxs[layer];
+      if (!ctx) continue;
+      let img;
+      try { img = ctx.getImageData(ix0, iy0, ix1 - ix0, iy1 - iy0); } catch (_) { continue; }
+      const data = img.data;
+      const stride = Math.max(1, Math.floor(r / 8));
+      for (let py = iy0; py < iy1; py += stride) {
+        for (let px = ix0; px < ix1; px += stride) {
+          const dx = o.x + px + 0.5 - x, dy = o.y + py + 0.5 - y;
+          if (dx * dx + dy * dy > r * r) continue;
+          const idx = ((py - iy0) * (ix1 - ix0) + (px - ix0)) * 4;
+          const a = data[idx + 3] / 255;
+          pr += toLin(data[idx] / 255);
+          pg += toLin(data[idx + 1] / 255);
+          pb += toLin(data[idx + 2] / 255);
+          pa += a;
+          weight += 1;
+        }
+      }
+    }
+    if (!weight || pa <= 0.0001) return [0, 0, 0, 0];
+    const alpha = pa / weight;
+    return [
+      Math.max(0, Math.min(1, (pr / weight) / alpha)),
+      Math.max(0, Math.min(1, (pg / weight) / alpha)),
+      Math.max(0, Math.min(1, (pb / weight) / alpha)),
+      Math.max(0, Math.min(1, alpha))
+    ];
+  }
+
+  beginMyPaintStrokeSegment(engine) {
+    if (this._mpState) this._mpState.started = false;
+  }
+
+  // Engine hook (called from _paintOnChunks): paint one segment through
+  // libmypaint when a MyPaint brush is active and the WASM engine is ready.
+  // Returns true when the segment was fully handled by libmypaint.
+  paintMyPaintSegment(engine, from, to) {
+    const tm = this.tipManager;
+    if (!tm || tm.activeBrushKind !== 'mypaint' || !to) return false;
+    if (!engine || engine.activeLayer === 0) return false;
+    const toolType = engine.brush?.type;
+    if (toolType !== TOOLS.BRUSH && toolType !== TOOLS.ERASER) return false;
+    const st = this._mpState;
+    if (!st?.ready) return false;
+    try {
+      const brush = tm.getActiveMyPaintBrush?.();
+      if (!brush || brush.id !== st.brushId) return false;
+      if (st.colorHex !== engine.brush.color) {
+        setMyPaintColor(engine.brush.color);
+        st.colorHex = engine.brush.color;
+      }
+      const pressureRaw = Number.isFinite(to.pressure) ? to.pressure
+        : (Number.isFinite(from?.pressure) ? from.pressure : (st.lastPressure ?? engine.lastPressure ?? 0.5));
+      const pressure = Math.max(0, Math.min(1, pressureRaw));
+      const now = performance.now();
+      const dt = st.lastT ? Math.max(0.001, Math.min(0.1, (now - st.lastT) / 1000)) : 0.008;
+      const viewzoom = Math.log(Math.max(0.01, engine.zoom || 1));
+      if (!st.started) {
+        beginMyPaintStroke();
+        st.started = true;
+        if (from && (from.x !== to.x || from.y !== to.y)) {
+          const d0 = strokeMyPaintDabs(from.x, from.y, pressure, 0.001, viewzoom);
+          if (d0 && d0.length) drawMyPaintDabs(engine, d0);
+        }
+      }
+      const dabs = strokeMyPaintDabs(to.x, to.y, pressure, dt, viewzoom);
+      st.lastT = now;
+      st.lastPressure = pressure;
+      if (dabs && dabs.length) drawMyPaintDabs(engine, dabs);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   setLayer(index) {

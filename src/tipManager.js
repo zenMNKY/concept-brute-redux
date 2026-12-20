@@ -1,4 +1,4 @@
-import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractMybFilesFromZip } from './myPaintBrushes.js';
+import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractZipEntries, imageBytesToThumbDataURL } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
   'pressureEnabled', 'pressureOpacityInfluence', 'pressureSizeInfluence',
@@ -658,13 +658,21 @@ export class TipManager {
     if (!grid) return;
     const brushes = this.myPaintStore.brushes;
     const existing = grid.querySelectorAll('.tip-swatch');
-    if (existing.length === brushes.length && brushes.length > 0 && grid.dataset.paletteKind === 'mypaint') {
+    const thumbMismatch = existing.length === brushes.length && brushes.some((b, i) => {
+      const slot = existing[i];
+      return !!b.thumbnail !== !!(slot && slot.querySelector('img'));
+    });
+    if (existing.length === brushes.length && brushes.length > 0 && grid.dataset.paletteKind === 'mypaint' && !thumbMismatch) {
       existing.forEach((slot, i) => {
         const brush = brushes[i];
         if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
         slot.classList.toggle('active-swatch', this.activeMyPaintIndex === i);
         slot.title = brush.name;
         const tipCanvas = brush._stamp;
+        const imgEl = slot.querySelector('img');
+        if (imgEl && brush.thumbnail && imgEl.getAttribute('src') !== brush.thumbnail) {
+          imgEl.src = brush.thumbnail;
+        }
         if (tipCanvas && (forceRedraw || slot._drawnCanvas !== tipCanvas)) {
           const thumb = slot.querySelector('canvas');
           if (thumb) {
@@ -685,11 +693,19 @@ export class TipManager {
       slot.className = 'tip-swatch';
       slot.title = brush.name;
       if (this.activeMyPaintIndex === i) slot.classList.add('active-swatch');
-      const thumb = document.createElement('canvas');
-      thumb.width = 64; thumb.height = 64;
-      thumb.getContext('2d').drawImage(brush._stamp, 0, 0, 64, 64);
-      slot._drawnCanvas = brush._stamp;
-      slot.appendChild(thumb);
+      if (brush.thumbnail) {
+        const img = document.createElement('img');
+        img.src = brush.thumbnail;
+        img.alt = brush.name;
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
+        slot.appendChild(img);
+      } else {
+        const thumb = document.createElement('canvas');
+        thumb.width = 64; thumb.height = 64;
+        thumb.getContext('2d').drawImage(brush._stamp, 0, 0, 64, 64);
+        slot._drawnCanvas = brush._stamp;
+        slot.appendChild(thumb);
+      }
       slot.onclick = () => this.selectMyPaintBrush(i);
       grid.appendChild(slot);
     });
@@ -1142,22 +1158,51 @@ export class TipManager {
         const files = e.target.files;
         if (!files || !files.length) return;
         try {
-          for (const file of Array.from(files)) {
+          const fileList = Array.from(files);
+          // Preview thumbnails shipped alongside brushes (pack .png files,
+          // or loose .png selected together with .myb files), matched by
+          // basename without extension.
+          const thumbByBase = new Map();
+          const collectThumb = async (name, bytes, mime) => {
+            const base = name.replace(/\.[^.]+$/, '').toLowerCase();
+            if (!base || thumbByBase.has(base)) return;
+            const url = await imageBytesToThumbDataURL(bytes, mime);
+            if (url) thumbByBase.set(base, url);
+          };
+          for (const file of fileList) {
+            const lower = (file.name || '').toLowerCase();
+            if (/\.(png|jpe?g|webp)$/.test(lower)) {
+              await collectThumb(file.name, new Uint8Array(await file.arrayBuffer()), file.type || 'image/png');
+            } else if (lower.endsWith('.zip')) {
+              const entries = await extractZipEntries(await file.arrayBuffer());
+              for (const e of entries) {
+                if (/\.(png|jpe?g|webp)$/i.test(e.name)) await collectThumb(e.name, e.bytes, 'image/png');
+              }
+            }
+          }
+          const attachThumb = (brush) => {
+            const base = (brush.name || '').toLowerCase();
+            if (thumbByBase.has(base)) brush.thumbnail = thumbByBase.get(base);
+            return brush;
+          };
+          for (const file of fileList) {
             const lower = (file.name || '').toLowerCase();
             if (lower.endsWith('.zip')) {
               // MyPaint brush pack: import every .myb inside as its own brush.
-              const entries = await extractMybFilesFromZip(await file.arrayBuffer());
+              const entries = await extractZipEntries(await file.arrayBuffer());
+              const decoder = new TextDecoder();
               for (const entry of entries) {
-                const brush = parseMyb(entry.text, entry.name);
+                if (!entry.name.toLowerCase().endsWith('.myb')) continue;
+                const brush = parseMyb(decoder.decode(entry.bytes), entry.name);
                 if (brush && Object.keys(brush.settings).length) {
-                  this.appendMyPaintBrush(brush);
+                  this.appendMyPaintBrush(attachThumb(brush));
                 }
               }
-            } else {
+            } else if (lower.endsWith('.myb')) {
               const text = await file.text();
               const brush = parseMyb(text, file.name);
               if (brush && Object.keys(brush.settings).length) {
-                this.appendMyPaintBrush(brush);
+                this.appendMyPaintBrush(attachThumb(brush));
               }
             }
           }

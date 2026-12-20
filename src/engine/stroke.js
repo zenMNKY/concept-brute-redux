@@ -152,6 +152,8 @@ export function _startStroke(e) {
       return;
   }
 
+  try { this.app?.beginMyPaintStrokeSegment?.(this); } catch (_) {}
+
   // Blur any active text input so keyboard shortcuts work immediately
   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
       document.activeElement.blur();
@@ -2285,6 +2287,11 @@ export function _paintWireframeIncrementally(j) {
 
 export function _paintOnChunks(from, to, size, opacity, color, endSize = size, endOpacity = opacity, endColor = color) {
   if (this.activeLayer === 0) return;
+  // MyPaint brushes with the libmypaint WASM engine ready paint through
+  // the real libmypaint dynamics instead of stamp-along-path.
+  try {
+    if (this.app?.paintMyPaintSegment?.(this, from, to)) return;
+  } catch (_) {}
   
   // 1. Prepare Brush Params
   const isSmudge = this.brush.type === TOOLS.SMUDGE;

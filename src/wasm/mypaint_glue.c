@@ -76,12 +76,35 @@ draw_dab_pigment_cb(MyPaintSurface2 *self,
                       opaque, hardness, alpha_eraser, aspect_ratio, angle, paint);
 }
 
+// JS sampler registered by the app: __bruteSampleColor(x, y, radius)
+// returns [linear_r, linear_g, linear_b, alpha] (straight, linear sRGB)
+// averaged over the dab disc on the actual chunk canvas. This is what
+// makes libmypaint smudge pick up real canvas colour.
+EM_JS(void, brute_js_get_color, (float x, float y, float radius,
+                                 float *r, float *g, float *b, float *a), {
+    const fn = globalThis.__bruteSampleColor;
+    if (fn) {
+        const c = fn(x, y, radius);
+        if (c) {
+            HEAPF32[r >> 2] = c[0];
+            HEAPF32[g >> 2] = c[1];
+            HEAPF32[b >> 2] = c[2];
+            HEAPF32[a >> 2] = c[3];
+            return;
+        }
+    }
+    HEAPF32[r >> 2] = last_r;
+    HEAPF32[g >> 2] = last_g;
+    HEAPF32[b >> 2] = last_b;
+    HEAPF32[a >> 2] = last_a;
+});
+
 static void
 get_color_cb(MyPaintSurface *self, float x, float y, float radius,
              float *color_r, float *color_g, float *color_b, float *color_a)
 {
-    (void)self; (void)x; (void)y; (void)radius;
-    *color_r = last_r; *color_g = last_g; *color_b = last_b; *color_a = last_a;
+    (void)self;
+    brute_js_get_color(x, y, radius, color_r, color_g, color_b, color_a);
 }
 
 static void
@@ -89,8 +112,8 @@ get_color_pigment_cb(MyPaintSurface2 *self, float x, float y, float radius,
                      float *color_r, float *color_g, float *color_b,
                      float *color_a, float paint)
 {
-    (void)self; (void)x; (void)y; (void)radius; (void)paint;
-    *color_r = last_r; *color_g = last_g; *color_b = last_b; *color_a = last_a;
+    (void)self; (void)paint;
+    brute_js_get_color(x, y, radius, color_r, color_g, color_b, color_a);
 }
 
 static void begin_atomic_cb(MyPaintSurface *self) { (void)self; }
