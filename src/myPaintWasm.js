@@ -254,12 +254,14 @@ export function drawMyPaintDabs(engine, dabs) {
   const chunks = Array.from(engine.chunks.entries());
   if (!chunks.length) return false;
   let touched = false;
+  // Freeze guard: never process an unbounded dab batch in one call.
+  const dabLimit = Math.min(dabs.length, 600 * 12);
   const specA = new Float32Array(10);
   const specB = new Float32Array(10);
   const specR = new Float32Array(10);
   const rgbR = [0, 0, 0];
 
-  for (let d = 0; d + 11 < dabs.length + 1 && d < dabs.length; d += 12) {
+  for (let d = 0; d < dabLimit; d += 12) {
     const x = dabs[d], y = dabs[d + 1], radius = Math.max(0.1, dabs[d + 2]);
     const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
     const hardness = Math.max(0, Math.min(1, dabs[d + 4]));
@@ -281,8 +283,10 @@ export function drawMyPaintDabs(engine, dabs) {
       if (!ctx) continue;
       const lx = x - o.x, ly = y - o.y;
 
-      if (paint > 0.01 || alphaEraser > 0.01) {
-        // Per-pixel path (pigment spectral blend and/or eraser).
+      const usePerPixel = (paint > 0.01 || alphaEraser > 0.01) && radius <= 90;
+      if (usePerPixel) {
+        // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
+        // dabs fall through to the gradient path below to avoid freezes.
         const x0 = Math.max(0, Math.floor(lx - reach)), x1 = Math.min(cw, Math.ceil(lx + reach));
         const y0 = Math.max(0, Math.floor(ly - reach)), y1 = Math.min(ch, Math.ceil(ly + reach));
         if (x1 <= x0 || y1 <= y0) continue;

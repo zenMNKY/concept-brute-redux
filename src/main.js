@@ -433,7 +433,12 @@ class App {
             if (!this.engine || !brush || !stamp) return;
             // Lazily load the real libmypaint engine when available (no-op
             // fallback to the JS mapping above when it is not built).
-            this._mpState = { ready: false, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
+            // Keep readiness across refreshTip-driven re-calls for the same
+            // brush, otherwise a stroke can start on the fallback stamp path
+            // and flip to libmypaint (e.g. eraser) dabs mid-stroke.
+            if (!this._mpState || this._mpState.brushId !== brush.id) {
+                this._mpState = { ready: false, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
+            }
             ensureMyPaintWasm().then(async (mod) => {
                 const engineLine = document.getElementById('mypaint-engine-line');
                 if (!mod) {
@@ -6410,7 +6415,7 @@ class App {
         }
       }
     }
-    if (!weight || pa <= 0.0001) return [0, 0, 0, 0];
+    if (!weight || pa <= 0.0001) return null; // glue falls back to last dab colour (smudge continuity)
     const alpha = pa / weight;
     return [
       Math.max(0, Math.min(1, (pr / weight) / alpha)),
