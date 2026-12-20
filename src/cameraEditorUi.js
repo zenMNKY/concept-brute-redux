@@ -83,6 +83,11 @@ export class CameraEditorController {
       this.app._makeDraggable(this.modal, this.handle);
     }
 
+    // Re-fit on rotate/resize so portrait <-> landscape stays correct.
+    const refit = () => { if (this.isOpen) this._fitModalToViewport(); };
+    window.addEventListener('resize', refit);
+    window.addEventListener('orientationchange', refit);
+
     this.syncUI();
   }
 
@@ -435,10 +440,57 @@ export class CameraEditorController {
     });
   }
 
+  // Show the Camera window in portrait exactly as it looks in landscape:
+  // the internal layout is a two-column landscape design (stage + 390px
+  // controls column). On a narrow portrait phone the columns get crushed
+  // off-screen, so lay the modal out at its full landscape design size
+  // (980x700 = the stylesheet maxima) and zoom-scale the whole window to
+  // fit the viewport, centred. Landscape/tablet keeps normal sizing.
+  _fitModalToViewport() {
+    const modal = this.modal;
+    if (!modal) return;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (!vw || !vh) return;
+    const DESIGN_W = 980;
+    const DESIGN_H = 700;
+    const narrowPortrait = vw < DESIGN_W && vh > vw && vw < 720;
+    if (!narrowPortrait) {
+      // Landscape / tablet: stylesheet sizing (90vw x 88vh, capped 980x700)
+      // + interface-scale zoom, centred.
+      modal.style.zoom = '';
+      modal.style.width = '';
+      modal.style.height = '';
+      modal.style.maxWidth = '';
+      modal.style.maxHeight = '';
+      modal.style.boxSizing = '';
+      modal.style.left = '50%';
+      modal.style.top = '50%';
+      modal.style.transform = 'translate(-50%, -50%)';
+      return;
+    }
+    const s = Math.max(0.05, Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H));
+    modal.style.width = `${DESIGN_W}px`;
+    modal.style.height = `${DESIGN_H}px`;
+    modal.style.maxWidth = 'none';
+    modal.style.maxHeight = 'none';
+    modal.style.boxSizing = 'border-box';
+    modal.style.zoom = String(s);
+    modal.style.transform = 'none';
+    modal.style.left = '0px';
+    modal.style.top = '0px';
+    const r = modal.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      modal.style.left = `${Math.max(0, (vw - r.width) / 2 / s)}px`;
+      modal.style.top = `${Math.max(0, (vh - r.height) / 2 / s)}px`;
+    }
+  }
+
   openModal() {
     if (!this.modal) return;
     this.isOpen = true;
     this.modal.classList.remove('hidden');
+    this._fitModalToViewport();
     this.syncUI();
   }
 
@@ -448,6 +500,16 @@ export class CameraEditorController {
     this._spaceDown = false;
     this.previewCanvas?.classList.remove('is-panning-horizon');
     this.modal.classList.add('hidden');
+    // Restore stylesheet positioning for the next open.
+    this.modal.style.zoom = '';
+    this.modal.style.width = '';
+    this.modal.style.height = '';
+    this.modal.style.maxWidth = '';
+    this.modal.style.maxHeight = '';
+    this.modal.style.boxSizing = '';
+    this.modal.style.left = '';
+    this.modal.style.top = '';
+    this.modal.style.transform = '';
   }
 
   _persist() {

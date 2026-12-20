@@ -2644,9 +2644,11 @@ class App {
       
       if (el.id === 'modal-ref-editor' || el.id === 'modal-surface-creator' || el.id === 'modal-color-studio' || el.id === 'modal-layer-color' || el.id === 'modal-tip-branches' || el.id === 'modal-camera-editor' || el.id === 'modal-keybinds' || el.id === 'modal-new-project' || el.id === 'modal-project-details' || el.id === 'modal-export') {
         const rect = el.getBoundingClientRect();
+        const z = parseFloat(el.style.zoom) || parseFloat(getComputedStyle(el).zoom) || 1;
+        el._dragZoom = z;
         el.style.transform = 'none';
-        el.style.left = rect.left + 'px';
-        el.style.top = rect.top + 'px';
+        el.style.left = (rect.left / z) + 'px';
+        el.style.top = (rect.top / z) + 'px';
       }
 
       
@@ -2670,7 +2672,7 @@ class App {
       pos4 = e.clientY;
       // Panels are rendered with CSS zoom (interface scale); pointer deltas
       // are in visual pixels, so convert them back to layout pixels.
-      const uiScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+      const uiScale = el._dragZoom || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
       el.style.top = (el.offsetTop - pos2 / uiScale) + "px";
       el.style.left = (el.offsetLeft - pos1 / uiScale) + "px";
       el.style.right = 'auto'; 
