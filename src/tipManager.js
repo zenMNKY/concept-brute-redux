@@ -543,6 +543,8 @@ export class TipManager {
     const myBtn = document.getElementById('tab-mypaint-tips');
     if (regBtn) regBtn.classList.toggle('active-btn', this.brushTab !== 'mypaint');
     if (myBtn) myBtn.classList.toggle('active-btn', this.brushTab === 'mypaint');
+    const engineLine = document.getElementById('mypaint-engine-line');
+    if (engineLine) engineLine.style.display = this.brushTab === 'mypaint' ? 'block' : 'none';
   }
 
   setBrushTab(tab) {

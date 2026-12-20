@@ -392,6 +392,13 @@ export class MyPaintSettingsUi {
     const brush = this._activeBrush();
     const nameEl = document.getElementById('mypaint-settings-name');
     if (nameEl) nameEl.textContent = brush ? brush.name : '—';
+    const engineEl = document.getElementById('mypaint-engine-status');
+    if (engineEl) {
+      const ready = !!this.app._mpState?.ready;
+      engineEl.textContent = ready
+        ? 'ENGINE: LIBMYPAINT'
+        : 'ENGINE: JS FALLBACK (press a brush in the MYPAINT tab; if this persists the WASM build failed — see CI log)';
+    }
     if (!brush) return;
     SETTING_FIELDS.forEach((field) => {
       const refs = this._rows.get(field.key);

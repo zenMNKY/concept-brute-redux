@@ -435,18 +435,22 @@ class App {
             // fallback to the JS mapping above when it is not built).
             this._mpState = { ready: false, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
             ensureMyPaintWasm().then(async (mod) => {
+                const engineLine = document.getElementById('mypaint-engine-line');
                 if (!mod) {
-                    if (opts?.fromSelect) this._status?.(`MYPAINT: ${brush.name} — JS FALLBACK (WASM MISSING)`);
+                    if (engineLine) engineLine.textContent = 'ENGINE: JS FALLBACK — WASM NOT LOADED';
+                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — JS FALLBACK (WASM NOT LOADED)`);
                     return;
                 }
                 this._ensureMyPaintSampler();
                 const handle = await ensureMyPaintBrushHandle(brush, this.engine.brush.color);
                 this._mpState = { ready: !!handle, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
-                if (opts?.fromSelect) {
-                    const st = getMyPaintLoadState();
-                    this._status?.(`MYPAINT: ${brush.name} — ${handle ? (st.fromJsonOk ? 'LIBMYPAINT' : 'LIBMYPAINT DEFAULTS (SETTINGS REJECTED)') : 'JS FALLBACK'}`);
-                }
-                selfTestMyPaintWasm(brush);
+                const st = getMyPaintLoadState();
+                const engineText = handle
+                  ? (st.fromJsonOk ? 'ENGINE: LIBMYPAINT' : 'ENGINE: LIBMYPAINT DEFAULTS — SETTINGS REJECTED')
+                  : 'ENGINE: JS FALLBACK';
+                if (engineLine) engineLine.textContent = engineText;
+                if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — ${engineText.replace('ENGINE: ', '')}`);
+                this.myPaintSettings?.syncUI?.();
             }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;
             this.engine.brush.tip = stamp;
@@ -6433,10 +6437,9 @@ class App {
     try {
       const brush = tm.getActiveMyPaintBrush?.();
       if (!brush || brush.id !== st.brushId) return false;
-      if (st.colorHex !== engine.brush.color) {
-        setMyPaintColor(engine.brush.color);
-        st.colorHex = engine.brush.color;
-      }
+      // Keep the native brush colour in sync (cheap: three base values).
+      setMyPaintColor(engine.brush.color);
+      st.colorHex = engine.brush.color;
       const pressureRaw = Number.isFinite(to.pressure) ? to.pressure
         : (Number.isFinite(from?.pressure) ? from.pressure : (st.lastPressure ?? engine.lastPressure ?? 0.5));
       const pressure = Math.max(0, Math.min(1, pressureRaw));

@@ -3,9 +3,19 @@
 # MyPaint brush engine. CI ONLY (see agents.md: nothing is compiled
 # locally). The workflow step wraps this tolerantly: on failure the app
 # falls back to the JS MyPaint mapping in src/myPaintBrushes.js.
-set -uo pipefail
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# Emscripten must be on PATH (setup-emsdk normally exports it; be defensive).
+if ! command -v emcc >/dev/null 2>&1; then
+  if [ -n "${EMSDK:-}" ] && [ -f "$EMSDK/upstream/emscripten/emsdk_env.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$EMSDK/upstream/emscripten/emsdk_env.sh" >/dev/null 2>&1 || true
+  fi
+fi
+command -v emcc >/dev/null 2>&1 || { echo "ERROR: emcc not on PATH" >&2; exit 1; }
+command -v emcmake >/dev/null 2>&1 || { echo "ERROR: emcmake not on PATH" >&2; exit 1; }
 
 mkdir -p build-libmypaint/include dist
 
@@ -24,16 +34,19 @@ emcmake cmake -S third_party/json-c -B build-libmypaint/jsonc-build \
   -DBUILD_SHARED_LIBS=OFF \
   -DENABLE_STATIC=ON \
   -DENABLE_HIDDEN_SYMBOLS=OFF \
+  -DBUILD_TESTING=OFF \
   -DDISABLE_WERROR=ON
 cmake --build build-libmypaint/jsonc-build -j2
 JSONC_LIB="$(find build-libmypaint/jsonc-build -name 'libjson-c.a' | head -n 1)"
 if [ -z "$JSONC_LIB" ]; then
-  echo "libjson-c.a not found after json-c build" >&2
+  echo "ERROR: libjson-c.a not found after json-c build" >&2
   exit 1
 fi
 
 # --- 4. Compile libmypaint core + glue to WASM ---
-# Core source list mirrors LIBMYPAINT_SOURCES in third_party/libmypaint/Makefile.am
+# Deliberately excludes the tiled-surface/operationqueue/tilemap/symmetry
+# files (OpenMP/pthread users we don't need: the glue implements its own
+# recording Surface2). brush.c/mapping/surface only need the files below.
 emcc -O2 \
   -Ibuild-libmypaint/include \
   -Ithird_party/libmypaint \
@@ -43,18 +56,12 @@ emcc -O2 \
   third_party/libmypaint/fifo.c \
   third_party/libmypaint/helpers.c \
   third_party/libmypaint/mypaint-mapping.c \
-  third_party/libmypaint/mypaint.c \
   third_party/libmypaint/mypaint-brush.c \
   third_party/libmypaint/mypaint-brush-settings.c \
-  third_party/libmypaint/mypaint-fixed-tiled-surface.c \
   third_party/libmypaint/mypaint-matrix.c \
-  third_party/libmypaint/mypaint-symmetry.c \
   third_party/libmypaint/mypaint-rectangle.c \
   third_party/libmypaint/mypaint-surface.c \
-  third_party/libmypaint/mypaint-tiled-surface.c \
-  third_party/libmypaint/operationqueue.c \
   third_party/libmypaint/rng-double.c \
-  third_party/libmypaint/tilemap.c \
   src/wasm/mypaint_glue.c \
   "$JSONC_LIB" -lm \
   -sMODULARIZE=1 \
@@ -64,4 +71,6 @@ emcc -O2 \
   -sEXPORTED_RUNTIME_METHODS=['cwrap','HEAPF32'] \
   -o dist/libmypaint.js
 
-echo "libmypaint WASM built: dist/libmypaint.js + dist/libmypaint.wasm"
+test -f dist/libmypaint.js && test -f dist/libmypaint.wasm
+echo "LIBMYPAINT_WASM_OK dist/libmypaint.js + dist/libmypaint.wasm"
+ls -la dist/libmypaint*
