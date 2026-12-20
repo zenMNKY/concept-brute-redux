@@ -568,6 +568,8 @@ export function setupUI(app) {
     document.getElementById('settings-bg-color').oninput = (e) => {
         app.engine.canvasBg = e.target.value;
         app.engine.refreshGrid();
+        // Keep the Layers-window colour box showing the selected bg colour.
+        app.bgSwatches?.syncFromEngine?.();
     };
 
     // Interface scale (toolbars + windows only; canvas coordinates unaffected)
@@ -2101,6 +2103,9 @@ export function setupUI(app) {
             const next = cur === 'color-dodge' ? 'overlay' : cur === 'overlay' ? 'normal' : 'color-dodge';
             app.engine.layerSettings[i].blendMode = next;
             app.engine.refresh?.();
+            // Render a fresh frame right away so stacked blend layers show
+            // correctly (with the bg pattern) without needing a pan/zoom/stroke.
+            try { app.engine.gpuRenderer?.render?.(); } catch (_) {}
             app._renderLayerStack?.();
             app._status?.(`BLEND MODE: ${next === 'color-dodge' ? 'COLOUR DODGE' : next.toUpperCase()}`);
             if (next !== 'normal') {

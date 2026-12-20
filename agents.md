@@ -13,6 +13,7 @@ Instructions for AI agents working in this repository.
 Never do any of the following:
 
 - Run `npm install`, or any `npm run` command (`dev`, `build`, `preview`).
+- Run build tests of any kind to verify changes (no `npm run build` / `npm run preview` / bundler or headless-browser verification runs). The user explicitly said: do not compile anything, no npm build tests. CI builds the APK and the user tests on device.
 - Run Vite or any bundler (`npx vite ...`, `vite build`, etc.).
 - Run `rustc` or any Rust/WASM toolchain to rebuild `src/wasm/canvas_core.wasm` or regenerate `src/wasm/wasmBinary.js` (see `src/wasm/WASM_ARCHITECTURE.txt`).
 - Rebuild or regenerate `STANDALONE_v.1.1.html` (it is a pre-built single-file bundle and lags behind the source).

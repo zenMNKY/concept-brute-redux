@@ -2962,6 +2962,8 @@ class App {
             const bgEl = this._el('settings-bg-color');
             if (bgEl) bgEl.value = '#ffffff';
         }
+        // Layers-window colour box always shows the selected background colour.
+        this.bgSwatches?.syncFromEngine?.();
 
         const gridColor = projSet.gridColor !== undefined ? projSet.gridColor : settings['gridColor'];
         if (gridColor) {
@@ -4731,6 +4733,14 @@ class App {
     const btnToggleBw = document.getElementById('btn-toggle-bw-preview');
     if (btnToggleBw) btnToggleBw.classList.toggle('active', !!this.engine.valueCheck);
 
+    // Layer-mode button always reflects the selected layer's blend mode.
+    const modeBtn = document.getElementById('btn-layer-mode-cycle');
+    if (modeBtn) {
+      const m = ls?.blendMode;
+      modeBtn.textContent = m === 'color-dodge' ? 'D' : m === 'overlay' ? 'O' : 'N';
+      modeBtn.title = `Layer blend mode: ${m === 'color-dodge' ? 'Colour Dodge' : m === 'overlay' ? 'Overlay' : 'Normal'} (click to cycle)`;
+    }
+
     document.querySelectorAll('.layer-opacity-slider').forEach((sl) => {
       const idx = parseInt(sl.dataset.layerIndex, 10);
       if (!Number.isFinite(idx)) return;
@@ -6336,7 +6346,8 @@ class App {
   }
 
   _showSaved(source = 'auto') {
-      this._showToolbarToast?.(source === 'file' ? 'File saved' : 'Auto-saved');
+      // No pop-up for autosaves; manual "File saved" (and all other popups) still show.
+      if (source === 'file') this._showToolbarToast?.('File saved');
       const el = document.getElementById('save-status');
       if (!el) return;
       el.classList.remove('hidden');

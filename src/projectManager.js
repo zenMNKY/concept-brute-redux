@@ -1260,6 +1260,21 @@ export async function renderProjectList(app) {
     }
     _updateTransitionBanner(bannerState);
 
+    // Lazily generate the current project's thumbnail if it has none yet.
+    // Thumbnails were previously only generated when switching projects, so
+    // the PRJ tab kept showing the bare placeholder icon for this project.
+    if (app.currentProjectId && app.engine && !app.engine.isDrawing && app.engine.chunks?.size > 0) {
+        const curThumb = (app._projectThumbsCache && app._projectThumbsCache.get(app.currentProjectId)) || '';
+        const now = Date.now();
+        if (!curThumb && (!app._lastThumbAttempt || now - (app._lastThumbAttempt.get(app.currentProjectId) || 0) > 5000)) {
+            if (!app._lastThumbAttempt) app._lastThumbAttempt = new Map();
+            app._lastThumbAttempt.set(app.currentProjectId, now);
+            refreshProjectThumbnail(app, app.currentProjectId).then((made) => {
+                if (made) renderProjectList(app).catch(() => {});
+            });
+        }
+    }
+
     app.projects.forEach(proj => {
         const item = document.createElement('div');
         item.className = 'project-item';
@@ -2454,6 +2469,9 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                 app._projectWeightsCache.delete(projId);
                 refreshProjectWeights(app, { targetIds: [projId] }).catch(() => {});
             }
+            if (force && projId === app.currentProjectId) {
+                await refreshProjectThumbnail(app, projId);
+            }
             if (!engine.isDrawing && app._perfFlushOnSave !== false) {
                 app.flushRuntimeResources?.({ reason: 'save', compactRedo: !!force });
             }
@@ -2623,6 +2641,9 @@ export async function saveProject(app, force = false, targetProjectId = null) {
             return;
         }
 
+        if (projId === app.currentProjectId) {
+            await refreshProjectThumbnail(app, projId);
+        }
         if (!engine.isDrawing && app._perfFlushOnSave !== false) {
             app.flushRuntimeResources?.({ reason: 'save', compactRedo: !!force });
         } else if (force && engine && engine.clearAllOffscreenCanvases && !engine.isDrawing) {
@@ -2675,6 +2696,28 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         app._isSavingProject = false;
         app._activeSavePromise = null;
         if (finishSave) finishSave();
+    }
+}
+
+// Generate + store a project's thumbnail from the live engine state.
+// Returns true when a new thumbnail was produced. Guarded against
+// concurrent generation for the same project.
+export async function refreshProjectThumbnail(app, projId) {
+    try {
+        if (!app?.engine || !projId || app.engine.isDrawing) return false;
+        if (!app._projectThumbsCache) app._projectThumbsCache = new Map();
+        if (!app._thumbGenInFlight) app._thumbGenInFlight = new Set();
+        if (app._thumbGenInFlight.has(projId)) return false;
+        app._thumbGenInFlight.add(projId);
+        const thumb = await generateThumbnail(app, { skipGpuPromote: true });
+        if (!thumb) return false;
+        app._projectThumbsCache.set(projId, thumb);
+        app.storage?.saveProjectThumb(projId, thumb).catch(() => {});
+        return true;
+    } catch (_) {
+        return false;
+    } finally {
+        app?._thumbGenInFlight?.delete(projId);
     }
 }
 

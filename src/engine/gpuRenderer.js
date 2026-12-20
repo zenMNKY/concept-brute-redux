@@ -779,10 +779,14 @@ export class GPURenderer {
     return prog;
   }
 
+  // Backdrop lives on TEXTURE5, deliberately NOT TEXTURE2: the paper/surface
+  // TEXTURE_2D_ARRAY is bound on TEXTURE2 by drawSceneBg, and sharing the unit
+  // made the surface sample flat/black on some drivers when 2+ blend layers
+  // snapshot the backdrop mid-frame (pattern vanished until the next render).
   _ensureBlendBackdrop(gl, targetW, targetH) {
     if (!this._blendBackdropTex) this._blendBackdropTex = gl.createTexture();
     if (this._blendBackdropW !== targetW || this._blendBackdropH !== targetH) {
-      gl.activeTexture(gl.TEXTURE2);
+      gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this._blendBackdropTex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -816,12 +820,12 @@ export class GPURenderer {
         this._blendReadback = new Uint8Array(need);
       }
       gl.readPixels(0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
-      gl.activeTexture(gl.TEXTURE2);
+      gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, this._blendReadback);
       gl.activeTexture(gl.TEXTURE0);
     }
-    gl.activeTexture(gl.TEXTURE2);
+    gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.activeTexture(gl.TEXTURE0);
     return tex;
@@ -861,7 +865,7 @@ export class GPURenderer {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._sceneFbo);
     gl.viewport(0, 0, w, h);
-    gl.activeTexture(gl.TEXTURE2);
+    gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.activeTexture(gl.TEXTURE0);
     return tex;
@@ -906,7 +910,7 @@ export class GPURenderer {
       this._backdropPaintW = 0; this._backdropPaintH = 0;
     }
     if (this._backdropPaintW !== w || this._backdropPaintH !== h) {
-      gl.activeTexture(gl.TEXTURE2);
+      gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, this._backdropPaintTex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -2910,7 +2914,7 @@ export class GPURenderer {
         gl.uniform2f(BL.u_boardHalfSize, engine.staticWidth * 0.5, engine.staticHeight * 0.5);
         gl.uniform4f(BL.u_uvRect, 0, 0, 1, 1);
         gl.uniform1i(BL.u_tex, 0);
-        gl.uniform1i(BL.u_backdrop, 2);
+        gl.uniform1i(BL.u_backdrop, 5);
         gl.uniform2f(BL.u_targetSize, targetW, targetH);
         gl.uniform1i(BL.u_blendMode, layerBlendMode);
         gl.uniform1f(BL.u_opacity, layerOpacity);
