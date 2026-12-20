@@ -82,21 +82,24 @@ draw_dab_pigment_cb(MyPaintSurface2 *self,
 // makes libmypaint smudge pick up real canvas colour.
 EM_JS(void, brute_js_get_color, (float x, float y, float radius,
                                  float *r, float *g, float *b, float *a), {
-    const fn = globalThis.__bruteSampleColor;
-    if (fn) {
-        const c = fn(x, y, radius);
-        if (c) {
-            HEAPF32[r >> 2] = c[0];
-            HEAPF32[g >> 2] = c[1];
-            HEAPF32[b >> 2] = c[2];
-            HEAPF32[a >> 2] = c[3];
-            return;
-        }
+    let c = null;
+    try {
+        const fn = globalThis.__bruteSampleColor;
+        if (fn) c = fn(x, y, radius);
+    } catch (e) { c = null; }
+    if (c) {
+        HEAPF32[r >> 2] = c[0];
+        HEAPF32[g >> 2] = c[1];
+        HEAPF32[b >> 2] = c[2];
+        HEAPF32[a >> 2] = c[3];
+    } else {
+        // No sample: transparent black (C statics like last_r are NOT in
+        // JS scope here; referencing them throws and aborts the stroke).
+        HEAPF32[r >> 2] = 0;
+        HEAPF32[g >> 2] = 0;
+        HEAPF32[b >> 2] = 0;
+        HEAPF32[a >> 2] = 0;
     }
-    HEAPF32[r >> 2] = last_r;
-    HEAPF32[g >> 2] = last_g;
-    HEAPF32[b >> 2] = last_b;
-    HEAPF32[a >> 2] = last_a;
 });
 
 static void

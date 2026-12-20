@@ -455,6 +455,7 @@ class App {
                   ? (st.fromJsonOk ? 'ENGINE: LIBMYPAINT' : 'ENGINE: LIBMYPAINT DEFAULTS — SETTINGS REJECTED')
                   : 'ENGINE: LIBMYPAINT UNAVAILABLE';
                 if (engineLine) engineLine.textContent = engineText;
+                this._refreshMyPaintEngineLine();
                 if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — ${engineText.replace('ENGINE: ', '')}`);
                 this.myPaintSettings?.syncUI?.();
             }).catch(() => {});
@@ -6384,6 +6385,8 @@ class App {
   // which made smudge brushes deposit transparent black (muddy/erasing).
   _sampleMyPaintColor(x, y, radius) {
     const engine = this.engine;
+    if (!this._mpSampleStats) this._mpSampleStats = { calls: 0, hits: 0, last: null };
+    this._mpSampleStats.calls++;
     if (!engine) return null;
     const r = Math.max(1, radius || 1);
     const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
@@ -6432,12 +6435,35 @@ class App {
       ca = sa + ca * (1 - sa);
     }
     if (ca <= 0.0001) return null; // glue falls back to last dab colour (smudge continuity)
-    return [
-      Math.max(0, Math.min(1, cr / ca)),
-      Math.max(0, Math.min(1, cg / ca)),
-      Math.max(0, Math.min(1, cb / ca)),
-      Math.max(0, Math.min(1, ca))
-    ];
+    const sr = Math.max(0, Math.min(1, cr / ca));
+    const sg = Math.max(0, Math.min(1, cg / ca));
+    const sb = Math.max(0, Math.min(1, cb / ca));
+    this._mpSampleStats.hits++;
+    this._mpSampleStats.last = [sr, sg, sb];
+    return [sr, sg, sb, Math.max(0, Math.min(1, ca))];
+  }
+
+  _myPaintEngineText() {
+    const st = this._mpState;
+    const load = getMyPaintLoadState();
+    let base = st?.ready
+      ? (load.fromJsonOk ? 'ENGINE: LIBMYPAINT' : 'ENGINE: LIBMYPAINT DEFAULTS — SETTINGS REJECTED')
+      : `ENGINE: LIBMYPAINT UNAVAILABLE — ${getMyPaintLoadError?.() || 'loading…'}`;
+    const s = this._mpSampleStats;
+    if (s && s.calls > 0) {
+      const lastHex = s.last
+        ? '#' + s.last.map((v) => Math.max(0, Math.min(255, Math.round(Math.pow(v, 1 / 2.2) * 255))).toString(16).padStart(2, '0')).join('')
+        : 'none';
+      base += ` | smudge samples ${s.hits}/${s.calls} last ${lastHex}`;
+    }
+    return base;
+  }
+
+  _refreshMyPaintEngineLine() {
+    const el = document.getElementById('mypaint-engine-line');
+    if (el) el.textContent = this._myPaintEngineText();
+    const pop = document.getElementById('mypaint-engine-status');
+    if (pop) pop.textContent = this._myPaintEngineText();
   }
 
   beginMyPaintStrokeSegment(engine) {
@@ -6481,6 +6507,11 @@ class App {
       st.lastT = now;
       st.lastPressure = pressure;
       if (dabs && dabs.length) drawMyPaintDabs(engine, dabs);
+      const statsKey = this._mpSampleStats ? `${this._mpSampleStats.hits}/${this._mpSampleStats.calls}` : '';
+      if (statsKey && statsKey !== st._statsShown) {
+        st._statsShown = statsKey;
+        this._refreshMyPaintEngineLine();
+      }
       return true;
     } catch (_) {
       return false;

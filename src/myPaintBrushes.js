@@ -394,10 +394,7 @@ export class MyPaintSettingsUi {
     if (nameEl) nameEl.textContent = brush ? brush.name : '—';
     const engineEl = document.getElementById('mypaint-engine-status');
     if (engineEl) {
-      const ready = !!this.app._mpState?.ready;
-      engineEl.textContent = ready
-        ? 'ENGINE: LIBMYPAINT'
-        : 'ENGINE: LIBMYPAINT UNAVAILABLE (tap a brush in the MYPAINT tab; if this persists the WASM build failed — see CI log)';
+      engineEl.textContent = this.app._myPaintEngineText ? this.app._myPaintEngineText() : 'ENGINE: —';
     }
     if (!brush) return;
     SETTING_FIELDS.forEach((field) => {
