@@ -29,6 +29,7 @@ Concept Brute is a browser-based WebGL2 painting application (oil / sumi-e / dry
 - `index.html` – entry page; loads `./src/main.js` as an ES module and `./src/index.css`.
 - `src/` – application source: top-level JS modules, `src/engine/`, `src/tools/`, plus static assets (`src/env/` images).
 - `src/wasm/` – prebuilt Rust WASM (`canvas_core.wasm`, `wasmBinary.js`, `wasmBridge.js`) and Rust source in `src/wasm/src/lib.rs`. Do not rebuild.
+- `third_party/libmypaint/` – vendored libmypaint v1.6.1 C sources (ISC), not yet compiled or wired in; see `third_party/libmypaint-integration.md`. Do not edit; replace wholesale to upgrade. Any compilation would be CI-only (Emscripten), never local.
 - `STANDALONE_v.1.1.html` – pre-built single-file bundle. Do not edit or rebuild.
 - `imgs/`, `README.md`, `package.json` – images, docs, and npm scripts (Vite only).
 - `capacitor.config.json` – [Capacitor](https://capacitorjs.com) config (`appId`, `webDir: dist`) used to package the web build as an Android app.
