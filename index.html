@@ -658,6 +658,25 @@
           </div>
         </div>
 
+        <div id="panel-mypaint-settings" class="ui-panel hidden" style="width: 240px; z-index: 10007;">
+          <div id="handle-mypaint-settings" class="panel-handle">
+            <span class="panel-title">MYPAINT BRUSH</span>
+            <button id="btn-close-mypaint-settings" type="button" class="mini-btn" title="Close">X</button>
+          </div>
+          <div class="panel-content" style="padding: 8px; max-height: 80vh; overflow-y: auto;">
+            <div id="mypaint-settings-name" style="font-size:10px;font-weight:900;margin-bottom:8px;">—</div>
+            <div id="mypaint-settings-rows"></div>
+            <div class="settings-row" style="margin-top: 4px;">
+              <label class="settings-label">ERASER</label>
+              <div class="checkbox-wrapper">
+                <input type="checkbox" id="mypaint-eraser-chk" class="settings-input-check">
+                <span class="checkbox-custom"></span>
+              </div>
+            </div>
+            <div style="font-size:8px;opacity:0.72;margin-top:8px;line-height:1.35;">MyPaint (.myb) settings mapped onto the stamp engine: dab hardness/ellipse bake into the tip stamp; radius, opacity, flow, spacing and random jitter apply live. Input curves from the .myb file are preserved.</div>
+          </div>
+        </div>
+
         <div id="panel-brush-tips" class="ui-panel">
           <div id="handle-brush-tips" class="panel-handle">
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Brush Textures" aria-label="Minimize or expand Brush Textures window">_</button>
@@ -906,6 +925,10 @@
 
                   <button id="btn-advanced-brush" class="brutal-btn full-width" style="margin-top: 2px; font-size: 9px; height: 22px;">ADVANCED</button>
               </div>
+             <div id="tip-tabs">
+                <button id="tab-regular-tips" type="button" class="mini-btn active-btn" title="Regular brushes">BRUSHES</button>
+                <button id="tab-mypaint-tips" type="button" class="mini-btn" title="MyPaint brushes (.myb)">MYPAINT</button>
+             </div>
              <div id="tip-palette">
                 <!-- Regular brush tip cells (grows via Duplicate Brush) -->
                 <div id="tip-main-slots" class="tip-grid"></div>
@@ -916,6 +939,7 @@
              <button id="btn-delete-tip" type="button" class="brutal-btn" title="Delete the active brush tip">DEL</button>
              <button id="btn-duplicate-tip" type="button" class="brutal-btn" title="Duplicate the active brush tip">DUP</button>
              <input type="file" id="tip-file-append" accept="image/*" class="hidden">
+             <input type="file" id="mypaint-file-append" accept=".myb" multiple class="hidden">
           </div>
         </div>
 

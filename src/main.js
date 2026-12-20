@@ -46,6 +46,7 @@ import { TipScriptEngine } from './tipScriptEngine.js';
 import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
+import { MyPaintSettingsUi } from './myPaintBrushes.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -126,6 +127,7 @@ class App {
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
     this.bgSwatches = new BgSwatchesUi(this);
+    this.myPaintSettings = new MyPaintSettingsUi(this);
     try {
         const raw = JSON.parse(localStorage.getItem('brute_color_history') || '[]');
         this._colorHistory = Array.isArray(raw) ? this._sanitizeHistory(raw) : [];
@@ -425,6 +427,29 @@ class App {
                 this.tipScriptEngine.deleteStudioForTip(idx);
             }
             this._status?.(`BRUSH DELETED #${idx + 1}`);
+        },
+        onMyPaintBrushSelected: (brush, stamp, params, opts = {}) => {
+            if (!this.engine || !brush || !stamp) return;
+            if (!stamp._tipVersion) stamp._tipVersion = 1;
+            this.engine.brush.tip = stamp;
+            if (params) {
+                this.engine.brush.size = params.size;
+                this.engine.brush.opacity = params.opacity;
+                this.engine.brush.flow = params.flow;
+                this.engine.brush.spacing = params.spacing;
+                this.engine.brush.jitterSize = params.jitterSize;
+                this.engine.brush.jitterAngle = 0;
+                this.engine.brush.pressureEnabled = true;
+                this.engine.brush.pressureInfluence = 1.0;
+                this.engine.brush.smudgeFlowBoost = 0.5 + (params.smudge || 0) * 2;
+            }
+            if (this.engine) this.engine._updateBrushCursor?.();
+            if (params?.eraser && this.activeTool === TOOLS.BRUSH) {
+                this.setTool(TOOLS.ERASER);
+            }
+            if (opts?.fromSelect) {
+                this._status?.(`MYPAINT: ${brush.name}`);
+            }
         }
     });
 
@@ -2689,6 +2714,7 @@ class App {
     this.stencilManager?.initPanelBindings?.();
     this.swatches?.init();
     this.bgSwatches?.init();
+    this.myPaintSettings?.init();
     this.keybindsUI?.init();
     this.syncCanvasMixMode();
     this._renderColorHistory();
@@ -3555,7 +3581,7 @@ class App {
       'panel-color', 'panel-color-cube', 'panel-images', 'panel-brush-tips',
       'panel-layers', 'panel-swatches', 'panel-settings', 'panel-advanced-brush',
       'panel-recording', 'panel-lazy-mouse', 'panel-fluid', 'panel-sumi',
-      'panel-selection', 'panel-perf-monitor', 'panel-bg-swatches', 'panel-pattern'
+      'panel-selection', 'panel-perf-monitor', 'panel-bg-swatches', 'panel-pattern', 'panel-mypaint-settings'
     ];
   }
 
@@ -3798,7 +3824,8 @@ class App {
           'panel-sumi': [196, 390],
           'panel-selection': [212, 300],
           'panel-perf-monitor': [320, 468],
-          'panel-swatches': [200, 340]
+          'panel-swatches': [200, 340],
+          'panel-mypaint-settings': [240, 420]
       };
       const fallback = defaults[id] || [220, 240];
       const w = (el && el.offsetWidth > 0) ? el.offsetWidth : (parseInt(el?.style?.width, 10) || fallback[0]);
@@ -3821,7 +3848,8 @@ class App {
           'panel-sumi',
           'panel-selection',
           'panel-perf-monitor',
-          'panel-swatches'
+          'panel-swatches',
+          'panel-mypaint-settings'
       ];
       const canvasContainer = document.getElementById('canvas-container');
       const topBar = document.getElementById('top-bar');

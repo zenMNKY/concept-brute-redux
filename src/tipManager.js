@@ -1,3 +1,4 @@
+import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
   'pressureEnabled', 'pressureOpacityInfluence', 'pressureSizeInfluence',
@@ -148,6 +149,11 @@ export class TipManager {
     this.onTipDuplicated = options?.onTipDuplicated || null;
     this.onTipDeleted = options?.onTipDeleted || null;
     this.onTipImported = options?.onTipImported || null;
+    this.onMyPaintBrushSelected = options?.onMyPaintBrushSelected || null;
+    this.myPaintStore = new MyPaintBrushStore();
+    this.brushTab = this.myPaintStore.tab || 'regular';
+    this.activeMyPaintIndex = this.myPaintStore.activeIndex;
+    this.activeBrushKind = 'regular'; // 'regular' | 'mypaint'
     this.tips = [];
     this.defaults = [];
     this.generatedTips = [];
@@ -525,7 +531,168 @@ export class TipManager {
     this._isUiReady = true;
     this._renderPalette();
     this._saveActiveIndices();
-    this._updateActiveTip();
+    if (this.brushTab === 'mypaint' && this.activeMyPaintIndex >= 0 && this.myPaintStore.brushes[this.activeMyPaintIndex]) {
+      this.selectMyPaintBrush(this.activeMyPaintIndex, { restore: true });
+    } else {
+      this._updateActiveTip();
+    }
+  }
+
+  _syncTabButtons() {
+    const regBtn = document.getElementById('tab-regular-tips');
+    const myBtn = document.getElementById('tab-mypaint-tips');
+    if (regBtn) regBtn.classList.toggle('active-btn', this.brushTab !== 'mypaint');
+    if (myBtn) myBtn.classList.toggle('active-btn', this.brushTab === 'mypaint');
+  }
+
+  setBrushTab(tab) {
+    this.brushTab = tab === 'mypaint' ? 'mypaint' : 'regular';
+    this.myPaintStore.tab = this.brushTab;
+    this.myPaintStore.save();
+    this._syncTabButtons();
+    if (this.brushTab === 'mypaint') {
+      if (this.activeMyPaintIndex >= 0 && this.myPaintStore.brushes[this.activeMyPaintIndex]) {
+        this.selectMyPaintBrush(this.activeMyPaintIndex, { restore: true });
+        return;
+      }
+      this._renderPalette(true);
+      return;
+    }
+    this.activeBrushKind = 'regular';
+    const idx = (this.activeBankIndex >= 0 && this.tips[this.activeBankIndex]) ? this.activeBankIndex : 0;
+    this.selectMainTip(idx);
+    this.refreshTip(true);
+    this._renderPalette(true);
+  }
+
+  getActiveMyPaintBrush() {
+    return this.myPaintStore.brushes[this.activeMyPaintIndex] || null;
+  }
+
+  selectMyPaintBrush(idx, opts = {}) {
+    const brush = this.myPaintStore.brushes[idx];
+    if (!brush) return false;
+    this.activeMyPaintIndex = idx;
+    this.myPaintStore.activeIndex = idx;
+    this.myPaintStore.save();
+    this.brushTab = 'mypaint';
+    this.myPaintStore.tab = 'mypaint';
+    this.activeBrushKind = 'mypaint';
+    if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+    this.selectedTipCanvas = brush._stamp;
+    if (this.editorCtx && brush._stamp) {
+      this.editorCtx.save();
+      this.editorCtx.globalCompositeOperation = 'source-over';
+      this.editorCtx.clearRect(0, 0, 128, 128);
+      this.editorCtx.drawImage(brush._stamp, 0, 0);
+      this.editorCtx.restore();
+      this._lastDrawnEditorCanvas = brush._stamp;
+    }
+    this._renderPalette(false);
+    if (typeof this.onMyPaintBrushSelected === 'function') {
+      this.onMyPaintBrushSelected(brush, brush._stamp, myPaintEngineParams(brush), { fromSelect: !opts.restore });
+    }
+    return true;
+  }
+
+  applyActiveMyPaintBrush() {
+    const brush = this.getActiveMyPaintBrush();
+    if (!brush || this.activeBrushKind !== 'mypaint') return false;
+    delete brush._stamp;
+    brush._stamp = buildMyPaintStamp(brush);
+    this.selectedTipCanvas = brush._stamp;
+    if (this.editorCtx) {
+      this.editorCtx.save();
+      this.editorCtx.globalCompositeOperation = 'source-over';
+      this.editorCtx.clearRect(0, 0, 128, 128);
+      this.editorCtx.drawImage(brush._stamp, 0, 0);
+      this.editorCtx.restore();
+      this._lastDrawnEditorCanvas = brush._stamp;
+    }
+    this._renderPalette(true);
+    if (typeof this.onMyPaintBrushSelected === 'function') {
+      this.onMyPaintBrushSelected(brush, brush._stamp, myPaintEngineParams(brush), {});
+    }
+    return true;
+  }
+
+  appendMyPaintBrush(brush) {
+    if (!brush || !brush.settings) return false;
+    this.myPaintStore.brushes.push(brush);
+    const newIdx = this.myPaintStore.brushes.length - 1;
+    this.myPaintStore.save();
+    this.selectMyPaintBrush(newIdx);
+    this._renderPalette(true);
+    const grid = document.getElementById('tip-main-slots');
+    const lastSlot = grid && grid.lastElementChild;
+    if (lastSlot && typeof lastSlot.scrollIntoView === 'function') {
+      lastSlot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    return true;
+  }
+
+  duplicateActiveMyPaintBrush() {
+    const src = this.getActiveMyPaintBrush();
+    if (!src) return false;
+    const copy = cloneMyPaintBrush(src);
+    copy.name = `${(src.name || 'MYPAINT BRUSH')} COPY`.slice(0, 24);
+    return this.appendMyPaintBrush(copy);
+  }
+
+  deleteActiveMyPaintBrush() {
+    if (this.myPaintStore.brushes.length <= 1) return false;
+    let idx = this.activeMyPaintIndex;
+    if (!this.myPaintStore.brushes[idx]) idx = 0;
+    this.myPaintStore.brushes.splice(idx, 1);
+    const nextIdx = Math.min(idx, this.myPaintStore.brushes.length - 1);
+    this.myPaintStore.activeIndex = nextIdx;
+    this.myPaintStore.save();
+    this.selectMyPaintBrush(nextIdx, { restore: true });
+    this._renderPalette(true);
+    return true;
+  }
+
+  _renderMyPaintPalette(forceRedraw = false) {
+    this._syncTabButtons();
+    const grid = document.getElementById('tip-main-slots');
+    if (!grid) return;
+    const brushes = this.myPaintStore.brushes;
+    const existing = grid.querySelectorAll('.tip-swatch');
+    if (existing.length === brushes.length && brushes.length > 0 && grid.dataset.paletteKind === 'mypaint') {
+      existing.forEach((slot, i) => {
+        const brush = brushes[i];
+        if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+        slot.classList.toggle('active-swatch', this.activeMyPaintIndex === i);
+        slot.title = brush.name;
+        const tipCanvas = brush._stamp;
+        if (tipCanvas && (forceRedraw || slot._drawnCanvas !== tipCanvas)) {
+          const thumb = slot.querySelector('canvas');
+          if (thumb) {
+            const tctx = thumb.getContext('2d');
+            tctx.clearRect(0, 0, 64, 64);
+            tctx.drawImage(tipCanvas, 0, 0, 64, 64);
+            slot._drawnCanvas = tipCanvas;
+          }
+        }
+      });
+      return;
+    }
+    grid.dataset.paletteKind = 'mypaint';
+    grid.innerHTML = '';
+    brushes.forEach((brush, i) => {
+      if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+      const slot = document.createElement('div');
+      slot.className = 'tip-swatch';
+      slot.title = brush.name;
+      if (this.activeMyPaintIndex === i) slot.classList.add('active-swatch');
+      const thumb = document.createElement('canvas');
+      thumb.width = 64; thumb.height = 64;
+      thumb.getContext('2d').drawImage(brush._stamp, 0, 0, 64, 64);
+      slot._drawnCanvas = brush._stamp;
+      slot.appendChild(thumb);
+      slot.onclick = () => this.selectMyPaintBrush(i);
+      grid.appendChild(slot);
+    });
   }
 
   _generateRandomTipSettingsPreset() {
@@ -945,24 +1112,57 @@ export class TipManager {
       if (this.onCaptureRequest) this.onCaptureRequest();
     };
 
+    const tabRegularBtn = document.getElementById('tab-regular-tips');
+    const tabMyPaintBtn = document.getElementById('tab-mypaint-tips');
+    if (tabRegularBtn) tabRegularBtn.onclick = () => this.setBrushTab('regular');
+    if (tabMyPaintBtn) tabMyPaintBtn.onclick = () => this.setBrushTab('mypaint');
+    this._syncTabButtons();
+
     const duplicateBtn = document.getElementById('btn-duplicate-tip');
     if (duplicateBtn) {
       duplicateBtn.onclick = () => {
-        this.duplicateActiveTip();
+        if (this.brushTab === 'mypaint') this.duplicateActiveMyPaintBrush();
+        else this.duplicateActiveTip();
       };
     }
 
     const deleteBtn = document.getElementById('btn-delete-tip');
     if (deleteBtn) {
       deleteBtn.onclick = () => {
-        this.deleteActiveTip();
+        if (this.brushTab === 'mypaint') this.deleteActiveMyPaintBrush();
+        else this.deleteActiveTip();
       };
     }
 
     const importAppendBtn = document.getElementById('btn-import-tip');
     const appendInput = document.getElementById('tip-file-append');
+    const myPaintInput = document.getElementById('mypaint-file-append');
+    if (myPaintInput) {
+      myPaintInput.onchange = async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        try {
+          for (const file of Array.from(files)) {
+            const text = await file.text();
+            const brush = parseMyb(text, file.name);
+            if (brush && Object.keys(brush.settings).length) {
+              this.appendMyPaintBrush(brush);
+            }
+          }
+        } catch (err) {
+          console.warn('MyPaint import failed:', err);
+        } finally {
+          myPaintInput.value = '';
+        }
+      };
+    }
     if (importAppendBtn && appendInput) {
       importAppendBtn.onclick = () => {
+        if (this.brushTab === 'mypaint' && myPaintInput) {
+          myPaintInput.value = '';
+          myPaintInput.click();
+          return;
+        }
         appendInput.value = '';
         appendInput.click();
       };
@@ -1211,6 +1411,7 @@ export class TipManager {
   selectMainTip(index) {
     const tip = this.tips[index];
     if (!tip) return false;
+    this.activeBrushKind = 'regular';
     if (this.activeBankIndex === index && this.activeGeneratedIndex === -1) return true;
     this.activeBankIndex = index;
     this.activeGeneratedIndex = -1;
@@ -1360,10 +1561,15 @@ export class TipManager {
 
   _renderPalette(forceRedraw = false) {
     if (!this._isUiReady) return;
+    this._syncTabButtons();
+    if (this.brushTab === 'mypaint') {
+      this._renderMyPaintPalette(forceRedraw);
+      return;
+    }
     const mainGrid = document.getElementById('tip-main-slots');
     if (mainGrid) {
       const existingMain = mainGrid.querySelectorAll('.tip-swatch');
-      if (existingMain.length === this.tips.length) {
+      if (existingMain.length === this.tips.length && mainGrid.dataset.paletteKind === 'regular') {
         existingMain.forEach((slot, i) => {
           const tObj = this.tips[i];
           slot.classList.toggle('active-swatch', this.activeBankIndex === i);
@@ -1381,6 +1587,7 @@ export class TipManager {
           }
         });
       } else {
+        mainGrid.dataset.paletteKind = 'regular';
         mainGrid.innerHTML = '';
         this.tips.forEach((tip, i) => {
           const slot = document.createElement('div');
@@ -1466,6 +1673,15 @@ export class TipManager {
   }
 
   refreshTip(skipStorage = false) {
+    if (this.activeBrushKind === 'mypaint' && this.activeMyPaintIndex >= 0 && this.myPaintStore.brushes[this.activeMyPaintIndex]) {
+      const brush = this.myPaintStore.brushes[this.activeMyPaintIndex];
+      if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+      this.selectedTipCanvas = brush._stamp;
+      if (typeof this.onMyPaintBrushSelected === 'function') {
+        this.onMyPaintBrushSelected(brush, brush._stamp, myPaintEngineParams(brush), {});
+      }
+      return;
+    }
     let tip = null;
     if (this.activeBankIndex >= 0) {
       tip = this.tips[this.activeBankIndex];

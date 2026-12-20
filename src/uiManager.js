@@ -2383,6 +2383,11 @@ export function setupUI(app) {
     }
 
     document.getElementById('btn-advanced-brush').onclick = () => {
+        // MyPaint brushes get the MyPaint brush settings window instead.
+        if (app.tipManager?.activeBrushKind === 'mypaint') {
+            app.myPaintSettings?.open();
+            return;
+        }
         const advPanel = document.getElementById('panel-advanced-brush');
         if (!advPanel) return;
         const willShow = advPanel.classList.contains('hidden');

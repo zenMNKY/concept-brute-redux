@@ -318,6 +318,22 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     display: block;
 }
 
+#tip-tabs {
+    display: flex;
+    gap: 4px;
+    padding-top: 6px;
+    flex: none;
+}
+
+#tip-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 20px;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+}
+
 #tip-palette {
     padding: 6px 0 0 0;
     /* Fixed-size cell area: inner width 152px -> 48px cells, so this height
