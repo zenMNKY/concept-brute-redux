@@ -2687,7 +2687,12 @@ class App {
       e.preventDefault();
       e.stopPropagation();
       
-      if (el.id === 'modal-ref-editor' || el.id === 'modal-surface-creator' || el.id === 'modal-color-studio' || el.id === 'modal-layer-color' || el.id === 'modal-tip-branches' || el.id === 'modal-camera-editor' || el.id === 'modal-keybinds' || el.id === 'modal-new-project' || el.id === 'modal-project-details' || el.id === 'modal-export') {
+      if (el.id === 'modal-camera-editor' && el._fitScale) {
+        // Portrait fit: whole 980x700 design is transform-scaled by _fitScale
+        // about its own top-left corner, so that corner sits at the layout
+        // left/top and moves 1:1 with layout deltas (no scale division).
+        el._dragZoom = 1;
+      } else if (el.id === 'modal-ref-editor' || el.id === 'modal-surface-creator' || el.id === 'modal-color-studio' || el.id === 'modal-layer-color' || el.id === 'modal-tip-branches' || el.id === 'modal-camera-editor' || el.id === 'modal-keybinds' || el.id === 'modal-new-project' || el.id === 'modal-project-details' || el.id === 'modal-export') {
         const rect = el.getBoundingClientRect();
         const z = parseFloat(el.style.zoom) || parseFloat(getComputedStyle(el).zoom) || 1;
         el._dragZoom = z;

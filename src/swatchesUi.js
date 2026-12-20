@@ -389,6 +389,9 @@ export class SwatchesManager {
       gEl.append(head, grid);
       container.appendChild(gEl);
     });
+
+    // Keep the Layers-window BG COLOR mirror in step with these groups.
+    try { if (this.app.bgSwatches?._initialized) this.app.bgSwatches.render(); } catch (_) {}
   }
 
   _renameGroup(group, nameBtn) {

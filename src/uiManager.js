@@ -1540,7 +1540,33 @@ export function setupUI(app) {
     if (btnOpenPattern) {
         btnOpenPattern.onclick = () => {
             const p = document.getElementById('panel-pattern');
+            const opening = p.classList.contains('hidden');
             p.classList.toggle('hidden');
+            if (opening) {
+                // Keep the 320x500 window fully on-screen when it opens
+                // (its default spot can overflow narrow portrait widths).
+                const clampPatternIntoView = () => {
+                    const r = p.getBoundingClientRect();
+                    const vw = window.innerWidth || 0;
+                    const vh = window.innerHeight || 0;
+                    if (!vw || !vh || !r.width) return;
+                    let { left, top } = r;
+                    if (left < 8) left = 8;
+                    if (left + r.width > vw - 8) left = Math.max(8, vw - r.width - 8);
+                    if (top < 8) top = 8;
+                    if (top + r.height > vh - 8) top = Math.max(8, vh - r.height - 8);
+                    if (Math.abs(left - r.left) > 0.5 || Math.abs(top - r.top) > 0.5) {
+                        // Convert desired visual position to layout left/top
+                        // relative to the offset parent (delta moves 1:1 here).
+                        p.style.left = `${Math.round(p.offsetLeft + (left - r.left))}px`;
+                        p.style.top = `${Math.round(p.offsetTop + (top - r.top))}px`;
+                        p.style.right = 'auto';
+                        p.style.bottom = 'auto';
+                    }
+                };
+                requestAnimationFrame(() => requestAnimationFrame(clampPatternIntoView));
+                setTimeout(clampPatternIntoView, 250);
+            }
         };
     }
     const panelPattern = document.getElementById('panel-pattern');

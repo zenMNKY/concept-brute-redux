@@ -392,31 +392,18 @@
             <button class="mini-btn panel-close-btn" type="button">X</button>
           </div>
           <div class="panel-content" style="padding: 8px;">
-            <!-- HSV SLIDERS -->
-            <div id="bg-hsv-sliders" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
-               <div class="settings-group">
-                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>HUE</span><span id="bg-h-val">0°</span></div>
-                 <input type="range" id="bg-h-slider" min="0" max="360" value="0" class="brutal-range" style="width: 100%;">
-               </div>
-               <div class="settings-group">
-                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>SATURATION</span><span id="bg-s-val">0%</span></div>
-                 <input type="range" id="bg-s-slider" min="0" max="100" value="0" class="brutal-range" style="width: 100%;">
-               </div>
-               <div class="settings-group">
-                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>VALUE</span><span id="bg-v-val">100%</span></div>
-                 <input type="range" id="bg-v-slider" min="0" max="100" value="100" class="brutal-range" style="width: 100%;">
-               </div>
-            </div>
+            <!-- HSV gradient sliders (built by BgSwatchesUi, styled like the regular colour sliders) -->
+            <div id="bg-hsv-sliders" style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px;"></div>
             <div id="bg-swatches-groups"></div>
           </div>
         </div>
 
-        <div id="panel-pattern" class="ui-panel hidden" style="width: 240px; z-index: 10006;">
+        <div id="panel-pattern" class="ui-panel hidden" style="width: 320px; height: 500px; z-index: 10006;">
            <div id="handle-pattern" class="panel-handle">
              <span class="panel-title">CANVAS PATTERN</span>
              <button class="mini-btn panel-close-btn" type="button">X</button>
            </div>
-           <div id="pattern-content" class="panel-content" style="padding: 8px; max-height: 80vh; overflow-y: auto;">
+           <div id="pattern-content" class="panel-content" style="padding: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto;">
                   <div class="settings-category" id="cat-general-surface">
                      <div class="category-header"><span>SURFACE / PAPER</span></div>
                      <div class="category-content">

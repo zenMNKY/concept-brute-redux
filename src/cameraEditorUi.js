@@ -440,12 +440,16 @@ export class CameraEditorController {
     });
   }
 
-  // Show the Camera window in portrait exactly as it looks in landscape:
+  // Show the whole Camera window in portrait at its landscape size/layout:
   // the internal layout is a two-column landscape design (stage + 390px
-  // controls column). On a narrow portrait phone the columns get crushed
-  // off-screen, so lay the modal out at its full landscape design size
-  // (980x700 = the stylesheet maxima) and zoom-scale the whole window to
-  // fit the viewport, centred. Landscape/tablet keeps normal sizing.
+  // controls column, 980x700 design size = the stylesheet maxima). On a
+  // narrow portrait phone that design is laid out at full 980x700 and the
+  // WHOLE window is transform-scaled to fit the viewport, centred, so every
+  // control is visible and the window can be dragged by its title bar
+  // (see _makeDraggable, which honours modal._fitScale). Transform scale is
+  // used instead of CSS zoom because zoom support/positioning varies by
+  // WebView and could leave the window overflowing off-screen.
+  // Landscape/tablet keeps normal stylesheet sizing.
   _fitModalToViewport() {
     const modal = this.modal;
     if (!modal) return;
@@ -458,31 +462,42 @@ export class CameraEditorController {
     if (!narrowPortrait) {
       // Landscape / tablet: stylesheet sizing (90vw x 88vh, capped 980x700)
       // + interface-scale zoom, centred.
+      modal._fitScale = null;
       modal.style.zoom = '';
-      modal.style.width = '';
-      modal.style.height = '';
-      modal.style.maxWidth = '';
-      modal.style.maxHeight = '';
+      // Restore the original inline landscape sizing (clearing it would
+      // would delete the width/height declarations from the style attribute).
+      modal.style.width = '90vw';
+      modal.style.height = '88vh';
+      modal.style.maxWidth = '980px';
+      modal.style.maxHeight = '700px';
       modal.style.boxSizing = '';
+      modal.style.transformOrigin = '';
       modal.style.left = '50%';
       modal.style.top = '50%';
       modal.style.transform = 'translate(-50%, -50%)';
       return;
     }
     const s = Math.max(0.05, Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H));
+    modal._fitScale = s;
+    modal.style.zoom = '1'; // neutralize .ui-panel interface-scale zoom; visual scale is s
     modal.style.width = `${DESIGN_W}px`;
     modal.style.height = `${DESIGN_H}px`;
     modal.style.maxWidth = 'none';
     modal.style.maxHeight = 'none';
     modal.style.boxSizing = 'border-box';
-    modal.style.zoom = String(s);
-    modal.style.transform = 'none';
+    modal.style.transformOrigin = '0 0';
+    modal.style.transform = `scale(${s})`;
     modal.style.left = '0px';
     modal.style.top = '0px';
     const r = modal.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
-      modal.style.left = `${Math.max(0, (vw - r.width) / 2 / s)}px`;
-      modal.style.top = `${Math.max(0, (vh - r.height) / 2 / s)}px`;
+      // Centre the scaled window in the viewport. With transform-origin
+      // at the element's own top-left corner, that corner stays at the
+      // layout left/top, so layout deltas move the visual corner 1:1.
+      const desiredLeft = Math.max(8, (vw - r.width) / 2);
+      const desiredTop = Math.max(8, (vh - r.height) / 2);
+      modal.style.left = `${(parseFloat(modal.style.left) || 0) + (desiredLeft - r.left)}px`;
+      modal.style.top = `${(parseFloat(modal.style.top) || 0) + (desiredTop - r.top)}px`;
     }
   }
 
@@ -501,15 +516,17 @@ export class CameraEditorController {
     this.previewCanvas?.classList.remove('is-panning-horizon');
     this.modal.classList.add('hidden');
     // Restore stylesheet positioning for the next open.
+    this.modal._fitScale = null;
     this.modal.style.zoom = '';
-    this.modal.style.width = '';
-    this.modal.style.height = '';
-    this.modal.style.maxWidth = '';
-    this.modal.style.maxHeight = '';
+    this.modal.style.width = '90vw';
+    this.modal.style.height = '88vh';
+    this.modal.style.maxWidth = '980px';
+    this.modal.style.maxHeight = '700px';
     this.modal.style.boxSizing = '';
     this.modal.style.left = '';
     this.modal.style.top = '';
     this.modal.style.transform = '';
+    this.modal.style.transformOrigin = '';
   }
 
   _persist() {

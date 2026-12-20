@@ -1,112 +1,136 @@
-import { normalizeHex, rgbToHex, hexToRgb, rgbToHsv, hsvToRgb, clamp } from './colorUtils.js';
-
-const STORAGE_KEY = 'brute_bg_swatches_v1';
-
-function uid() {
-  return 'bgsg_' + Math.random().toString(36).slice(2, 9);
-}
-
-function defaultState() {
-  return {
-    groups: [
-      { id: uid(), name: 'BASIC', collapsed: false, colors: ['#ffffff', '#eeeeee', '#cccccc', '#999999', '#666666', '#333333', '#111111', '#000000'] },
-      { id: uid(), name: 'TINTS', collapsed: false, colors: ['#f8fafc', '#f1f5f9', '#e2e8f0', '#cbd5e1', '#94a3b8', '#64748b', '#475569', '#334155'] },
-      { id: uid(), name: 'WARM', collapsed: false, colors: ['#fff7ed', '#ffedd5', '#fed7aa', '#fdba74', '#fb923c', '#f97316', '#ea580c', '#c2410c'] },
-    ]
-  };
-}
+// BG COLOR window (opened from the Layers window): HSV gradient sliders in
+// the same style as the regular colour sliders, above a one-to-one mirror
+// of the regular Swatches panel groups (same groups, order, collapsed
+// state and swatch size). Picking a colour sets the canvas background.
+import { normalizeHex, hexToRgb, rgbToHsv, clamp } from './colorUtils.js';
+import { getSliderDescriptors } from './paletteManager.js';
 
 export class BgSwatchesUi {
   constructor(app) {
     this.app = app;
-    this.state = defaultState();
     this.hsv = { h: 0, s: 0, v: 100 };
     this._initialized = false;
+    this._sliderRows = new Map(); // key -> {track, thumb, val, descKey}
   }
 
   init() {
     if (this._initialized) return;
     this._initialized = true;
-
-    this.load();
     this._setupSliders();
     this._setupWindowEvents();
     this.render();
   }
 
-  load() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.groups) this.state.groups = parsed.groups;
-      }
-    } catch (e) {
-      console.warn('Failed to load bg swatches', e);
-    }
+  // Compatibility stubs: BG groups are no longer stored separately.
+  load() {}
+  save() {}
+
+  _currentHex() {
+    return normalizeHex(this.app.engine?.canvasBg || '#ffffff', '#ffffff');
   }
 
-  save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ groups: this.state.groups }));
-    } catch (e) {
-      console.error('Failed to save bg swatches', e);
-    }
+  _groups() {
+    const groups = this.app?.swatches?.state?.groups;
+    return Array.isArray(groups) ? groups : [];
   }
 
   _setupSliders() {
-    const hSlider = document.getElementById('bg-h-slider');
-    const sSlider = document.getElementById('bg-s-slider');
-    const vSlider = document.getElementById('bg-v-slider');
-    
-    const hVal = document.getElementById('bg-h-val');
-    const sVal = document.getElementById('bg-s-val');
-    const vVal = document.getElementById('bg-v-val');
+    const container = document.getElementById('bg-hsv-sliders');
+    if (!container) return;
+    container.innerHTML = '';
+    this._sliderRows.clear();
 
-    const updateFromSliders = () => {
-      this.hsv.h = parseInt(hSlider.value);
-      this.hsv.s = parseInt(sSlider.value);
-      this.hsv.v = parseInt(vSlider.value);
-      
-      hVal.textContent = `${this.hsv.h}°`;
-      sVal.textContent = `${this.hsv.s}%`;
-      vVal.textContent = `${this.hsv.v}%`;
+    const descs = getSliderDescriptors('hsv', this._currentHex());
+    descs.forEach((desc) => {
+      const row = document.createElement('div');
+      row.className = 'cs-bar-row';
+      row.dataset.sliderKey = desc.key;
 
-      const rgb = hsvToRgb(this.hsv.h, this.hsv.s, this.hsv.v);
-      const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-      this._applyColor(hex);
-    };
+      const track = document.createElement('div');
+      track.className = 'cs-bar-track';
+      track.style.background = desc.grad;
+      track.title = desc.label;
 
-    hSlider.oninput = updateFromSliders;
-    sSlider.oninput = updateFromSliders;
-    vSlider.oninput = updateFromSliders;
+      const lbl = document.createElement('span');
+      lbl.className = 'cs-bar-label';
+      lbl.textContent = desc.label.replace('HSV · ', '');
 
-    // Sync sliders to current engine bg color initially
+      const val = document.createElement('span');
+      val.className = 'cs-bar-val';
+      val.textContent = desc.display;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'cs-bar-thumb';
+      thumb.style.left = `${clamp(((desc.value - desc.min) / (desc.max - desc.min || 1)) * 100, 0, 100)}%`;
+
+      track.append(lbl, val, thumb);
+      row.appendChild(track);
+      container.appendChild(row);
+      this._sliderRows.set(desc.key, { track, thumb, val, desc });
+
+      const applyPointer = (e) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = clamp((e.clientX - rect.left) / (rect.width || 1), 0, 1);
+        const fresh = getSliderDescriptors('hsv', this._currentHex())
+          .find((d) => d.key === desc.key) || desc;
+        const nextHex = fresh.apply(fresh.min + ratio * (fresh.max - fresh.min));
+        const rgb = hexToRgb(nextHex);
+        this.hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+        this._applyColor(nextHex);
+        this._updateBars(nextHex, desc.key, ratio);
+      };
+
+      track.onpointerdown = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        applyPointer(e);
+        const onMove = (pe) => applyPointer(pe);
+        const onUp = () => {
+          track.removeEventListener('pointermove', onMove);
+          track.removeEventListener('pointerup', onUp);
+          track.removeEventListener('pointercancel', onUp);
+          track.removeEventListener('lostpointercapture', onUp);
+          // Rebuild gradients against the settled colour.
+          this.syncFromEngine();
+        };
+        track.addEventListener('pointermove', onMove);
+        track.addEventListener('pointerup', onUp);
+        track.addEventListener('pointercancel', onUp);
+        track.addEventListener('lostpointercapture', onUp);
+      };
+    });
+
     this.syncFromEngine();
   }
 
+  _updateBars(hex, activeKey = null, activeRatio = null) {
+    if (!this._sliderRows.size) return;
+    const descs = getSliderDescriptors('hsv', normalizeHex(hex, '#ffffff'));
+    descs.forEach((desc) => {
+      const refs = this._sliderRows.get(desc.key);
+      if (!refs) return;
+      refs.desc = desc;
+      refs.track.style.background = desc.grad;
+      if (refs.val) refs.val.textContent = desc.display;
+      const pct = (activeKey === desc.key && activeRatio !== null)
+        ? activeRatio * 100
+        : clamp(((desc.value - desc.min) / (desc.max - desc.min || 1)) * 100, 0, 100);
+      refs.thumb.style.left = `${pct}%`;
+    });
+  }
+
   syncFromEngine() {
-    const hex = this.app.engine?.canvasBg || '#ffffff';
+    const hex = this._currentHex();
     const rgb = hexToRgb(hex);
     this.hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
-    
-    const hSlider = document.getElementById('bg-h-slider');
-    const sSlider = document.getElementById('bg-s-slider');
-    const vSlider = document.getElementById('bg-v-slider');
-    
-    if (hSlider) hSlider.value = Math.round(this.hsv.h);
-    if (sSlider) sSlider.value = Math.round(this.hsv.s);
-    if (vSlider) vSlider.value = Math.round(this.hsv.v);
-
-    const hVal = document.getElementById('bg-h-val');
-    const sVal = document.getElementById('bg-s-val');
-    const vVal = document.getElementById('bg-v-val');
-    if (hVal) hVal.textContent = `${Math.round(this.hsv.h)}°`;
-    if (sVal) sVal.textContent = `${Math.round(this.hsv.s)}%`;
-    if (vVal) vVal.textContent = `${Math.round(this.hsv.v)}%`;
+    this._updateBars(hex);
 
     const preview = document.getElementById('bg-swatch-preview');
     if (preview) preview.style.backgroundColor = hex;
+
+    // Keep the mirror in step if the Swatches panel changed underneath us.
+    if (this._initialized) this.render();
   }
 
   _applyColor(hex) {
@@ -138,8 +162,9 @@ export class BgSwatchesUi {
     const container = document.getElementById('bg-swatches-groups');
     if (!container) return;
     container.innerHTML = '';
+    const size = this.app?.swatches?.state?.swatchSize || 'm';
+    container.className = `swatches-size-${size}`;
 
-    // "Selected Color" / "Set from Brush" logic
     const headerRow = document.createElement('div');
     headerRow.style.display = 'flex';
     headerRow.style.marginBottom = '8px';
@@ -158,9 +183,12 @@ export class BgSwatchesUi {
     headerRow.appendChild(btnBrush);
     container.appendChild(headerRow);
 
-    this.state.groups.forEach((group) => {
+    // One-to-one mirror of the regular Swatches panel: same groups,
+    // in the same order, with the same collapsed state.
+    this._groups().forEach((group) => {
       const gEl = document.createElement('div');
       gEl.className = 'swatches-group' + (group.collapsed ? ' collapsed' : '');
+      gEl.dataset.id = group.id;
 
       const head = document.createElement('div');
       head.className = 'swatches-group-head';
@@ -171,33 +199,48 @@ export class BgSwatchesUi {
       nameEl.style.cursor = 'default';
       nameEl.textContent = group.name;
 
+      const count = document.createElement('span');
+      count.className = 'swatches-group-count';
+      count.textContent = String((group.colors || []).length);
+
       const collapseBox = document.createElement('button');
       collapseBox.className = 'swatch-gbtn swatch-collapse-box';
       collapseBox.type = 'button';
       collapseBox.textContent = group.collapsed ? '▸' : '▾';
+      collapseBox.title = group.collapsed ? 'Expand group' : 'Collapse group';
       collapseBox.onclick = (e) => {
         e.stopPropagation();
         group.collapsed = !group.collapsed;
-        this.save();
+        // Persist + re-render through the Swatches manager so both panels
+        // stay in step (its render re-renders this mirror too).
+        this.app.swatches?.save?.();
+        this.app.swatches?.render?.();
         this.render();
       };
 
-      head.append(nameEl, collapseBox);
+      head.append(nameEl, count, collapseBox);
 
       const grid = document.createElement('div');
       grid.className = 'swatches-grid';
-      group.colors.forEach((hex) => {
+      (group.colors || []).forEach((hex) => {
         const sw = document.createElement('button');
         sw.className = 'swatch-cell';
         sw.type = 'button';
         sw.style.backgroundColor = hex;
+        sw.title = hex;
         sw.onclick = (e) => {
           e.stopPropagation();
-          this._applyColor(hex);
+          this._applyColor(normalizeHex(hex, '#ffffff'));
           this.syncFromEngine();
         };
         grid.appendChild(sw);
       });
+      if (!(group.colors || []).length) {
+        const empty = document.createElement('div');
+        empty.className = 'swatches-empty';
+        empty.textContent = 'empty';
+        grid.appendChild(empty);
+      }
 
       gEl.append(head, grid);
       container.appendChild(gEl);
