@@ -12,6 +12,8 @@
 // reflectances, tables from helpers.c).
 
 let loadPromise = null;
+let loadError = '';
+export function getMyPaintLoadError() { return loadError; }
 let wasmModule = null;
 let selfTestDone = false;
 let api = null; // wrapped cwrap set
@@ -26,14 +28,25 @@ export function ensureMyPaintWasm() {
           const s = document.createElement('script');
           s.src = './libmypaint.js';
           s.onload = resolve;
-          s.onerror = () => reject(new Error('libmypaint.js not found'));
+          s.onerror = () => reject(new Error('libmypaint.js load failed (missing from APK?)'));
           document.head.appendChild(s);
         });
         const factory = window.createMyPaintModule;
-        if (!factory) return null;
-        wasmModule = await factory({
-          locateFile: (path) => (path.endsWith('.wasm') ? './libmypaint.wasm' : path)
-        });
+        if (!factory) { loadError = 'createMyPaintModule missing'; return null; }
+        // Fetch the .wasm as bytes ourselves: instantiateStreaming often
+        // fails in Android WebViews when the .wasm MIME type is wrong.
+        const opts = {};
+        try {
+          const resp = await fetch('./libmypaint.wasm');
+          if (resp.ok) opts.wasmBinary = await resp.arrayBuffer();
+          else loadError = `wasm fetch HTTP ${resp.status}`;
+        } catch (e) {
+          loadError = `wasm fetch failed: ${e?.message || e}`;
+        }
+        if (!opts.wasmBinary) {
+          opts.locateFile = (path) => (path.endsWith('.wasm') ? './libmypaint.wasm' : path);
+        }
+        wasmModule = await factory(opts);
         api = {
           init: wasmModule.cwrap('brute_init', 'number', []),
           brushNew: wasmModule.cwrap('brute_brush_new', 'number', []),
@@ -49,6 +62,7 @@ export function ensureMyPaintWasm() {
         api.init();
         return wasmModule;
       } catch (err) {
+        loadError = String(err?.message || err).slice(0, 90);
         console.warn('libmypaint WASM unavailable, using JS MyPaint mapping:', err);
         return null;
       }

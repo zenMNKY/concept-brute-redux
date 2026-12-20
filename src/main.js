@@ -47,7 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
-import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -437,8 +437,9 @@ class App {
             ensureMyPaintWasm().then(async (mod) => {
                 const engineLine = document.getElementById('mypaint-engine-line');
                 if (!mod) {
-                    if (engineLine) engineLine.textContent = 'ENGINE: JS FALLBACK — WASM NOT LOADED';
-                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — JS FALLBACK (WASM NOT LOADED)`);
+                    const err = getMyPaintLoadError?.() || 'unknown';
+                    if (engineLine) engineLine.textContent = `ENGINE: JS FALLBACK — ${err}`;
+                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — JS FALLBACK (${err})`);
                     return;
                 }
                 this._ensureMyPaintSampler();
