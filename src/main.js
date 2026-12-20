@@ -6474,9 +6474,14 @@ class App {
   // libmypaint when a MyPaint brush is active and the WASM engine is ready.
   // Returns true when the segment was fully handled by libmypaint.
   paintMyPaintSegment(engine, from, to) {
+    // Real canvas only: the startup prewarm/splash paints demo strokes
+    // through _paintOnChunks on a scratch engine, and consuming those
+    // segments here left the warmup splash blank (brush/tip previews gone)
+    // whenever the app had last closed on the MYPAINT tab.
+    if (!engine || engine !== this.engine) return false;
     const tm = this.tipManager;
     if (!tm || tm.activeBrushKind !== 'mypaint' || !to) return false;
-    if (!engine || engine.activeLayer === 0) return false;
+    if (engine.activeLayer === 0) return false;
     const toolType = engine.brush?.type;
     if (toolType !== TOOLS.BRUSH && toolType !== TOOLS.ERASER) return false;
     const st = this._mpState;
