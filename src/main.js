@@ -443,8 +443,8 @@ class App {
                 const engineLine = document.getElementById('mypaint-engine-line');
                 if (!mod) {
                     const err = getMyPaintLoadError?.() || 'unknown';
-                    if (engineLine) engineLine.textContent = `ENGINE: JS FALLBACK — ${err}`;
-                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — JS FALLBACK (${err})`);
+                    if (engineLine) engineLine.textContent = `ENGINE: LIBMYPAINT UNAVAILABLE — ${err}`;
+                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — LIBMYPAINT UNAVAILABLE (${err})`);
                     return;
                 }
                 this._ensureMyPaintSampler();
@@ -453,7 +453,7 @@ class App {
                 const st = getMyPaintLoadState();
                 const engineText = handle
                   ? (st.fromJsonOk ? 'ENGINE: LIBMYPAINT' : 'ENGINE: LIBMYPAINT DEFAULTS — SETTINGS REJECTED')
-                  : 'ENGINE: JS FALLBACK';
+                  : 'ENGINE: LIBMYPAINT UNAVAILABLE';
                 if (engineLine) engineLine.textContent = engineText;
                 if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — ${engineText.replace('ENGINE: ', '')}`);
                 this.myPaintSettings?.syncUI?.();
@@ -6378,50 +6378,65 @@ class App {
     setMyPaintSampler((x, y, radius) => this._sampleMyPaintColor(x, y, radius));
   }
 
-  // Average straight-linear colour over a disc on the active layer's chunk
-  // canvases (feeds libmypaint smudge via the glue surface callbacks).
+  // Sample colour over a disc composited from ALL visible paint layers
+  // (feeds libmypaint smudge via the glue surface callbacks). Sampling only
+  // the active layer returned empty over visible work on other layers,
+  // which made smudge brushes deposit transparent black (muddy/erasing).
   _sampleMyPaintColor(x, y, radius) {
     const engine = this.engine;
-    if (!engine || engine.activeLayer === 0) return [0, 0, 0, 0];
-    const layer = engine.activeLayer;
+    if (!engine) return null;
     const r = Math.max(1, radius || 1);
     const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
-    let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
     const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-    for (const chunk of engine.chunks.values()) {
-      const o = engine.isStatic
-        ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
-        : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
-      const ix0 = Math.max(0, Math.floor(x0 - o.x)), ix1 = Math.min(chunk.width, Math.ceil(x1 - o.x));
-      const iy0 = Math.max(0, Math.floor(y0 - o.y)), iy1 = Math.min(chunk.height, Math.ceil(y1 - o.y));
-      if (ix1 <= ix0 || iy1 <= iy0) continue;
-      const ctx = chunk.ctxs && chunk.ctxs[layer];
-      if (!ctx) continue;
-      let img;
-      try { img = ctx.getImageData(ix0, iy0, ix1 - ix0, iy1 - iy0); } catch (_) { continue; }
-      const data = img.data;
-      const stride = Math.max(1, Math.floor(r / 8));
-      for (let py = iy0; py < iy1; py += stride) {
-        for (let px = ix0; px < ix1; px += stride) {
-          const dx = o.x + px + 0.5 - x, dy = o.y + py + 0.5 - y;
-          if (dx * dx + dy * dy > r * r) continue;
-          const idx = ((py - iy0) * (ix1 - ix0) + (px - ix0)) * 4;
-          const a = data[idx + 3] / 255;
-          pr += toLin(data[idx] / 255);
-          pg += toLin(data[idx + 1] / 255);
-          pb += toLin(data[idx + 2] / 255);
-          pa += a;
-          weight += 1;
+    const order = engine.getLayerOrder ? engine.getLayerOrder() : [0, 1, 2, 3, 4, 5];
+    let cr = 0, cg = 0, cb = 0, ca = 0;
+    for (const layer of order) {
+      if (layer === 0) continue;
+      const ls = engine.layerSettings?.[layer];
+      if (ls && ls.visible === false) continue;
+      let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
+      for (const chunk of engine.chunks.values()) {
+        const o = engine.isStatic
+          ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
+          : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
+        const ix0 = Math.max(0, Math.floor(x0 - o.x)), ix1 = Math.min(chunk.width, Math.ceil(x1 - o.x));
+        const iy0 = Math.max(0, Math.floor(y0 - o.y)), iy1 = Math.min(chunk.height, Math.ceil(y1 - o.y));
+        if (ix1 <= ix0 || iy1 <= iy0) continue;
+        const ctx = chunk.ctxs && chunk.ctxs[layer];
+        if (!ctx) continue;
+        let img;
+        try { img = ctx.getImageData(ix0, iy0, ix1 - ix0, iy1 - iy0); } catch (_) { continue; }
+        const data = img.data;
+        const stride = Math.max(1, Math.floor(r / 8));
+        for (let py = iy0; py < iy1; py += stride) {
+          for (let px = ix0; px < ix1; px += stride) {
+            const dx = o.x + px + 0.5 - x, dy = o.y + py + 0.5 - y;
+            if (dx * dx + dy * dy > r * r) continue;
+            const idx = ((py - iy0) * (ix1 - ix0) + (px - ix0)) * 4;
+            pr += toLin(data[idx] / 255);
+            pg += toLin(data[idx + 1] / 255);
+            pb += toLin(data[idx + 2] / 255);
+            pa += data[idx + 3] / 255;
+            weight += 1;
+          }
         }
       }
+      if (!weight || pa <= 0.0001) continue;
+      const la = pa / weight;
+      const lr = pr / weight, lg = pg / weight, lb = pb / weight;
+      const opacity = ls && ls.opacity !== undefined ? Math.max(0, Math.min(1, ls.opacity)) : 1;
+      const sa = la * opacity;
+      cr = lr * opacity + cr * (1 - sa);
+      cg = lg * opacity + cg * (1 - sa);
+      cb = lb * opacity + cb * (1 - sa);
+      ca = sa + ca * (1 - sa);
     }
-    if (!weight || pa <= 0.0001) return null; // glue falls back to last dab colour (smudge continuity)
-    const alpha = pa / weight;
+    if (ca <= 0.0001) return null; // glue falls back to last dab colour (smudge continuity)
     return [
-      Math.max(0, Math.min(1, (pr / weight) / alpha)),
-      Math.max(0, Math.min(1, (pg / weight) / alpha)),
-      Math.max(0, Math.min(1, (pb / weight) / alpha)),
-      Math.max(0, Math.min(1, alpha))
+      Math.max(0, Math.min(1, cr / ca)),
+      Math.max(0, Math.min(1, cg / ca)),
+      Math.max(0, Math.min(1, cb / ca)),
+      Math.max(0, Math.min(1, ca))
     ];
   }
 
@@ -6439,7 +6454,9 @@ class App {
     const toolType = engine.brush?.type;
     if (toolType !== TOOLS.BRUSH && toolType !== TOOLS.ERASER) return false;
     const st = this._mpState;
-    if (!st?.ready) return false;
+    // No JS fallback for MyPaint brushes (removed by request): segments are
+    // always consumed here; until the native handle is ready nothing draws.
+    if (!st?.ready) return true;
     try {
       const brush = tm.getActiveMyPaintBrush?.();
       if (!brush || brush.id !== st.brushId) return false;
