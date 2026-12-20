@@ -2223,6 +2223,8 @@ input[type="range"] {
 }
 #panel-images { top: 24px; right: 24px; width: 160px; }
 #panel-layers { bottom: 24px; left: 24px; width: 160px; }
+#panel-bg-swatches { bottom: 100px; left: 120px; }
+#panel-pattern { bottom: 100px; left: 150px; }
 #panel-touch-shortcuts { bottom: 320px; left: 24px; width: 144px; z-index: 45; }
 
 

@@ -45,6 +45,7 @@ import { LazyMouseUi } from './lazyMouseUi.js';
 import { TipScriptEngine } from './tipScriptEngine.js';
 import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
+import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -124,6 +125,7 @@ class App {
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
+    this.bgSwatches = new BgSwatchesUi(this);
     try {
         const raw = JSON.parse(localStorage.getItem('brute_color_history') || '[]');
         this._colorHistory = Array.isArray(raw) ? this._sanitizeHistory(raw) : [];
@@ -2597,6 +2599,7 @@ class App {
     initSelectionPanel(this);
     this.stencilManager?.initPanelBindings?.();
     this.swatches?.init();
+    this.bgSwatches?.init();
     this.keybindsUI?.init();
     this.syncCanvasMixMode();
     this._renderColorHistory();
@@ -3454,7 +3457,7 @@ class App {
       'panel-color', 'panel-color-cube', 'panel-images', 'panel-brush-tips',
       'panel-layers', 'panel-swatches', 'panel-settings', 'panel-advanced-brush',
       'panel-recording', 'panel-lazy-mouse', 'panel-fluid', 'panel-sumi',
-      'panel-selection', 'panel-perf-monitor'
+      'panel-selection', 'panel-perf-monitor', 'panel-bg-swatches', 'panel-pattern'
     ];
   }
 
@@ -4654,7 +4657,7 @@ class App {
       btnCanvasBw.addEventListener('click', (e) => {
         e.stopPropagation();
         const next = this.engine.setCanvasValueCheck(!this.engine.valueCheck);
-        btnCanvasBw.classList.toggle('active', next);
+        this.syncLayerControlsUI();
         this._status(next ? 'VALUE CHECK: B&W' : 'VALUE CHECK: COLOR');
       });
     }
@@ -4672,6 +4675,9 @@ class App {
 
     const btnCanvasBw = document.getElementById('btn-canvas-bw-toggle');
     if (btnCanvasBw) btnCanvasBw.classList.toggle('active', !!this.engine.valueCheck);
+
+    const btnToggleBw = document.getElementById('btn-toggle-bw-preview');
+    if (btnToggleBw) btnToggleBw.classList.toggle('active', !!this.engine.valueCheck);
 
     document.querySelectorAll('.layer-opacity-slider').forEach((sl) => {
       const idx = parseInt(sl.dataset.layerIndex, 10);

@@ -386,6 +386,254 @@
           <div id="swatches-groups" class="panel-content"></div>
         </div>
 
+        <div id="panel-bg-swatches" class="ui-panel hidden" style="width: 200px; z-index: 10005;">
+          <div id="handle-bg-swatches" class="panel-handle">
+            <span class="panel-title">BG COLOR</span>
+            <button class="mini-btn panel-close-btn" type="button">X</button>
+          </div>
+          <div class="panel-content" style="padding: 8px;">
+            <!-- HSV SLIDERS -->
+            <div id="bg-hsv-sliders" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
+               <div class="settings-group">
+                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>HUE</span><span id="bg-h-val">0°</span></div>
+                 <input type="range" id="bg-h-slider" min="0" max="360" value="0" class="brutal-range" style="width: 100%;">
+               </div>
+               <div class="settings-group">
+                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>SATURATION</span><span id="bg-s-val">0%</span></div>
+                 <input type="range" id="bg-s-slider" min="0" max="100" value="0" class="brutal-range" style="width: 100%;">
+               </div>
+               <div class="settings-group">
+                 <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900;"><span>VALUE</span><span id="bg-v-val">100%</span></div>
+                 <input type="range" id="bg-v-slider" min="0" max="100" value="100" class="brutal-range" style="width: 100%;">
+               </div>
+            </div>
+            <div id="bg-swatches-groups"></div>
+          </div>
+        </div>
+
+        <div id="panel-pattern" class="ui-panel hidden" style="width: 240px; z-index: 10006;">
+           <div id="handle-pattern" class="panel-handle">
+             <span class="panel-title">CANVAS PATTERN</span>
+             <button class="mini-btn panel-close-btn" type="button">X</button>
+           </div>
+           <div id="pattern-content" class="panel-content" style="padding: 8px; max-height: 80vh; overflow-y: auto;">
+                  <div class="settings-category" id="cat-general-surface">
+                     <div class="category-header"><span>SURFACE / PAPER</span></div>
+                     <div class="category-content">
+                        <div class="settings-group" style="margin-bottom: 6px;">
+                           <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 4px;">
+                              <label class="settings-label" style="margin: 0;">SURFACE TEXTURE (FLUID / AIR / SUMI)</label>
+                              <div style="display: flex; gap: 3px;">
+                                 <button id="btn-surface-create-top" class="mini-btn" style="padding: 2px 6px; font-size: 9px; font-weight: 900;">CREATE</button>
+                                 <button id="btn-surface-upload" class="mini-btn" style="padding: 2px 6px; font-size: 9px; font-weight: 900;">UPLOAD</button>
+                              </div>
+                              <input type="file" id="input-surface-file" accept="image/*" style="display: none;">
+                           </div>
+                           <div id="surface-picker-dropdown" class="surface-picker-dropdown">
+                              <button type="button" id="btn-surface-picker" class="surface-picker-toggle">
+                                 <span id="surface-picker-label">FLAT / OFF (100% DIRECT)</span>
+                                 <span id="surface-picker-arrow">▼</span>
+                              </button>
+                              <div id="surface-picker-menu" class="surface-picker-menu hidden">
+                                 <button type="button" class="surface-picker-item is-active" data-surface-action="preset" data-surface-id="none">
+                                    <span>FLAT / OFF (100% DIRECT)</span>
+                                 </button>
+
+                                 <div class="surface-picker-group" data-surface-group="paper">
+                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="paper">
+                                       <span>PAPER</span>
+                                       <span class="surface-group-arrow">▶</span>
+                                    </button>
+                                    <div id="surface-group-menu-paper" class="surface-group-menu hidden"></div>
+                                 </div>
+
+                                 <div class="surface-picker-group" data-surface-group="canvas">
+                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="canvas">
+                                       <span>CANVAS</span>
+                                       <span class="surface-group-arrow">▶</span>
+                                    </button>
+                                    <div id="surface-group-menu-canvas" class="surface-group-menu hidden"></div>
+                                 </div>
+
+                                 <div class="surface-picker-group" data-surface-group="other">
+                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="other">
+                                       <span>OTHER</span>
+                                       <span class="surface-group-arrow">▶</span>
+                                    </button>
+                                    <div id="surface-group-menu-other" class="surface-group-menu hidden"></div>
+                                 </div>
+
+                                 <div id="surface-picker-custom-divider" class="surface-picker-divider hidden"></div>
+                                 <button type="button" id="btn-surface-menu-custom-active" class="surface-picker-item hidden" data-surface-action="preset" data-surface-id="custom">
+                                    <span>CUSTOM UPLOADED IMAGE</span>
+                                 </button>
+                              </div>
+                           </div>
+                        </div>
+                        <div id="surface-controls-box" class="settings-group hidden" style="border: 2px solid #000; padding: 8px; background: #f6f6f6; margin-top: 6px; margin-bottom: 0;">
+                           <div style="display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px;">
+                              <canvas id="surface-preview-canvas" width="96" height="96" style="width: 72px; height: 72px; border: 2px solid #000; background: #fff; flex-shrink: 0;"></canvas>
+                              <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+                                 <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                    <button id="btn-surface-preview-mode" class="mini-btn" style="flex: 1; font-size: 8px; padding: 3px 4px; font-weight: 900;">HEIGHTMAP</button>
+                                    <button id="btn-surface-regen" class="mini-btn" style="font-size: 8px; padding: 3px 6px; font-weight: 900;">SEED</button>
+                                 </div>
+                                 <button id="btn-surface-edit-creator" class="mini-btn hidden" style="width: 100%; font-size: 8px; padding: 3px 4px; font-weight: 900;">EDIT IN CREATOR</button>
+                                 <span id="surface-gen-info" style="font-size: 8px; font-weight: 800; color: #333; line-height: 1.25;">READY</span>
+                                 <span id="surface-preset-hint" style="font-size: 8px; color: #555; line-height: 1.2;"></span>
+                              </div>
+                           </div>
+                           <div class="settings-row" style="margin-bottom: 6px;">
+                              <label class="settings-label">SEAMLESS TILE</label>
+                              <div class="checkbox-wrapper">
+                                 <input type="checkbox" id="settings-surface-seamless" checked class="settings-input-check">
+                                 <span class="checkbox-custom"></span>
+                              </div>
+                           </div>
+                           <div class="settings-row" style="margin-bottom: 6px;">
+                              <label class="settings-label">INVERT HEIGHT</label>
+                              <div class="checkbox-wrapper">
+                                 <input type="checkbox" id="settings-surface-invert" class="settings-input-check">
+                                 <span class="checkbox-custom"></span>
+                              </div>
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">TILE SCALE</label>
+                                 <span id="surface-scale-val" style="font-size: 9px; font-weight: 900;">340px</span>
+                              </div>
+                              <input type="range" id="settings-surface-scale" min="64" max="800" step="8" value="340" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">SECTOR BIOMES (S/M/L BREAKUP)</label>
+                                 <span id="surface-biome-val" style="font-size: 9px; font-weight: 900;">88%</span>
+                              </div>
+                              <input type="range" id="settings-surface-biome" min="0" max="100" value="88" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">DEBRIS &amp; WEAR PATCHES</label>
+                                 <span id="surface-patches-val" style="font-size: 9px; font-weight: 900;">58%</span>
+                              </div>
+                              <input type="range" id="settings-surface-patches" min="0" max="100" value="58" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group surface-debris-dropdown" style="margin-bottom: 6px;">
+                              <button type="button" id="btn-surface-debris-dropdown" class="surface-debris-toggle">
+                                 <span>DEBRIS / WEAR: <strong id="surface-debris-summary">NONE (0/6)</strong></span>
+                                 <span id="surface-debris-arrow">▼</span>
+                              </button>
+                              <div id="surface-debris-menu" class="surface-debris-menu hidden">
+                                 <div class="surface-debris-actions">
+                                    <button type="button" id="btn-surface-debris-all" class="mini-btn" style="flex: 1; font-size: 8px; padding: 2px 4px; font-weight: 900;">ALL</button>
+                                    <button type="button" id="btn-surface-debris-none" class="mini-btn" style="flex: 1; font-size: 8px; padding: 2px 4px; font-weight: 900;">NONE</button>
+                                 </div>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="specks"><span class="checkbox-custom"></span></span>
+                                    <span>SPECKS &amp; FLECKS</span>
+                                 </label>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="woodChips"><span class="checkbox-custom"></span></span>
+                                    <span>WOOD &amp; BARK CHIPS</span>
+                                 </label>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="fibers"><span class="checkbox-custom"></span></span>
+                                    <span>STRAY FIBERS</span>
+                                 </label>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="cracks"><span class="checkbox-custom"></span></span>
+                                    <span>HAIRLINE CRACKS</span>
+                                 </label>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="folds"><span class="checkbox-custom"></span></span>
+                                    <span>PAPER FOLDS</span>
+                                 </label>
+                                 <label class="surface-debris-item">
+                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="wear"><span class="checkbox-custom"></span></span>
+                                    <span>WEAR PATCHES</span>
+                                 </label>
+                              </div>
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">SLIP / GRIP</label>
+                                 <span id="surface-slip-val" style="font-size: 9px; font-weight: 900;">24% SLIP</span>
+                              </div>
+                              <input type="range" id="settings-surface-slip" min="0" max="100" value="24" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">RELIEF / VALLEY RESIST</label>
+                                 <span id="surface-relief-val" style="font-size: 9px; font-weight: 900;">58%</span>
+                              </div>
+                              <input type="range" id="settings-surface-relief" min="0" max="100" value="58" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 6px;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">GRAIN CHANNELING</label>
+                                 <span id="surface-channel-val" style="font-size: 9px; font-weight: 900;">22%</span>
+                              </div>
+                              <input type="range" id="settings-surface-channel" min="0" max="100" value="22" class="brutal-range" style="width: 100%;">
+                           </div>
+                           <div class="settings-group" style="margin-bottom: 0;">
+                              <div style="display: flex; justify-content: space-between; align-items: center;">
+                                 <label class="settings-label">BG VISIBILITY</label>
+                                 <span id="surface-opacity-val" style="font-size: 9px; font-weight: 900;">62%</span>
+                              </div>
+                              <input type="range" id="settings-surface-opacity" min="0" max="100" value="62" class="brutal-range" style="width: 100%;">
+                           </div>
+                        </div>
+                     </div>
+                  </div>
+                  <div class="settings-category" id="cat-general-grid">
+                     <div class="category-header"><span>BACKGROUND GRID</span></div>
+                     <div class="category-content">
+                        <div class="settings-group">
+                           <label class="settings-label">GRID PATTERN</label>
+                           <select id="settings-grid-pattern" class="full-width" style="border: 2px solid #000; font-family: inherit; font-size: 10px;">
+                               <option value="dots">DOTS</option>
+                               <option value="lines">LINES</option>
+                               <option value="squares">SQUARES</option>
+                               <option value="crosses">CROSSES</option>
+                           </select>
+                        </div>
+                        <div class="settings-group">
+                           <label class="settings-label">GRID COLOR</label>
+                           <input type="color" id="settings-grid-color" value="#cccccc" class="settings-input-color">
+                        </div>
+                        <div class="settings-group">
+                           <div style="display: flex; justify-content: space-between; align-items: center;">
+                              <label class="settings-label">GRID SIZE</label>
+                              <span id="grid-size-val" style="font-size: 9px; font-weight: 900;">20px</span>
+                           </div>
+                           <input type="range" id="settings-grid-size" min="10" max="200" step="10" value="20" class="brutal-range" style="width: 100%;">
+                        </div>
+                        <div class="settings-group">
+                           <div style="display: flex; justify-content: space-between; align-items: center;">
+                              <label class="settings-label">PATTERN SIZE</label>
+                              <span id="grid-thickness-val" style="font-size: 9px; font-weight: 900;">2px</span>
+                           </div>
+                           <input type="range" id="settings-grid-thickness" min="1" max="50" step="1" value="2" class="brutal-range" style="width: 100%;">
+                        </div>
+                        <div class="settings-group">
+                           <div style="display: flex; justify-content: space-between; align-items: center;">
+                              <label class="settings-label">GRID INTENSITY</label>
+                              <span id="grid-intensity-val" style="font-size: 9px; font-weight: 900;">100%</span>
+                           </div>
+                           <input type="range" id="settings-grid-intensity" min="0" max="100" value="100" class="brutal-range" style="width: 100%;">
+                        </div>
+                        <div class="settings-row" style="margin-bottom: 0;">
+                           <label class="settings-label">SHOW GRID</label>
+                           <div class="checkbox-wrapper">
+                              <input type="checkbox" id="settings-grid-show" checked class="settings-input-check">
+                              <span class="checkbox-custom"></span>
+                           </div>
+                        </div>
+                     </div>
+                  </div>
+           </div>
+        </div>
+
         <div id="panel-images" class="ui-panel">
            <div id="handle-images" class="panel-handle">
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Reference" aria-label="Minimize or expand Reference window">_</button>
@@ -694,15 +942,12 @@
           <div class="layer-merge-row"><button id="btn-layer-mode-cycle" type="button" class="mini-btn" title="Layer blend mode (Normal / Colour Dodge / Overlay)">N</button><button id="btn-merge-layers" type="button" class="mini-btn" title="Merge all paint layers into the bottom paint layer">MERGE</button><button id="btn-clear" class="brutal-btn">Clear</button></div>
           <div id="layer-stack"></div>
           
-          <!-- ZOOM UI AT BOTTOM OF LAYERS PANEL -->
           <div class="zoom-container">
             <div class="zoom-buttons">
-                <button id="btn-zoom-out" class="mini-btn">-</button>
-                <span id="zoom-val" class="zoom-value">100%</span>
-                <button id="btn-zoom-in" class="mini-btn">+</button>
-                <div style="width: 8px;"></div>
-                <button id="btn-zoom-rot" class="mini-btn" style="height: 16px; padding: 0 4px;" title="Reset canvas rotation">ROT</button>
-                <button id="btn-zoom-fit" class="mini-btn" style="height: 16px; padding: 0 4px;">FIT</button>
+                <button id="btn-open-bg-swatches" class="mini-btn" style="width: 28px; height: 16px; padding: 1px;" title="Open canvas background colour swatches & HSV sliders"><span id="bg-swatch-preview" style="display: block; width: 100%; height: 100%; border: 1px solid #000; background: #fff;"></span></button>
+                <button id="btn-open-pattern-window" class="mini-btn" style="height: 16px; padding: 0 4px;" title="Open canvas pattern settings">PTN</button>
+                <button id="btn-open-camera-options" class="mini-btn" style="height: 16px; padding: 0 4px;" title="Open camera options">CAM</button>
+                <button id="btn-toggle-bw-preview" class="mini-btn" style="height: 16px; padding: 0 4px;" title="Toggle B&W preview">B&W</button>
             </div>
           </div>
         </div>
@@ -969,220 +1214,6 @@
                         </div>
                      </div>
                      <div style="font-size: 8px; opacity: 0.72; margin-top: 4px; line-height: 1.35;">Touch/pen: hold still on the canvas and color is picked at a crosshair offset above your finger.</div>
-                  </div>
-                  <div class="settings-category" id="cat-general-surface">
-                     <div class="category-header"><span>SURFACE / PAPER</span></div>
-                     <div class="category-content">
-                        <div class="settings-group" style="margin-bottom: 6px;">
-                           <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 4px;">
-                              <label class="settings-label" style="margin: 0;">SURFACE TEXTURE (FLUID / AIR / SUMI)</label>
-                              <div style="display: flex; gap: 3px;">
-                                 <button id="btn-surface-create-top" class="mini-btn" style="padding: 2px 6px; font-size: 9px; font-weight: 900;">CREATE</button>
-                                 <button id="btn-surface-upload" class="mini-btn" style="padding: 2px 6px; font-size: 9px; font-weight: 900;">UPLOAD</button>
-                              </div>
-                              <input type="file" id="input-surface-file" accept="image/*" style="display: none;">
-                           </div>
-                           <div id="surface-picker-dropdown" class="surface-picker-dropdown">
-                              <button type="button" id="btn-surface-picker" class="surface-picker-toggle">
-                                 <span id="surface-picker-label">FLAT / OFF (100% DIRECT)</span>
-                                 <span id="surface-picker-arrow">▼</span>
-                              </button>
-                              <div id="surface-picker-menu" class="surface-picker-menu hidden">
-                                 <button type="button" class="surface-picker-item is-active" data-surface-action="preset" data-surface-id="none">
-                                    <span>FLAT / OFF (100% DIRECT)</span>
-                                 </button>
-
-                                 <div class="surface-picker-group" data-surface-group="paper">
-                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="paper">
-                                       <span>PAPER</span>
-                                       <span class="surface-group-arrow">▶</span>
-                                    </button>
-                                    <div id="surface-group-menu-paper" class="surface-group-menu hidden"></div>
-                                 </div>
-
-                                 <div class="surface-picker-group" data-surface-group="canvas">
-                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="canvas">
-                                       <span>CANVAS</span>
-                                       <span class="surface-group-arrow">▶</span>
-                                    </button>
-                                    <div id="surface-group-menu-canvas" class="surface-group-menu hidden"></div>
-                                 </div>
-
-                                 <div class="surface-picker-group" data-surface-group="other">
-                                    <button type="button" class="surface-group-toggle" data-surface-group-btn="other">
-                                       <span>OTHER</span>
-                                       <span class="surface-group-arrow">▶</span>
-                                    </button>
-                                    <div id="surface-group-menu-other" class="surface-group-menu hidden"></div>
-                                 </div>
-
-                                 <div id="surface-picker-custom-divider" class="surface-picker-divider hidden"></div>
-                                 <button type="button" id="btn-surface-menu-custom-active" class="surface-picker-item hidden" data-surface-action="preset" data-surface-id="custom">
-                                    <span>CUSTOM UPLOADED IMAGE</span>
-                                 </button>
-                              </div>
-                           </div>
-                        </div>
-                        <div id="surface-controls-box" class="settings-group hidden" style="border: 2px solid #000; padding: 8px; background: #f6f6f6; margin-top: 6px; margin-bottom: 0;">
-                           <div style="display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px;">
-                              <canvas id="surface-preview-canvas" width="96" height="96" style="width: 72px; height: 72px; border: 2px solid #000; background: #fff; flex-shrink: 0;"></canvas>
-                              <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
-                                 <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                                    <button id="btn-surface-preview-mode" class="mini-btn" style="flex: 1; font-size: 8px; padding: 3px 4px; font-weight: 900;">HEIGHTMAP</button>
-                                    <button id="btn-surface-regen" class="mini-btn" style="font-size: 8px; padding: 3px 6px; font-weight: 900;">SEED</button>
-                                 </div>
-                                 <button id="btn-surface-edit-creator" class="mini-btn hidden" style="width: 100%; font-size: 8px; padding: 3px 4px; font-weight: 900;">EDIT IN CREATOR</button>
-                                 <span id="surface-gen-info" style="font-size: 8px; font-weight: 800; color: #333; line-height: 1.25;">READY</span>
-                                 <span id="surface-preset-hint" style="font-size: 8px; color: #555; line-height: 1.2;"></span>
-                              </div>
-                           </div>
-                           <div class="settings-row" style="margin-bottom: 6px;">
-                              <label class="settings-label">SEAMLESS TILE</label>
-                              <div class="checkbox-wrapper">
-                                 <input type="checkbox" id="settings-surface-seamless" checked class="settings-input-check">
-                                 <span class="checkbox-custom"></span>
-                              </div>
-                           </div>
-                           <div class="settings-row" style="margin-bottom: 6px;">
-                              <label class="settings-label">INVERT HEIGHT</label>
-                              <div class="checkbox-wrapper">
-                                 <input type="checkbox" id="settings-surface-invert" class="settings-input-check">
-                                 <span class="checkbox-custom"></span>
-                              </div>
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">TILE SCALE</label>
-                                 <span id="surface-scale-val" style="font-size: 9px; font-weight: 900;">340px</span>
-                              </div>
-                              <input type="range" id="settings-surface-scale" min="64" max="800" step="8" value="340" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">SECTOR BIOMES (S/M/L BREAKUP)</label>
-                                 <span id="surface-biome-val" style="font-size: 9px; font-weight: 900;">88%</span>
-                              </div>
-                              <input type="range" id="settings-surface-biome" min="0" max="100" value="88" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">DEBRIS &amp; WEAR PATCHES</label>
-                                 <span id="surface-patches-val" style="font-size: 9px; font-weight: 900;">58%</span>
-                              </div>
-                              <input type="range" id="settings-surface-patches" min="0" max="100" value="58" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group surface-debris-dropdown" style="margin-bottom: 6px;">
-                              <button type="button" id="btn-surface-debris-dropdown" class="surface-debris-toggle">
-                                 <span>DEBRIS / WEAR: <strong id="surface-debris-summary">NONE (0/6)</strong></span>
-                                 <span id="surface-debris-arrow">▼</span>
-                              </button>
-                              <div id="surface-debris-menu" class="surface-debris-menu hidden">
-                                 <div class="surface-debris-actions">
-                                    <button type="button" id="btn-surface-debris-all" class="mini-btn" style="flex: 1; font-size: 8px; padding: 2px 4px; font-weight: 900;">ALL</button>
-                                    <button type="button" id="btn-surface-debris-none" class="mini-btn" style="flex: 1; font-size: 8px; padding: 2px 4px; font-weight: 900;">NONE</button>
-                                 </div>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="specks"><span class="checkbox-custom"></span></span>
-                                    <span>SPECKS &amp; FLECKS</span>
-                                 </label>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="woodChips"><span class="checkbox-custom"></span></span>
-                                    <span>WOOD &amp; BARK CHIPS</span>
-                                 </label>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="fibers"><span class="checkbox-custom"></span></span>
-                                    <span>STRAY FIBERS</span>
-                                 </label>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="cracks"><span class="checkbox-custom"></span></span>
-                                    <span>HAIRLINE CRACKS</span>
-                                 </label>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="folds"><span class="checkbox-custom"></span></span>
-                                    <span>PAPER FOLDS</span>
-                                 </label>
-                                 <label class="surface-debris-item">
-                                    <span class="checkbox-wrapper"><input type="checkbox" class="settings-input-check surface-debris-check" data-debris-key="wear"><span class="checkbox-custom"></span></span>
-                                    <span>WEAR PATCHES</span>
-                                 </label>
-                              </div>
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">SLIP / GRIP</label>
-                                 <span id="surface-slip-val" style="font-size: 9px; font-weight: 900;">24% SLIP</span>
-                              </div>
-                              <input type="range" id="settings-surface-slip" min="0" max="100" value="24" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">RELIEF / VALLEY RESIST</label>
-                                 <span id="surface-relief-val" style="font-size: 9px; font-weight: 900;">58%</span>
-                              </div>
-                              <input type="range" id="settings-surface-relief" min="0" max="100" value="58" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 6px;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">GRAIN CHANNELING</label>
-                                 <span id="surface-channel-val" style="font-size: 9px; font-weight: 900;">22%</span>
-                              </div>
-                              <input type="range" id="settings-surface-channel" min="0" max="100" value="22" class="brutal-range" style="width: 100%;">
-                           </div>
-                           <div class="settings-group" style="margin-bottom: 0;">
-                              <div style="display: flex; justify-content: space-between; align-items: center;">
-                                 <label class="settings-label">BG VISIBILITY</label>
-                                 <span id="surface-opacity-val" style="font-size: 9px; font-weight: 900;">62%</span>
-                              </div>
-                              <input type="range" id="settings-surface-opacity" min="0" max="100" value="62" class="brutal-range" style="width: 100%;">
-                           </div>
-                        </div>
-                     </div>
-                  </div>
-                  <div class="settings-category" id="cat-general-grid">
-                     <div class="category-header"><span>BACKGROUND GRID</span></div>
-                     <div class="category-content">
-                        <div class="settings-group">
-                           <label class="settings-label">GRID PATTERN</label>
-                           <select id="settings-grid-pattern" class="full-width" style="border: 2px solid #000; font-family: inherit; font-size: 10px;">
-                               <option value="dots">DOTS</option>
-                               <option value="lines">LINES</option>
-                               <option value="squares">SQUARES</option>
-                               <option value="crosses">CROSSES</option>
-                           </select>
-                        </div>
-                        <div class="settings-group">
-                           <label class="settings-label">GRID COLOR</label>
-                           <input type="color" id="settings-grid-color" value="#cccccc" class="settings-input-color">
-                        </div>
-                        <div class="settings-group">
-                           <div style="display: flex; justify-content: space-between; align-items: center;">
-                              <label class="settings-label">GRID SIZE</label>
-                              <span id="grid-size-val" style="font-size: 9px; font-weight: 900;">20px</span>
-                           </div>
-                           <input type="range" id="settings-grid-size" min="10" max="200" step="10" value="20" class="brutal-range" style="width: 100%;">
-                        </div>
-                        <div class="settings-group">
-                           <div style="display: flex; justify-content: space-between; align-items: center;">
-                              <label class="settings-label">PATTERN SIZE</label>
-                              <span id="grid-thickness-val" style="font-size: 9px; font-weight: 900;">2px</span>
-                           </div>
-                           <input type="range" id="settings-grid-thickness" min="1" max="50" step="1" value="2" class="brutal-range" style="width: 100%;">
-                        </div>
-                        <div class="settings-group">
-                           <div style="display: flex; justify-content: space-between; align-items: center;">
-                              <label class="settings-label">GRID INTENSITY</label>
-                              <span id="grid-intensity-val" style="font-size: 9px; font-weight: 900;">100%</span>
-                           </div>
-                           <input type="range" id="settings-grid-intensity" min="0" max="100" value="100" class="brutal-range" style="width: 100%;">
-                        </div>
-                        <div class="settings-row" style="margin-bottom: 0;">
-                           <label class="settings-label">SHOW GRID</label>
-                           <div class="checkbox-wrapper">
-                              <input type="checkbox" id="settings-grid-show" checked class="settings-input-check">
-                              <span class="checkbox-custom"></span>
-                           </div>
-                        </div>
-                     </div>
                   </div>
                   <div class="settings-category" id="cat-general-camera">
                      <div class="category-header"><span>CAMERA PERSPECTIVE</span></div>
