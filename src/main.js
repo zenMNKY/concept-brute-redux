@@ -336,6 +336,51 @@ class App {
                     shouldSave
                 );
             }
+        },
+        onTipDuplicated: (srcIdx, newIdx, srcTip, newTip) => {
+            const srcKey = `main-${srcIdx}`;
+            const dstKey = `main-${newIdx}`;
+            const cloneSettingValue = (val) => {
+                if (val === null || typeof val !== 'object') return val;
+                try { return JSON.parse(JSON.stringify(val)); } catch (_) { return { ...val }; }
+            };
+            const cloneTipConfig = (cfg) => {
+                if (!cfg || !cfg.tips || typeof cfg.tips !== 'object') return false;
+                const srcCfg = cfg.tips[srcKey];
+                if (!srcCfg) return false;
+                const copy = {};
+                Object.keys(srcCfg).forEach((k) => {
+                    if (k === 'tip') return;
+                    const v = srcCfg[k];
+                    copy[k] = (v && typeof v === 'object') ? cloneSettingValue(v) : v;
+                });
+                copy.tip = newTip.canvas;
+                cfg.tips[dstKey] = copy;
+                return true;
+            };
+            if (this.brushSettings) {
+                Object.keys(this.brushSettings).forEach((toolKey) => {
+                    const cfg = this.brushSettings[toolKey];
+                    if (!cfg || typeof cfg !== 'object') return;
+                    let touched = false;
+                    if (cloneTipConfig(cfg)) touched = true;
+                    ['fluidSubtools', 'drySubtools', 'sumiSubtools'].forEach((subMapKey) => {
+                        const subMap = cfg[subMapKey];
+                        if (!subMap || typeof subMap !== 'object') return;
+                        Object.keys(subMap).forEach((mode) => {
+                            if (cloneTipConfig(subMap[mode])) touched = true;
+                        });
+                    });
+                    if (touched) this._dirtyTools?.add(toolKey);
+                });
+                if (!this._isSwitchingProject && !this.engine?._isLoadingProject) {
+                    this._saveBrushSettings();
+                }
+            }
+            if (this.tipScriptEngine?.duplicateStudioForTip) {
+                this.tipScriptEngine.duplicateStudioForTip(srcIdx, newIdx);
+            }
+            this._status?.(`BRUSH DUPLICATED -> MAIN #${newIdx + 1}`);
         }
     });
 
@@ -5581,7 +5626,7 @@ class App {
       if (subCfg) subCfg.fluidMode = valid;
       if (this.tipManager) {
         this.tipManager.activeBankIndex = subCfg?.activeBankIndex !== undefined ? subCfg.activeBankIndex : 0;
-        this.tipManager.activeGeneratedIndex = subCfg?.activeGeneratedIndex !== undefined ? subCfg.activeGeneratedIndex : -1;
+        this.tipManager.normalizeActiveSelection();
         this.tipManager._renderPalette(false);
         this.tipManager.refreshTip(true);
       } else {
@@ -5651,7 +5696,7 @@ class App {
       }
       if (this.tipManager) {
         this.tipManager.activeBankIndex = subCfg?.activeBankIndex !== undefined ? subCfg.activeBankIndex : 0;
-        this.tipManager.activeGeneratedIndex = subCfg?.activeGeneratedIndex !== undefined ? subCfg.activeGeneratedIndex : -1;
+        this.tipManager.normalizeActiveSelection();
         this.tipManager._renderPalette(false);
         this.tipManager.refreshTip(true);
       } else {
@@ -5715,7 +5760,7 @@ class App {
       }
       if (this.tipManager) {
         this.tipManager.activeBankIndex = subCfg?.activeBankIndex !== undefined ? subCfg.activeBankIndex : 0;
-        this.tipManager.activeGeneratedIndex = subCfg?.activeGeneratedIndex !== undefined ? subCfg.activeGeneratedIndex : -1;
+        this.tipManager.normalizeActiveSelection();
         this.tipManager._renderPalette(false);
         this.tipManager.refreshTip(true);
       } else {
@@ -6010,7 +6055,7 @@ class App {
     if (this.tipManager && (tool === TOOLS.BRUSH || tool === TOOLS.WIREFRAME || tool === TOOLS.ERASER || tool === TOOLS.SMUDGE || tool === TOOLS.FLUID || tool === TOOLS.AIR || tool === TOOLS.SUMI || tool === TOOLS.DRY)) {
         const tipOwner = this._getActiveToolConfig(tool);
         this.tipManager.activeBankIndex = tipOwner?.activeBankIndex !== undefined ? tipOwner.activeBankIndex : 0;
-        this.tipManager.activeGeneratedIndex = tipOwner?.activeGeneratedIndex !== undefined ? tipOwner.activeGeneratedIndex : -1;
+        this.tipManager.normalizeActiveSelection();
         this.tipManager._renderPalette(false);
         this.tipManager.refreshTip(true);
     } else if (settings) {

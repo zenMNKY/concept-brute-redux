@@ -15,6 +15,14 @@ const TIP_SETTING_KEYS = [
 
 const TIP_MAX_HISTORY = 40;
 
+// Regular brush-tip cells created on first launch. The palette is dynamic:
+// Duplicate Brush appends more regular cells and the window scrolls.
+const DEFAULT_TIP_TYPES = [
+  'rect', 'circle', 'triangle', 'scatter', 'scratchy', 'hollow',
+  'soft', 'diamond', 'star', 'stripes', 'hatch', 'speckle',
+  'spots', 'burst', 'cloud'
+];
+
 export function buildTipCanvasFromSource(src, mode = 'auto') {
   if (!src) return null;
   const srcW = src.width || src.naturalWidth || src.videoWidth || 0;
@@ -137,6 +145,7 @@ export class TipManager {
     this.onTipChange = onTipChange;
     this.storage = storage;
     this.onGeneratedSlotRegenerated = options?.onGeneratedSlotRegenerated || null;
+    this.onTipDuplicated = options?.onTipDuplicated || null;
     this.tips = [];
     this.defaults = [];
     this.generatedTips = [];
@@ -152,6 +161,7 @@ export class TipManager {
     this._storageDirty = false;
     this._lastSavedBankIdx = null;
     this._lastSavedGenIdx = null;
+    this._lastSavedTipCount = null;
     this._lastDrawnEditorCanvas = null;
     this._isPanelHovered = false;
     this._isDrawingEditor = false;
@@ -369,17 +379,24 @@ export class TipManager {
     });
   }
 
+  _growDefaultTipsTo(targetCount) {
+    const limit = Math.max(0, Math.floor(Number(targetCount) || 0));
+    while (this.tips.length < limit) {
+      const idx = this.tips.length;
+      const rawType = DEFAULT_TIP_TYPES[idx % DEFAULT_TIP_TYPES.length] || 'circle';
+      const canvas = this._createShape(rawType);
+      const t = { canvas, _cachedBlob: null, _bitmapDirty: false, _settingsDirty: false };
+      this._applyDefaultAdvancedSettings(t);
+      this.tips.push(t);
+      const backup = document.createElement('canvas');
+      backup.width = 128; backup.height = 128;
+      backup.getContext('2d').drawImage(canvas, 0, 0);
+      this.defaults.push(backup);
+    }
+  }
+
   async init() {
     await this._createDefaultTips();
-
-    for (let i = 0; i < 9; i++) {
-      const t = { canvas: null, _cachedBlob: null, _bitmapDirty: false, _settingsDirty: false };
-      this._applyDefaultAdvancedSettings(t);
-      this.generatedTips.push(t);
-    }
-
-    let hasIdbSlots = false;
-    let migratedGenFromLegacy = false;
 
     if (this.storage) {
       await this.storage.ensureReady();
@@ -387,43 +404,37 @@ export class TipManager {
         this.storage.loadAllTipSlots(),
         this.storage.loadUiState('tip_indices')
       ]);
+      const slots = (slotsMap && typeof slotsMap === 'object') ? slotsMap : {};
+      let maxMainIdx = -1;
+      Object.keys(slots).forEach((key) => {
+        const m = /^main_(\d+)$/.exec(key);
+        if (m) maxMainIdx = Math.max(maxMainIdx, parseInt(m[1], 10));
+      });
+      const savedCount = (savedIndices && typeof savedIndices === 'object' && Number.isFinite(Number(savedIndices.count)))
+        ? Math.floor(Number(savedIndices.count))
+        : 0;
+      const targetCount = Math.min(2000, Math.max(this.tips.length, maxMainIdx + 1, savedCount));
+      if (targetCount > this.tips.length) this._growDefaultTipsTo(targetCount);
 
-      hasIdbSlots = Boolean(slotsMap && Object.keys(slotsMap).length > 0);
+      const hasIdbSlots = Object.keys(slots).length > 0;
       if (hasIdbSlots) {
         const decodeJobs = [];
         for (let i = 0; i < this.tips.length; i++) {
-          const rec = slotsMap[`main_${i}`];
-          if (rec) {
-            const idx = i;
-            if (rec.settings) this._applyDefaultAdvancedSettings(this.tips[idx], rec.settings);
-            if (rec.blob instanceof Blob && rec.blob.size >= 16) {
-              this.tips[idx]._cachedBlob = rec.blob;
-              decodeJobs.push(this._decodeSourceToCanvas(rec.blob).then((c) => {
-                if (c) this.tips[idx].canvas = c;
-              }).catch(() => {}));
-            }
+          const rec = slots[`main_${i}`];
+          if (!rec) continue;
+          const idx = i;
+          if (rec.settings) this._applyDefaultAdvancedSettings(this.tips[idx], rec.settings);
+          if (rec.blob instanceof Blob && rec.blob.size >= 16) {
+            this.tips[idx]._cachedBlob = rec.blob;
+            decodeJobs.push(this._decodeSourceToCanvas(rec.blob).then((c) => {
+              if (c) this.tips[idx].canvas = c;
+            }).catch(() => {}));
           }
         }
-        for (let i = 0; i < this.generatedTips.length; i++) {
-          const rec = slotsMap[`gen_${i}`];
-          if (rec) {
-            const idx = i;
-            if (rec.settings) this._applyDefaultAdvancedSettings(this.generatedTips[idx], rec.settings);
-            if (rec.blob instanceof Blob && rec.blob.size >= 16) {
-              this.generatedTips[idx]._cachedBlob = rec.blob;
-              decodeJobs.push(this._decodeSourceToCanvas(rec.blob).then((c) => {
-                if (c) this.generatedTips[idx].canvas = c;
-              }).catch(() => {}));
-            }
-          }
-        }
-        if (decodeJobs.length > 0) {
-          await Promise.all(decodeJobs);
-        }
+        if (decodeJobs.length > 0) await Promise.all(decodeJobs);
 
         if (savedIndices && typeof savedIndices === 'object') {
           if (typeof savedIndices.bankIdx === 'number') this.activeBankIndex = savedIndices.bankIdx;
-          if (typeof savedIndices.genIdx === 'number') this.activeGeneratedIndex = savedIndices.genIdx;
         }
       } else {
         // One-time migration from legacy monolithic localStorage base64 JSON strings
@@ -434,6 +445,7 @@ export class TipManager {
         } catch (e) {}
 
         if (savedMain && Array.isArray(savedMain)) {
+          if (savedMain.length > this.tips.length) this._growDefaultTipsTo(savedMain.length);
           const mainPromises = [];
           for (let i = 0; i < savedMain.length && i < this.tips.length; i++) {
             if (savedMain[i]) {
@@ -465,51 +477,8 @@ export class TipManager {
           await Promise.all(mainPromises);
         }
 
-        let savedGen = null;
-        try {
-          const raw = localStorage.getItem('brushTips_generated');
-          if (raw) savedGen = JSON.parse(raw);
-        } catch (e) {}
-
-        if (savedGen && Array.isArray(savedGen)) {
-          migratedGenFromLegacy = true;
-          const genPromises = [];
-          for (let i = 0; i < savedGen.length && i < this.generatedTips.length; i++) {
-            if (savedGen[i] && savedGen[i].src) {
-              const idx = i;
-              this._applyDefaultAdvancedSettings(this.generatedTips[idx], savedGen[idx]);
-              genPromises.push((async () => {
-                try {
-                  const res = await fetch(savedGen[idx].src);
-                  const blob = await res.blob();
-                  const c = await this._decodeSourceToCanvas(blob);
-                  if (c) {
-                    this.generatedTips[idx].canvas = c;
-                    this.generatedTips[idx]._cachedBlob = blob;
-                    await this.storage.saveTipSlot(`gen_${idx}`, {
-                      blob,
-                      settings: this._extractTipSettings(this.generatedTips[idx]),
-                      updatedAt: Date.now()
-                    });
-                  }
-                } catch (err) {
-                  console.warn(`Failed migrating gen tip ${idx}:`, err);
-                }
-              })());
-            }
-          }
-          await Promise.all(genPromises);
-        }
-
         const savedBankIdx = localStorage.getItem('activeTipBankIndex');
         if (savedBankIdx !== null) this.activeBankIndex = parseInt(savedBankIdx, 10);
-        const savedGenIdx = localStorage.getItem('activeTipGenIndex');
-        if (savedGenIdx !== null) this.activeGeneratedIndex = parseInt(savedGenIdx, 10);
-
-        this.storage.saveUiState('tip_indices', {
-          bankIdx: this.activeBankIndex,
-          genIdx: this.activeGeneratedIndex
-        }).catch(() => {});
 
         // Remove oversized legacy localStorage blobs so main thread never touches them again
         try {
@@ -521,50 +490,39 @@ export class TipManager {
       }
     }
 
-    // Fill missing generated tips column-by-column (1 of 3 per column gets procedural automation => 3 of 9)
-    for (let col = 0; col < 3; col++) {
-      const idxs = [col, 3 + col, 6 + col];
-      const missing = idxs.filter((idx) => !this.generatedTips[idx]?.canvas);
-      if (missing.length === 0) continue;
-      if (missing.length === 3) {
-        this._regenerateColumn(col, false, false);
-        if (this.storage && (hasIdbSlots || migratedGenFromLegacy)) {
-          for (let k = 0; k < idxs.length; k++) {
-            this.generatedTips[idxs[k]]._bitmapDirty = true;
-          }
-        }
-      } else {
-        const hasColAuto = idxs.some((idx) => Boolean(this.generatedTips[idx]?.interactiveEnabled));
-        const autoTarget = hasColAuto ? -1 : missing[Math.floor(Math.random() * missing.length)];
-        for (let k = 0; k < missing.length; k++) {
-          const idx = missing[k];
-          this._regenerateSlot(idx, false, idx === autoTarget);
-          if (this.storage && (hasIdbSlots || migratedGenFromLegacy)) {
-            this.generatedTips[idx]._bitmapDirty = true;
-          }
-        }
+    // Duplicated slots (beyond the built-in defaults) use their saved texture
+    // as their reset baseline after a restart.
+    for (let i = DEFAULT_TIP_TYPES.length; i < this.tips.length; i++) {
+      const cv = this.tips[i]?.canvas;
+      if (!cv) continue;
+      const backup = document.createElement('canvas');
+      backup.width = 128; backup.height = 128;
+      backup.getContext('2d').drawImage(cv, 0, 0, 128, 128);
+      this.defaults[i] = backup;
+    }
+
+    // Normalize the active cell. Procedural generated slots are retired, so the
+    // palette is purely regular brush cells (indices into this.tips).
+    let safeBank = Number.isFinite(Number(this.activeBankIndex)) ? Math.floor(Number(this.activeBankIndex)) : 0;
+    if (safeBank < 0 || safeBank >= this.tips.length) safeBank = 0;
+    this.activeBankIndex = safeBank;
+    this.activeGeneratedIndex = -1;
+
+    for (let i = 0; i < this.tips.length; i++) {
+      if (!this.tips[i].canvas) {
+        const fallback = this.defaults[i] || this._createShape('circle');
+        this.tips[i].canvas = this._cloneTipCanvas(fallback);
       }
     }
 
-    this._lastSavedBankIdx = this.activeBankIndex;
-    this._lastSavedGenIdx = this.activeGeneratedIndex;
     this._setupUI();
-
-    if (this.activeGeneratedIndex >= 0 && this.generatedTips[this.activeGeneratedIndex]?.canvas) {
-      this.selectedTipCanvas = this.generatedTips[this.activeGeneratedIndex].canvas;
-      this.activeBankIndex = -1;
-    } else {
-      const safeBank = Math.max(0, Math.min(this.tips.length - 1, this.activeBankIndex));
-      this.activeBankIndex = safeBank;
-      this.selectedTipCanvas = this.tips[safeBank].canvas;
-      this.activeGeneratedIndex = -1;
-    }
-
+    this.selectedTipCanvas = this.tips[safeBank].canvas;
     this.editorCtx.clearRect(0, 0, 128, 128);
     this.editorCtx.drawImage(this.selectedTipCanvas, 0, 0);
     this._lastDrawnEditorCanvas = this.selectedTipCanvas;
     this._isUiReady = true;
     this._renderPalette();
+    this._saveActiveIndices();
     this._updateActiveTip();
   }
 
@@ -701,7 +659,7 @@ export class TipManager {
   async _createDefaultTips() {
     this.tips = [];
     this.defaults = [];
-    const types = ['rect', 'circle', 'triangle', 'scatter', 'scratchy', 'hollow'];
+    const types = DEFAULT_TIP_TYPES;
 
     for (let i = 0; i < types.length; i++) {
       const type = types[i];
@@ -756,6 +714,76 @@ export class TipManager {
       }
     } else if (type === 'hollow') {
       ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
+    } else if (type === 'soft') {
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.82)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'diamond') {
+      ctx.beginPath(); ctx.moveTo(64, 8); ctx.lineTo(120, 64); ctx.lineTo(64, 120); ctx.lineTo(8, 64); ctx.closePath(); ctx.fill();
+    } else if (type === 'star') {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 58 : 23;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = 64 + Math.cos(a) * r;
+        const y = 64 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill();
+    } else if (type === 'stripes') {
+      for (let y = 12; y < 116; y += 16) {
+        ctx.fillRect(10, y, 108, 7);
+      }
+    } else if (type === 'hatch') {
+      ctx.save();
+      ctx.translate(64, 64);
+      ctx.rotate(-Math.PI / 4);
+      for (let y = -120; y <= 120; y += 20) {
+        ctx.fillRect(-100, y, 200, 8);
+      }
+      ctx.restore();
+    } else if (type === 'speckle') {
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 180; i++) {
+        ctx.globalAlpha = 0.55 + rand() * 0.45;
+        ctx.beginPath();
+        ctx.arc(rand() * 128, rand() * 128, 0.8 + rand() * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (type === 'spots') {
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          ctx.beginPath();
+          ctx.arc(16 + col * 24, 16 + row * 24, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (type === 'burst') {
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        ctx.beginPath();
+        ctx.moveTo(64 + Math.cos(a) * 14, 64 + Math.sin(a) * 14);
+        ctx.lineTo(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 54);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(64, 64, 12, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'cloud') {
+      ctx.beginPath();
+      ctx.arc(38, 66, 28, 0, Math.PI * 2);
+      ctx.arc(64, 50, 32, 0, Math.PI * 2);
+      ctx.arc(92, 68, 26, 0, Math.PI * 2);
+      ctx.arc(64, 80, 30, 0, Math.PI * 2);
+      ctx.fill();
     }
     return c;
   }
@@ -915,13 +943,11 @@ export class TipManager {
       if (this.onCaptureRequest) this.onCaptureRequest();
     };
 
-    for (let col = 0; col < 3; col++) {
-      const btn = document.getElementById(`btn-refresh-col-${col}`);
-      if (btn) {
-        btn.onclick = () => {
-          this._regenerateColumn(col, true, true);
-        };
-      }
+    const duplicateBtn = document.getElementById('btn-duplicate-tip');
+    if (duplicateBtn) {
+      duplicateBtn.onclick = () => {
+        this.duplicateActiveTip();
+      };
     }
   }
 
@@ -1142,6 +1168,14 @@ export class TipManager {
     this._scheduleSaveToStorage();
   }
 
+  normalizeActiveSelection() {
+    let idx = Number.isFinite(Number(this.activeBankIndex)) ? Math.floor(Number(this.activeBankIndex)) : 0;
+    if (idx < 0 || idx >= this.tips.length) idx = 0;
+    this.activeBankIndex = idx;
+    this.activeGeneratedIndex = -1;
+    return idx;
+  }
+
   selectMainTip(index) {
     const tip = this.tips[index];
     if (!tip) return false;
@@ -1160,6 +1194,47 @@ export class TipManager {
     this._renderPalette(false);
     this._updateActiveTip();
     this._saveActiveIndices();
+    return true;
+  }
+
+  duplicateActiveTip() {
+    let srcIdx = (this.activeBankIndex >= 0 && this.tips[this.activeBankIndex]) ? this.activeBankIndex : 0;
+    const source = this.tips[srcIdx];
+    if (!source || !source.canvas) return false;
+
+    const newIdx = this.tips.length;
+    const clone = this._cloneTipCanvas(source.canvas);
+    clone._tipVersion = ((source.canvas && source.canvas._tipVersion) || 0) + 1;
+
+    const tip = { canvas: clone, _cachedBlob: null, _bitmapDirty: true, _settingsDirty: true };
+    this._applyDefaultAdvancedSettings(tip, this._extractTipSettings(source));
+    tip._cachedBlob = null;
+    tip._bitmapDirty = true;
+    tip._settingsDirty = true;
+
+    this.tips.push(tip);
+    const backup = document.createElement('canvas');
+    backup.width = 128; backup.height = 128;
+    const srcBackup = this.defaults[srcIdx];
+    backup.getContext('2d').drawImage(srcBackup || source.canvas, 0, 0);
+    this.defaults.push(backup);
+
+    if (typeof this.onTipDuplicated === 'function') {
+      try {
+        this.onTipDuplicated(srcIdx, newIdx, source, tip);
+      } catch (err) {
+        console.warn('Tip duplicate hook failed:', err);
+      }
+    }
+
+    this.selectMainTip(newIdx);
+    this._scheduleSaveToStorage();
+    this._renderPalette(true);
+    const grid = document.getElementById('tip-main-slots');
+    const lastSlot = grid && grid.lastElementChild;
+    if (lastSlot && typeof lastSlot.scrollIntoView === 'function') {
+      lastSlot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     return true;
   }
 
@@ -1190,7 +1265,7 @@ export class TipManager {
         this.tips.forEach((tip, i) => {
           const slot = document.createElement('div');
           slot.className = 'tip-swatch';
-          slot.title = `Brush Tip ${i + 1} (Alt+${i + 1})`;
+          slot.title = i < 6 ? `Brush Tip ${i + 1} (Alt+${i + 1})` : `Brush Tip ${i + 1}`;
           if (this.activeBankIndex === i) slot.classList.add('active-swatch');
           if (tip.interactiveEnabled) slot.classList.add('is-interactive');
           if (tip.hasGifFrames) slot.classList.add('is-gif');
@@ -1210,78 +1285,25 @@ export class TipManager {
         });
       }
     }
-
-    const genGrid = document.getElementById('tip-generated-slots');
-    if (genGrid) {
-      const existingGen = genGrid.querySelectorAll('.tip-swatch');
-      if (existingGen.length === this.generatedTips.length) {
-        existingGen.forEach((slot, i) => {
-          const tObj = this.generatedTips[i];
-          slot.classList.toggle('active-swatch', this.activeGeneratedIndex === i);
-          slot.classList.toggle('is-interactive', Boolean(tObj?.interactiveEnabled));
-          slot.classList.toggle('is-gif', Boolean(tObj?.hasGifFrames));
-          const tipCanvas = tObj?.canvas;
-          if (tipCanvas && (forceRedraw || slot._drawnCanvas !== tipCanvas)) {
-            const thumb = slot.querySelector('canvas');
-            if (thumb) {
-              const tctx = thumb.getContext('2d');
-              tctx.clearRect(0, 0, 64, 64);
-              tctx.drawImage(tipCanvas, 0, 0, 64, 64);
-              slot._drawnCanvas = tipCanvas;
-            }
-          }
-        });
-      } else {
-        genGrid.innerHTML = '';
-        this.generatedTips.forEach((tip, i) => {
-          const slot = document.createElement('div');
-          slot.className = 'tip-swatch';
-          if (this.activeGeneratedIndex === i) slot.classList.add('active-swatch');
-          if (tip.interactiveEnabled) slot.classList.add('is-interactive');
-          if (tip.hasGifFrames) slot.classList.add('is-gif');
-          const thumb = document.createElement('canvas');
-          thumb.width = 64; thumb.height = 64;
-          if (tip?.canvas) {
-            thumb.getContext('2d').drawImage(tip.canvas, 0, 0, 64, 64);
-            slot._drawnCanvas = tip.canvas;
-          } else {
-            slot._drawnCanvas = null;
-          }
-          slot.appendChild(thumb);
-
-          slot.onclick = () => {
-            if (this.activeGeneratedIndex === i && this.activeBankIndex === -1) return;
-            this.activeGeneratedIndex = i;
-            this.activeBankIndex = -1;
-            this.selectedTipCanvas = tip.canvas;
-            this.editorCtx.save();
-            this.editorCtx.globalCompositeOperation = 'source-over';
-            this.editorCtx.clearRect(0, 0, 128, 128);
-            if (tip.canvas) this.editorCtx.drawImage(tip.canvas, 0, 0);
-            this.editorCtx.restore();
-            this._lastDrawnEditorCanvas = tip.canvas;
-
-            this._renderPalette(false);
-            this._updateActiveTip();
-            this._saveActiveIndices();
-          };
-          genGrid.appendChild(slot);
-        });
-      }
-    }
   }
 
   _saveActiveIndices() {
     if (!this.storage) return;
-    if (this._lastSavedBankIdx === this.activeBankIndex && this._lastSavedGenIdx === this.activeGeneratedIndex) {
+    if (
+      this._lastSavedBankIdx === this.activeBankIndex &&
+      this._lastSavedGenIdx === this.activeGeneratedIndex &&
+      this._lastSavedTipCount === this.tips.length
+    ) {
       return;
     }
     this._lastSavedBankIdx = this.activeBankIndex;
     this._lastSavedGenIdx = this.activeGeneratedIndex;
+    this._lastSavedTipCount = this.tips.length;
     this.storage.saveUiState('tip_indices', {
       bankIdx: this.activeBankIndex,
-      genIdx: this.activeGeneratedIndex
-    });
+      genIdx: this.activeGeneratedIndex,
+      count: this.tips.length
+    }).catch(() => {});
   }
 
   updateActiveTipSettings(height, oiliness, airbrush) {

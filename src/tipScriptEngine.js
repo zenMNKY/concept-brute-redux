@@ -973,6 +973,50 @@ export class TipScriptEngine {
     tm._renderPalette?.(false);
   }
 
+  duplicateStudioForTip(srcIdx, newIdx) {
+    const srcKey = `main-${srcIdx}`;
+    const dstKey = `main-${newIdx}`;
+    const srcRec = this.studiosByTip.get(srcKey);
+    if (!srcRec) {
+      this.studiosByTip.delete(dstKey);
+      this._refreshTipBadgeFlag();
+      this.scheduleSave();
+      return;
+    }
+    const slots = [];
+    for (let i = 0; i < TIP_STUDIO_SLOT_COUNT; i++) {
+      const srcSlot = srcRec.slots?.[i];
+      const slot = _makeEmptySlot(i);
+      if (!srcSlot) {
+        slots.push(slot);
+        continue;
+      }
+      slot.name = srcSlot.name;
+      slot.sourceKind = srcSlot.sourceKind;
+      slot.fps = srcSlot.fps;
+      slot.playMode = srcSlot.playMode;
+      slot.noiseConfig = { ...slot.noiseConfig, ...(srcSlot.noiseConfig || {}) };
+      slot.delaysMs = Array.isArray(srcSlot.delaysMs) ? [...srcSlot.delaysMs] : [];
+      slot.script = { blocks: _cloneBlocks(srcSlot.script?.blocks || []) };
+      slot.frames = (Array.isArray(srcSlot.frames) ? srcSlot.frames : []).map((fr) => {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        c.getContext('2d').drawImage(fr, 0, 0, 128, 128);
+        c._tipVersion = (fr._tipVersion || 0) + 1;
+        return c;
+      });
+      slots.push(slot);
+    }
+    this.studiosByTip.set(dstKey, {
+      interactiveEnabled: Boolean(srcRec.interactiveEnabled),
+      activeEditSlot: srcRec.activeEditSlot || 0,
+      slots
+    });
+    this._refreshTipBadgeFlag();
+    this.scheduleSave();
+  }
+
   resetRuntimeState() {
     const r = this.runtime;
     r.activeSlotIdx = 0;

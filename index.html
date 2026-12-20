@@ -920,16 +920,12 @@
                   <button id="btn-advanced-brush" class="brutal-btn full-width" style="margin-top: 2px; font-size: 9px; height: 22px;">ADVANCED</button>
               </div>
              <div id="tip-palette">
-                <!-- 6 main slots -->
+                <!-- Regular brush tip cells (grows via Duplicate Brush) -->
                 <div id="tip-main-slots" class="tip-grid"></div>
-                <div class="tip-gen-header" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 0; border-top: 2px solid black; margin-top: 4px;">
-                    <button id="btn-refresh-col-0" class="mini-gen-btn" style="background: white; border: 2px solid black; font-weight: 900; height: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px;" title="Refresh Column 1">↻</button>
-                    <button id="btn-refresh-col-1" class="mini-gen-btn" style="background: white; border: 2px solid black; font-weight: 900; height: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px;" title="Refresh Column 2">↻</button>
-                    <button id="btn-refresh-col-2" class="mini-gen-btn" style="background: white; border: 2px solid black; font-weight: 900; height: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px;" title="Refresh Column 3">↻</button>
-                </div>
-                <!-- Generated combos -->
-                <div id="tip-generated-slots" class="tip-grid"></div>
              </div>
+          </div>
+          <div id="tips-footer">
+             <button id="btn-duplicate-tip" type="button" class="brutal-btn full-width" title="Duplicate the active brush tip">DUPLICATE BRUSH</button>
           </div>
         </div>
 
@@ -1490,8 +1486,8 @@
                  <div class="info-guide-card">
                     <div class="info-guide-title">TIP EDITOR BUTTONS (SNAP / E / R / I)</div>
                     <div class="info-guide-text"><b>SNAP</b>: Arms canvas capture — click anywhere on your painting to snap that area into the active brush tip.<br><b>E</b>: Toggles Eraser mode inside the 128×128 tip pad.<br><b>R</b>: Resets the selected main tip slot back to default.<br><b>I</b>: Imports an image as the brush tip.</div>
-                    <div class="info-guide-title">PROCEDURAL BRUSH TIPS (↻ COLUMNS)</div>
-                    <div class="info-guide-text">Each column below the <b>↻</b> buttons procedurally synthesizes 3 combo stamps by layering 2 random base tips from your 6 main slots onto a 128×128 canvas: <b>Col 1</b> snaps to sharp 90° angles at 100% opacity, <b>Col 2</b> uses 45° steps at 50–100% opacity, and <b>Col 3</b> mixes full 0–360° rotations with random opacity for organic grain. Each generated brush also receives subtle randomized slider quirks, and 1 out of 3 per column (3 of 9) is equipped with conditional procedural automation referencing your 6 main tips.</div>
+                    <div class="info-guide-title">BRUSH TEXTURE CELLS &amp; DUPLICATE BRUSH</div>
+                    <div class="info-guide-text">Below the editor, the grid holds regular brush texture cells (15 built-in slots); tap any cell to make it the active tip. Press <b>DUPLICATE BRUSH</b> at the bottom of the window to copy the active tip texture and its settings into a new cell appended to the grid. The window scrolls vertically as you add more brushes.</div>
                  </div>
 
                  <div class="settings-divider"></div>
