@@ -47,7 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
-import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -435,10 +435,17 @@ class App {
             // fallback to the JS mapping above when it is not built).
             this._mpState = { ready: false, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
             ensureMyPaintWasm().then(async (mod) => {
-                if (!mod) return;
+                if (!mod) {
+                    if (opts?.fromSelect) this._status?.(`MYPAINT: ${brush.name} — JS FALLBACK (WASM MISSING)`);
+                    return;
+                }
                 this._ensureMyPaintSampler();
                 const handle = await ensureMyPaintBrushHandle(brush, this.engine.brush.color);
                 this._mpState = { ready: !!handle, started: false, lastT: 0, lastPressure: 0.5, colorHex: this.engine.brush.color, brushId: brush.id };
+                if (opts?.fromSelect) {
+                    const st = getMyPaintLoadState();
+                    this._status?.(`MYPAINT: ${brush.name} — ${handle ? (st.fromJsonOk ? 'LIBMYPAINT' : 'LIBMYPAINT DEFAULTS (SETTINGS REJECTED)') : 'JS FALLBACK'}`);
+                }
                 selfTestMyPaintWasm(brush);
             }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;
@@ -455,9 +462,10 @@ class App {
                 this.engine.brush.smudgeFlowBoost = 0.5 + (params.smudge || 0) * 2;
             }
             if (this.engine) this.engine._updateBrushCursor?.();
-            if (params?.eraser && this.activeTool === TOOLS.BRUSH) {
-                this.setTool(TOOLS.ERASER);
-            }
+            // NOTE: no tool switch for eraser brushes — libmypaint's eraser is
+            // a per-dab blend (alpha_eraser), handled by the dab renderer.
+            // Switching tools on selection felt like a bug ("clicking a brush
+            // switches to eraser").
             // MyPaint restore_color: set the active colour to the brush's saved colour.
             const restoreColor = brush.settings?.restore_color?.value || 0;
             if (restoreColor > 0.5 && Array.isArray(brush.color) && brush.color.length >= 3) {

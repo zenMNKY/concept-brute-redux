@@ -1180,9 +1180,18 @@ export class TipManager {
               }
             }
           }
-          const attachThumb = (brush) => {
-            const base = (brush.name || '').toLowerCase();
-            if (thumbByBase.has(base)) brush.thumbnail = thumbByBase.get(base);
+          const normBase = (n) => n.replace(/\.[^.]+$/, '').toLowerCase()
+            .replace(/[_\- ]?(preview|prev|thumb|thumbnail)$/, '');
+          const attachThumb = (brush, fileName) => {
+            const base = normBase(fileName || brush.name || '');
+            let url = thumbByBase.get(base);
+            if (!url) {
+              for (const [key, val] of thumbByBase.entries()) {
+                if (key === base || key.startsWith(`${base}_`) || key.startsWith(`${base}-`) ||
+                    base.startsWith(`${key}_`) || base.startsWith(`${key}-`)) { url = val; break; }
+              }
+            }
+            if (url) brush.thumbnail = url;
             return brush;
           };
           for (const file of fileList) {
@@ -1195,14 +1204,14 @@ export class TipManager {
                 if (!entry.name.toLowerCase().endsWith('.myb')) continue;
                 const brush = parseMyb(decoder.decode(entry.bytes), entry.name);
                 if (brush && Object.keys(brush.settings).length) {
-                  this.appendMyPaintBrush(attachThumb(brush));
+                  this.appendMyPaintBrush(attachThumb(brush, entry.name));
                 }
               }
             } else if (lower.endsWith('.myb')) {
               const text = await file.text();
               const brush = parseMyb(text, file.name);
               if (brush && Object.keys(brush.settings).length) {
-                this.appendMyPaintBrush(attachThumb(brush));
+                this.appendMyPaintBrush(attachThumb(brush, file.name));
               }
             }
           }

@@ -63,15 +63,25 @@ export function setMyPaintSampler(fn) {
 
 // Serialize a parsed brush (myPaintBrushes.js format) into the
 // libmypaint JSON brush format (version 3) for mypaint_brush_from_string.
+// Setting/input names known to libmypaint 1.6.1 (vendored brushsettings.json).
+// Unknown names make mypaint_brush_from_string abort that setting, so filter.
+const KNOWN_SETTINGS = new Set(['opaque', 'opaque_multiply', 'opaque_linearize', 'radius_logarithmic', 'hardness', 'anti_aliasing', 'dabs_per_basic_radius', 'dabs_per_actual_radius', 'dabs_per_second', 'radius_by_random', 'speed1_slowness', 'speed2_slowness', 'speed1_gamma', 'speed2_gamma', 'offset_by_random', 'offset_by_speed', 'offset_by_speed_slowness', 'slow_tracking', 'slow_tracking_per_dab', 'tracking_noise', 'color_h', 'color_s', 'color_v', 'restore_color', 'change_color_h', 'change_color_l', 'change_color_hsl_s', 'change_color_v', 'change_color_hsv_s', 'smudge', 'smudge_length', 'smudge_radius_log', 'eraser', 'stroke_threshold', 'stroke_duration_logarithmic', 'stroke_holdtime', 'custom_input', 'custom_input_slowness', 'elliptical_dab_ratio', 'elliptical_dab_angle', 'direction_filter', 'lock_alpha', 'colorize', 'snap_to_pixel', 'pressure_gain_log', 'gridmap_scale', 'gridmap_scale_x', 'gridmap_scale_y', 'smudge_length_log', 'smudge_bucket', 'smudge_transparency', 'offset_y', 'offset_x', 'offset_angle', 'offset_angle_asc', 'offset_angle_view', 'offset_angle_2', 'offset_angle_2_asc', 'offset_angle_2_view', 'offset_angle_adj', 'offset_multiplier', 'posterize', 'posterize_num', 'paint_mode']);
+const KNOWN_INPUTS = new Set(['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction', 'tilt_declination', 'tilt_ascension', 'custom', 'direction_angle', 'attack_angle', 'tilt_declinationx', 'tilt_declinationy', 'gridmap_x', 'gridmap_y', 'viewzoom', 'barrel_rotation', 'brush_radius']);
+let lastLoadOk = false;
+export function getMyPaintLoadState() {
+  return { ready: !!currentHandle, fromJsonOk: lastLoadOk };
+}
+
 export function brushToLibMyPaintJson(brush) {
   const settings = {};
   const src = (brush && brush.settings) || {};
   Object.keys(src).forEach((key) => {
+    if (!KNOWN_SETTINGS.has(key)) return;
     const s = src[key] || {};
     const inputs = {};
     const curves = s.curves || {};
     Object.keys(curves).forEach((inputName) => {
-      inputs[inputName] = curves[inputName];
+      if (KNOWN_INPUTS.has(inputName)) inputs[inputName] = curves[inputName];
     });
     settings[key] = {
       base_value: Number.isFinite(s.value) ? s.value : 0,
@@ -111,6 +121,7 @@ function buildHandleSync(brush, colorHex) {
   const handle = api.brushNew();
   if (!handle) return null;
   const ok = api.fromJson(handle, brushToLibMyPaintJson(brush));
+  lastLoadOk = !!ok;
   if (!ok) api.fromDefaults(handle);
   const [h, s, v] = rgbToHsv(hexR, hexG, hexB);
   api.setBase(handle, 'color_h', h);
