@@ -407,6 +407,29 @@ jobs:
           echo "----- app/build.gradle (tail) -----"
           tail -n 30 android/app/build.gradle
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('.github/workflows/release.yml') }}
+          restore-keys: |
+            gradle-
+
+      - name: Use Google Maven Central mirror
+        run: |
+          # Maven Central rate-limits CI runners (HTTP 429); prefer Google's
+          # read-only mirror, keep mavenCentral() as fallback.
+          set -uo pipefail
+          for f in android/build.gradle android/settings.gradle; do
+            if [ -f "$f" ] && grep -q "mavenCentral()" "$f" && ! grep -q "maven-central.storage-download.googleapis.com" "$f"; then
+              sed -i "s|mavenCentral()|maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }\n        mavenCentral()|g" "$f"
+              echo "Maven mirror added to $f"
+            fi
+          done
+          grep -rn "maven-central" android/build.gradle android/settings.gradle || true
+
       - name: Build release APK
         env:
           KEYSTORE_FILE: ${{ steps.keystore.outputs.path }}
@@ -425,15 +448,15 @@ jobs:
 
           cd android
           chmod +x gradlew
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if ./gradlew assembleRelease --no-daemon --stacktrace; then
               echo "Gradle build succeeded on attempt ${attempt}."
               exit 0
             fi
-            echo "::warning::Gradle attempt ${attempt} failed (often a transient Maven/SDK download error); retrying in 20s..."
-            sleep 20
+            echo "::warning::Gradle attempt ${attempt} failed (often a transient Maven/SDK download error); retrying in 45s..."
+            sleep 45
           done
-          echo "::error::Gradle build failed after 3 attempts."
+          echo "::error::Gradle build failed after 5 attempts."
           exit 1
 
       - name: Collect APK
