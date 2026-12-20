@@ -455,6 +455,11 @@ export class SketchStorage {
     return this._putCompartment('tips', slotId, { id: slotId, ...payload }, immediate);
   }
 
+  async deleteTipSlot(slotId, immediate = true) {
+    if (!slotId) return;
+    return this._deleteCompartment('tips', slotId, immediate);
+  }
+
   async loadAllTipSlots() {
     const rows = await this._getAllCompartment('tips', null);
     const map = {};

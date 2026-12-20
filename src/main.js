@@ -381,6 +381,50 @@ class App {
                 this.tipScriptEngine.duplicateStudioForTip(srcIdx, newIdx);
             }
             this._status?.(`BRUSH DUPLICATED -> MAIN #${newIdx + 1}`);
+        },
+        onTipImported: (newIdx) => {
+            this._status?.(`BRUSH IMPORTED -> MAIN #${newIdx + 1}`);
+        },
+        onTipDeleted: (idx) => {
+            // Renumber per-tool tip presets: drop main-<idx>, shift higher ones down.
+            const shiftCfg = (cfg) => {
+                if (!cfg || !cfg.tips || typeof cfg.tips !== 'object') return false;
+                let touched = false;
+                const next = {};
+                Object.keys(cfg.tips).forEach((k) => {
+                    const m = /^main-(\d+)$/.exec(k);
+                    if (!m) { next[k] = cfg.tips[k]; return; }
+                    const n = parseInt(m[1], 10);
+                    if (n === idx) { touched = true; return; }
+                    if (n > idx) touched = true;
+                    next[n > idx ? `main-${n - 1}` : k] = cfg.tips[k];
+                });
+                cfg.tips = next;
+                return touched;
+            };
+            if (this.brushSettings) {
+                Object.keys(this.brushSettings).forEach((toolKey) => {
+                    const cfg = this.brushSettings[toolKey];
+                    if (!cfg || typeof cfg !== 'object') return;
+                    let touched = false;
+                    if (shiftCfg(cfg)) touched = true;
+                    ['fluidSubtools', 'drySubtools', 'sumiSubtools'].forEach((subMapKey) => {
+                        const subMap = cfg[subMapKey];
+                        if (!subMap || typeof subMap !== 'object') return;
+                        Object.keys(subMap).forEach((mode) => {
+                            if (shiftCfg(subMap[mode])) touched = true;
+                        });
+                    });
+                    if (touched) this._dirtyTools?.add(toolKey);
+                });
+                if (!this._isSwitchingProject && !this.engine?._isLoadingProject) {
+                    this._saveBrushSettings();
+                }
+            }
+            if (this.tipScriptEngine?.deleteStudioForTip) {
+                this.tipScriptEngine.deleteStudioForTip(idx);
+            }
+            this._status?.(`BRUSH DELETED #${idx + 1}`);
         }
     });
 

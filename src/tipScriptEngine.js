@@ -953,6 +953,26 @@ export class TipScriptEngine {
     this.scheduleSave();
   }
 
+  deleteStudioForTip(idx) {
+    const next = new Map();
+    this.studiosByTip.forEach((rec, key) => {
+      const m = /^main-(\d+)$/.exec(key);
+      if (!m) { next.set(key, rec); return; }
+      const n = parseInt(m[1], 10);
+      if (n === idx) return;
+      next.set(n > idx ? `main-${n - 1}` : key, rec);
+    });
+    this.studiosByTip = next;
+    const bound = /^main-(\d+)$/.exec(this.boundTipKey || '');
+    if (bound) {
+      const bn = parseInt(bound[1], 10);
+      if (bn === idx) this.boundTipKey = null;
+      else if (bn > idx) this.boundTipKey = `main-${bn - 1}`;
+    }
+    this._refreshTipBadgeFlag();
+    this.scheduleSave();
+  }
+
   _refreshTipBadgeFlag() {
     const tm = this.app?.tipManager;
     if (!tm) return;

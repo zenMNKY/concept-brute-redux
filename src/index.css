@@ -188,7 +188,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     top: 60px;
     right: 220px;
     width: 168px;
-    max-height: 82vh;
+    max-height: calc(100vh - 16px);
     overflow: hidden;
 }
 
@@ -208,13 +208,16 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 
 #tips-footer {
     flex: 0 0 auto;
+    display: flex;
+    gap: 4px;
     padding: 6px;
     border-top: 2px solid #111111;
     background-color: var(--win-chrome, #262626);
 }
 
-#btn-duplicate-tip {
-    width: 100%;
+#tips-footer button {
+    flex: 1 1 0;
+    min-width: 0;
     height: 24px;
     font-size: 9px;
     font-weight: 900;
@@ -317,7 +320,16 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 
 #tip-palette {
     padding: 6px 0 0 0;
-    flex-shrink: 0;
+    /* Fixed-size cell area: inner width 152px -> 48px cells, so this height
+       shows exactly 5 rows (15 cells). More brushes scroll inside it. */
+    height: 262px;
+    flex: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
 }
 
 .tip-grid {

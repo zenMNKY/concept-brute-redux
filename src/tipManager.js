@@ -146,6 +146,8 @@ export class TipManager {
     this.storage = storage;
     this.onGeneratedSlotRegenerated = options?.onGeneratedSlotRegenerated || null;
     this.onTipDuplicated = options?.onTipDuplicated || null;
+    this.onTipDeleted = options?.onTipDeleted || null;
+    this.onTipImported = options?.onTipImported || null;
     this.tips = [];
     this.defaults = [];
     this.generatedTips = [];
@@ -949,6 +951,36 @@ export class TipManager {
         this.duplicateActiveTip();
       };
     }
+
+    const deleteBtn = document.getElementById('btn-delete-tip');
+    if (deleteBtn) {
+      deleteBtn.onclick = () => {
+        this.deleteActiveTip();
+      };
+    }
+
+    const importAppendBtn = document.getElementById('btn-import-tip');
+    const appendInput = document.getElementById('tip-file-append');
+    if (importAppendBtn && appendInput) {
+      importAppendBtn.onclick = () => {
+        appendInput.value = '';
+        appendInput.click();
+      };
+      appendInput.onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const tipCanvas = await this._importImageFileToTipCanvas(file);
+          if (tipCanvas) {
+            this.appendTipFromCanvas(tipCanvas);
+          }
+        } catch (err) {
+          console.warn('Tip import (append) failed:', err);
+        } finally {
+          appendInput.value = '';
+        }
+      };
+    }
   }
 
   async _importImageFileToTipCanvas(file) {
@@ -1238,6 +1270,94 @@ export class TipManager {
     return true;
   }
 
+  appendTipFromCanvas(sourceCanvas) {
+    if (!sourceCanvas) return false;
+    const c = buildTipCanvasFromSource(sourceCanvas, 'raw') || this._cloneTipCanvas(sourceCanvas);
+    if (!c) return false;
+    c._tipVersion = 1;
+
+    const tip = { canvas: c, _cachedBlob: null, _bitmapDirty: true, _settingsDirty: true };
+    this._applyDefaultAdvancedSettings(tip);
+    tip._cachedBlob = null;
+    tip._bitmapDirty = true;
+    tip._settingsDirty = true;
+
+    const newIdx = this.tips.length;
+    this.tips.push(tip);
+    const backup = document.createElement('canvas');
+    backup.width = 128; backup.height = 128;
+    backup.getContext('2d').drawImage(c, 0, 0);
+    this.defaults.push(backup);
+
+    if (typeof this.onTipImported === 'function') {
+      try {
+        this.onTipImported(newIdx, tip);
+      } catch (err) {
+        console.warn('Tip import hook failed:', err);
+      }
+    }
+
+    this.selectMainTip(newIdx);
+    this._scheduleSaveToStorage();
+    this._renderPalette(true);
+    const grid = document.getElementById('tip-main-slots');
+    const lastSlot = grid && grid.lastElementChild;
+    if (lastSlot && typeof lastSlot.scrollIntoView === 'function') {
+      lastSlot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    return true;
+  }
+
+  deleteActiveTip() {
+    if (this.tips.length <= 1) return false;
+    let idx = this.activeBankIndex;
+    if (!this.tips[idx]) idx = 0;
+    const oldLen = this.tips.length;
+    const [removed] = this.tips.splice(idx, 1);
+    if (this.defaults[idx]) this.defaults.splice(idx, 1);
+
+    // Tips after the deleted one shift down a slot: force those slots to be
+    // rewritten at their new indices, and drop the now-trailing slot.
+    for (let i = idx; i < this.tips.length; i++) {
+      this.tips[i]._settingsDirty = true;
+    }
+    if (this.storage?.deleteTipSlot) {
+      this.storage.deleteTipSlot(`main_${oldLen - 1}`).catch(() => {});
+      // Also delete it again after the next slot flush, in case an in-flight
+      // save rewrites the trailing slot (which would resurrect a phantom tip).
+      if (!Array.isArray(this._pendingTipSlotDeletes)) this._pendingTipSlotDeletes = [];
+      this._pendingTipSlotDeletes.push(`main_${oldLen - 1}`);
+    }
+
+    if (typeof this.onTipDeleted === 'function') {
+      try {
+        this.onTipDeleted(idx, removed);
+      } catch (err) {
+        console.warn('Tip delete hook failed:', err);
+      }
+    }
+
+    const nextIdx = Math.min(idx, this.tips.length - 1);
+    this.activeBankIndex = nextIdx;
+    this.activeGeneratedIndex = -1;
+    const tip = this.tips[nextIdx];
+    this.selectedTipCanvas = tip.canvas;
+    if (this.editorCtx && tip.canvas) {
+      this.editorCtx.save();
+      this.editorCtx.globalCompositeOperation = 'source-over';
+      this.editorCtx.clearRect(0, 0, 128, 128);
+      this.editorCtx.drawImage(tip.canvas, 0, 0);
+      this.editorCtx.restore();
+      this._lastDrawnEditorCanvas = tip.canvas;
+    }
+
+    this._renderPalette(true);
+    this._updateActiveTip();
+    this._saveActiveIndices();
+    this._scheduleSaveToStorage();
+    return true;
+  }
+
   _renderPalette(forceRedraw = false) {
     if (!this._isUiReady) return;
     const mainGrid = document.getElementById('tip-main-slots');
@@ -1457,6 +1577,13 @@ export class TipManager {
     }
     if (ops.length > 0) {
       await Promise.all(ops).catch(() => {});
+    }
+    if (Array.isArray(this._pendingTipSlotDeletes) && this._pendingTipSlotDeletes.length > 0) {
+      const pending = this._pendingTipSlotDeletes;
+      this._pendingTipSlotDeletes = [];
+      if (this.storage?.deleteTipSlot) {
+        await Promise.all(pending.map((slotId) => this.storage.deleteTipSlot(slotId).catch(() => {})));
+      }
     }
   }
 }
