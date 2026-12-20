@@ -64,6 +64,8 @@ export function ensureMyPaintWasm() {
       } catch (err) {
         loadError = String(err?.message || err).slice(0, 90);
         console.warn('libmypaint WASM unavailable, using JS MyPaint mapping:', err);
+        // Allow a retry on the next brush selection (transient load failures).
+        loadPromise = null;
         return null;
       }
     })();

@@ -74,13 +74,22 @@ jobs:
       - name: Build web app (Vite)
         run: npm run build
 
+      - name: Cache Emscripten SDK
+        uses: actions/cache@v4
+        with:
+          path: /tmp/emsdk/upstream/emscripten
+          key: emsdk-3.1.64-v1
+
       - name: Install Emscripten (libmypaint WASM)
         continue-on-error: true
         run: |
-          if [ ! -d /tmp/emsdk/upstream/emscripten ]; then
+          if [ ! -x /tmp/emsdk/upstream/emscripten/emcc ]; then
             git clone --depth 1 https://github.com/emscripten-core/emsdk.git /tmp/emsdk
+            cd /tmp/emsdk && ./emsdk install 3.1.64 && ./emsdk activate 3.1.64
+          else
+            echo "emsdk restored from cache"
+            cd /tmp/emsdk && ./emsdk activate 3.1.64 || true
           fi
-          cd /tmp/emsdk && ./emsdk install 3.1.64 && ./emsdk activate 3.1.64
           ls /tmp/emsdk/upstream/emscripten/emcc
 
       - name: Build libmypaint WASM (optional; falls back to JS mapping)
