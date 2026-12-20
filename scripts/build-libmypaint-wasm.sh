@@ -7,15 +7,23 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Emscripten must be on PATH (setup-emsdk normally exports it; be defensive).
+# Emscripten must be on PATH (installed by the workflow into /tmp/emsdk).
+echo "== stage: locate emscripten =="
 if ! command -v emcc >/dev/null 2>&1; then
-  if [ -n "${EMSDK:-}" ] && [ -f "$EMSDK/upstream/emscripten/emsdk_env.sh" ]; then
-    # shellcheck disable=SC1091
-    source "$EMSDK/upstream/emscripten/emsdk_env.sh" >/dev/null 2>&1 || true
-  fi
+  for cand in "/tmp/emsdk/emsdk_env.sh" "${EMSDK:-}/emsdk_env.sh"; do
+    if [ -f "$cand" ]; then
+      echo "sourcing $cand"
+      # shellcheck disable=SC1091
+      source "$cand" >/dev/null 2>&1 || true
+      break
+    fi
+  done
 fi
 command -v emcc >/dev/null 2>&1 || { echo "ERROR: emcc not on PATH" >&2; exit 1; }
 command -v emcmake >/dev/null 2>&1 || { echo "ERROR: emcmake not on PATH" >&2; exit 1; }
+emcc --version | head -1
+cmake --version | head -1
+echo "== stage: config.h ==" 
 
 mkdir -p build-libmypaint/include dist
 
@@ -25,16 +33,21 @@ cat > build-libmypaint/include/config.h <<'EOF'
 #define MYPAINT_CONFIG_USE_GLIB 0
 EOF
 
+echo "== stage: generate settings headers =="
 # --- 2. Generate settings headers from brushsettings.json ---
 (cd third_party/libmypaint && python3 generate.py mypaint-brush-settings-gen.h brushsettings-gen.h)
 
+echo "== stage: build json-c =="
 # --- 3. Build json-c (libmypaint's JSON dependency) with Emscripten ---
+# -DCMAKE_POLICY_VERSION_MINIMUM: json-c declares an old cmake_minimum_required
+# that CMake 4 (current runners) rejects outright.
 emcmake cmake -S third_party/json-c -B build-libmypaint/jsonc-build \
   -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF \
   -DENABLE_STATIC=ON \
   -DENABLE_HIDDEN_SYMBOLS=OFF \
   -DBUILD_TESTING=OFF \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DDISABLE_WERROR=ON
 cmake --build build-libmypaint/jsonc-build -j2
 JSONC_LIB="$(find build-libmypaint/jsonc-build -name 'libjson-c.a' | head -n 1)"
@@ -43,6 +56,7 @@ if [ -z "$JSONC_LIB" ]; then
   exit 1
 fi
 
+echo "== stage: compile libmypaint + glue =="
 # --- 4. Compile libmypaint core + glue to WASM ---
 # Deliberately excludes the tiled-surface/operationqueue/tilemap/symmetry
 # files (OpenMP/pthread users we don't need: the glue implements its own

@@ -74,11 +74,14 @@ jobs:
       - name: Build web app (Vite)
         run: npm run build
 
-      - name: Set up Emscripten (libmypaint WASM)
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 3.1.64
+      - name: Install Emscripten (libmypaint WASM)
         continue-on-error: true
+        run: |
+          if [ ! -d /tmp/emsdk/upstream/emscripten ]; then
+            git clone --depth 1 https://github.com/emscripten-core/emsdk.git /tmp/emsdk
+          fi
+          cd /tmp/emsdk && ./emsdk install 3.1.64 && ./emsdk activate 3.1.64
+          ls /tmp/emsdk/upstream/emscripten/emcc
 
       - name: Build libmypaint WASM (optional; falls back to JS mapping)
         continue-on-error: true
