@@ -6,7 +6,7 @@
  * dab is appended to a flat float buffer the JS side reads via
  * brute_dabs()/brute_dab_count(). Dab layout (12 floats):
  *   x, y, radius, opaque, hardness, color_r, color_g, color_b,
- *   angle, aspect_ratio, alpha_eraser, paint (spectral/pigment factor)
+ *   angle, aspect_ratio, eraser_target_alpha (1=paint, 0=erase), paint (spectral factor)
  *
  * Built only in CI (see scripts/build-libmypaint-wasm.sh); the app
  * falls back to the JS mapping in src/myPaintBrushes.js when the WASM

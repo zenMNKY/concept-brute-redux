@@ -194,7 +194,7 @@ export function beginMyPaintStroke() {
 }
 
 // Feed one pointer sample; returns copied dab floats:
-// [x,y,radius,opaque,hardness,r,g,b,angle,aspect,alpha_eraser,paint] * n (linear sRGB colours)
+// [x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint] * n (linear sRGB colours)
 export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom) {
   if (!api || !currentHandle) return null;
   try {
@@ -273,9 +273,9 @@ export function drawMyPaintDabs(engine, dabs) {
     const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7]; // linear straight
     const angle = dabs[d + 8];
     const aspect = Math.max(0.05, dabs[d + 9] || 1);
-    const alphaEraser = Math.max(0, Math.min(1, dabs[d + 10]));
+    const targetAlpha = Math.max(0, Math.min(1, dabs[d + 10])); // eraser_target_alpha: 1=paint, 0=erase
     const paint = Math.max(0, Math.min(1, dabs[d + 11]));
-    if (opaque <= 0.001 && alphaEraser <= 0.001) continue;
+    if (opaque <= 0.001) continue;
 
     const reach = radius * Math.max(1, aspect) + 2;
     const reachPx = reach * scale;
@@ -301,7 +301,7 @@ export function drawMyPaintDabs(engine, dabs) {
       const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
       const radiusPx = radius * scale;
 
-      const usePerPixel = (paint > 0.01 || alphaEraser > 0.01) && radius <= 90;
+      const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && radius <= 90;
       if (usePerPixel) {
         // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
         // dabs fall through to the gradient path below to avoid freezes.
@@ -327,60 +327,50 @@ export function drawMyPaintDabs(engine, dabs) {
             }
             if (mask <= 0.001) continue;
             const idx = ((py - y0) * (x1 - x0) + (pxx - x0)) * 4;
-            const ba = px[idx + 3] / 255;
-            // Bottom straight linear colour.
-            let br = 0, bg = 0, bb = 0;
-            if (ba > 0.001) {
-              // px[] is premultiplied sRGB: straighten, then linearize.
-              br = srgbToLinear(Math.min(1, (px[idx] / 255) / ba));
-              bg = srgbToLinear(Math.min(1, (px[idx + 1] / 255) / ba));
-              bb = srgbToLinear(Math.min(1, (px[idx + 2] / 255) / ba));
+            // Premultiplied linear working values (mirror process_op in
+            // mypaint-tiled-surface.c: normal portion, then pigment portion).
+            let ba = px[idx + 3] / 255;
+            let pr = srgbToLinear(px[idx] / 255);
+            let pg = srgbToLinear(px[idx + 1] / 255);
+            let pb = srgbToLinear(px[idx + 2] / 255);
+            if (paint < 1) {
+              const opaRaw = mask * opaque * (1 - paint);
+              const opaB = 1 - opaRaw;
+              const opaA = opaRaw * targetAlpha;
+              pr = opaA * cr + opaB * pr;
+              pg = opaA * cg + opaB * pg;
+              pb = opaA * cb + opaB * pb;
+              ba = opaA + opaB * ba;
             }
-            let outA = ba, outR = br, outG = bg, outB = bb;
-            // Eraser portion (alpha removal).
-            if (alphaEraser > 0) {
-              const k = 1 - mask * opaque * alphaEraser;
-              outA = ba * k;
-            }
-            // Normal portion.
-            const opaN = mask * opaque * (1 - alphaEraser) * (1 - paint);
-            if (opaN > 0.001) {
-              const na = opaN + (1 - opaN) * outA;
-              outR = (opaN * cr + (1 - opaN) * outA * outR) / Math.max(na, 0.0001);
-              outG = (opaN * cg + (1 - opaN) * outA * outG) / Math.max(na, 0.0001);
-              outB = (opaN * cb + (1 - opaN) * outA * outB) / Math.max(na, 0.0001);
-              outA = na;
-            }
-            // Pigment (spectral) portion.
-            const opaP = mask * opaque * (1 - alphaEraser) * paint;
-            if (opaP > 0.001) {
-              if (outA > 0.001) {
-                rgbToSpectral(outR, outG, outB, specB);
-                const denom = opaP + (1 - opaP) * outA;
-                const facA = opaP / Math.max(denom, 0.0001);
+            if (paint > 0) {
+              const opaRaw = mask * opaque * paint;
+              const opaB = 1 - opaRaw;
+              const opaA2 = opaRaw * targetAlpha;
+              const opaOut = opaA2 + opaB * ba;
+              const bScaled = ba * 8 - 3;
+              const specFac = Math.max(0, Math.min(1, 0.5 + bScaled / (1 + Math.abs(bScaled) * 1.65)));
+              const addFac = 1 - specFac;
+              let fr = opaA2 * cr + opaB * pr;
+              let fg = opaA2 * cg + opaB * pg;
+              let fb = opaA2 * cb + opaB * pb;
+              if (specFac > 0 && ba > 0) {
+                rgbToSpectral(pr / ba, pg / ba, pb / ba, specB);
+                const facA = (opaRaw / Math.max(opaRaw + opaB * ba, 0.0001)) * targetAlpha;
                 const facB = 1 - facA;
                 for (let i = 0; i < 10; i++) {
                   specR[i] = Math.pow(Math.max(specA[i], 0), facA) * Math.pow(Math.max(specB[i], 0), facB);
                 }
                 spectralToRgb(specR, rgbR);
-                const na = opaP + (1 - opaP) * outA;
-                outR = (opaP * rgbR[0] + (1 - opaP) * outA * outR) / Math.max(na, 0.0001);
-                outG = (opaP * rgbR[1] + (1 - opaP) * outA * outG) / Math.max(na, 0.0001);
-                outB = (opaP * rgbR[2] + (1 - opaP) * outA * outB) / Math.max(na, 0.0001);
-                outA = na;
-              } else {
-                const na = opaP + (1 - opaP) * outA;
-                outR = (opaP * cr + (1 - opaP) * outA * outR) / Math.max(na, 0.0001);
-                outG = (opaP * cg + (1 - opaP) * outA * outG) / Math.max(na, 0.0001);
-                outB = (opaP * cb + (1 - opaP) * outA * outB) / Math.max(na, 0.0001);
-                outA = na;
+                fr = addFac * fr + specFac * rgbR[0] * opaOut;
+                fg = addFac * fg + specFac * rgbR[1] * opaOut;
+                fb = addFac * fb + specFac * rgbR[2] * opaOut;
               }
+              pr = fr; pg = fg; pb = fb; ba = opaOut;
             }
-            const pa = Math.max(0, Math.min(1, outA));
-            px[idx] = Math.round(linearToSrgb(outR) * pa * 255);
-            px[idx + 1] = Math.round(linearToSrgb(outG) * pa * 255);
-            px[idx + 2] = Math.round(linearToSrgb(outB) * pa * 255);
-            px[idx + 3] = Math.round(pa * 255);
+            px[idx] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pr))) * 255);
+            px[idx + 1] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pg))) * 255);
+            px[idx + 2] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pb))) * 255);
+            px[idx + 3] = Math.round(Math.max(0, Math.min(1, ba)) * 255);
           }
         }
         ctx.putImageData(img, x0, y0);
