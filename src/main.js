@@ -48,6 +48,7 @@ import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
 import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
+import { initAppLogger, setLogExtraProvider, saveAppLogFile, logEvent } from './appLogger.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
 import { KeybindsModalController } from './keybindsUi.js';
@@ -60,6 +61,7 @@ const LIGHT_PREWARM_TOOLS = [TOOLS.BRUSH, TOOLS.WIREFRAME, TOOLS.SMUDGE, TOOLS.E
 
 class App {
   constructor() {
+    initAppLogger();
     this.engine = new Engine(document.getElementById('canvas-container'));
     this.engine.app = this;
     this.perfMonitor = new PerfMonitor(this);
@@ -2775,6 +2777,24 @@ class App {
 
   _setupUI() {
     this._initPanelBringToFront();
+    setLogExtraProvider(() => ({
+      tab: this.tipManager?.brushTab || null,
+      kind: this.tipManager?.activeBrushKind || null,
+      mpReady: !!this._mpState?.ready,
+      wasmError: getMyPaintLoadError?.() || null,
+      samples: this._mpSampleStats || null,
+      tips: this.tipManager?.tips?.length ?? null,
+      myb: this.tipManager?.myPaintStore?.brushes?.length ?? null,
+      mybActive: this.tipManager?.activeMyPaintIndex ?? null,
+      activeLayer: this.engine?.activeLayer ?? null,
+      tool: this.activeTool || null,
+      zoom: this.engine?.zoom ?? null
+    }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        saveAppLogFile(this).catch(() => {});
+      }
+    });
     setupUI(this);
     initFluidPaint(this);
     initAirPaint(this);

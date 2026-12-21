@@ -1,4 +1,5 @@
 import { backupChunkRect } from './engine/backupPool.js';
+import { logEvent } from './appLogger.js';
 
 // Lazy loader + stroke engine for the libmypaint WASM module (built in
 // CI by scripts/build-libmypaint-wasm.sh into dist/libmypaint.js/.wasm).
@@ -265,12 +266,58 @@ export function drawMyPaintDabs(engine, dabs) {
   if (!chunks.length) return false;
   const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
   let touched = false;
-  // Freeze guard: never process an unbounded dab batch in one call.
+  // Freeze guard: process at most this many dabs synchronously; the rest
+  // are queued and drawn on following animation frames (see below).
   const dabLimit = Math.min(dabs.length, 600 * 12);
+  if (dabs.length > dabLimit) {
+    const rest = dabs.slice(dabLimit);
+    engine._mpPendingDabs = (engine._mpPendingDabs || []).concat([rest]);
+    if (!engine._mpDabRaf) {
+      const flushPending = () => {
+        engine._mpDabRaf = 0;
+        const pending = engine._mpPendingDabs || [];
+        engine._mpPendingDabs = [];
+        for (const arr of pending) drawMyPaintDabs(engine, arr);
+      };
+      engine._mpDabRaf = requestAnimationFrame(flushPending);
+    }
+  }
   const specA = new Float32Array(10);
   const specB = new Float32Array(10);
   const specR = new Float32Array(10);
   const rgbR = [0, 0, 0];
+
+  // Create any missing chunks overlapped by this batch (regular stamps do
+  // this via _getChunk; without it MyPaint painting clips at the boundary
+  // of previously-visited chunks - "paints in a small section only").
+  {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    const dabStats = { total: 0, pigment: 0, eraserish: 0, maxPaint: 0, maxOpaque: 0 };
+  for (let d = 0; d < dabLimit; d += 12) {
+      const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
+      bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
+      by0 = Math.min(by0, dabs[d + 1] - rr); by1 = Math.max(by1, dabs[d + 1] + rr);
+    }
+    if (Number.isFinite(bx0) && typeof engine._getChunk === 'function' && engine.chunkSize) {
+      const cs = engine.chunkSize;
+      const cx0 = engine.isStatic ? 0 : Math.floor(bx0 / cs);
+      const cx1 = engine.isStatic ? 0 : Math.floor(bx1 / cs);
+      const cy0 = engine.isStatic ? 0 : Math.floor(by0 / cs);
+      const cy1 = engine.isStatic ? 0 : Math.floor(by1 / cs);
+      let created = 0;
+      for (let cx = cx0; cx <= cx1 && created < 64; cx++) {
+        for (let cy = cy0; cy <= cy1 && created < 64; cy++) {
+          const before = engine.chunks.size;
+          engine._getChunk(cx, cy);
+          if (engine.chunks.size !== before) created++;
+        }
+      }
+      if (created > 0) {
+        chunks.length = 0;
+        engine.chunks.forEach((c, id) => chunks.push([id, c]));
+      }
+    }
+  }
 
   // Pre-filter chunks by the whole batch's bounding box (once per call,
   // not per dab) - big win when many chunks exist.
@@ -299,6 +346,11 @@ export function drawMyPaintDabs(engine, dabs) {
     const aspect = Math.max(0.05, dabs[d + 9] || 1);
     const targetAlpha = Math.max(0, Math.min(1, dabs[d + 10])); // eraser_target_alpha: 1=paint, 0=erase
     const paint = Math.max(0, Math.min(1, dabs[d + 11]));
+    dabStats.total++;
+    if (paint > 0.01) dabStats.pigment++;
+    if (targetAlpha < 0.99) dabStats.eraserish++;
+    if (paint > dabStats.maxPaint) dabStats.maxPaint = paint;
+    if (opaque > dabStats.maxOpaque) dabStats.maxOpaque = opaque;
     if (opaque <= 0.001) continue;
 
     const reach = radius * Math.max(1, aspect) + 2;
@@ -437,6 +489,19 @@ export function drawMyPaintDabs(engine, dabs) {
       engine.strokeMinY = Math.min(engine.strokeMinY ?? Infinity, y - reach);
       engine.strokeMaxY = Math.max(engine.strokeMaxY ?? -Infinity, y + reach);
     }
+  }
+  if (dabStats.total > 0) {
+    try {
+      const now = performance.now();
+      if (!drawMyPaintDabs._lastLog || now - drawMyPaintDabs._lastLog > 2000) {
+        drawMyPaintDabs._lastLog = now;
+        logEvent('MYPAINT-DABS', [
+          `total=${dabStats.total} pigment=${dabStats.pigment} eraserish=${dabStats.eraserish}`,
+          `maxPaint=${dabStats.maxPaint.toFixed(3)} maxOpaque=${dabStats.maxOpaque.toFixed(3)}`,
+          `touched=${touched} batchChunks=${batchChunks.length}`
+        ]);
+      }
+    } catch (_) {}
   }
   return touched;
 }

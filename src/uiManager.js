@@ -2074,6 +2074,16 @@ export function setupUI(app) {
         };
     }
 
+    const btnSaveLog = document.getElementById('btn-perf-save-log');
+    if (btnSaveLog) {
+        btnSaveLog.onclick = async () => {
+            const { saveAppLogFile } = await import('./appLogger.js').catch(() => ({}));
+            const r = saveAppLogFile ? await saveAppLogFile(app, { force: true }) : null;
+            app._status?.(r ? `LOG SAVED: ${r.path || 'brute-log'}` : 'LOG SAVE FAILED');
+            app._showToolbarToast?.(r ? 'LOG SAVED' : 'LOG SAVE FAILED');
+        };
+    }
+
     const btnPerfPrewarmNow = document.getElementById('btn-perf-prewarm-now');
     if (btnPerfPrewarmNow) {
         btnPerfPrewarmNow.onclick = () => {
