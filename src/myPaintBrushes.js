@@ -306,6 +306,9 @@ const SETTING_FIELDS = [
   { key: 'slow_tracking', label: 'SLOW POSITION TRACKING', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
   { key: 'slow_tracking_per_dab', label: 'SLOW TRACKING PER DAB', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
   { key: 'tracking_noise', label: 'TRACKING NOISE', min: 0.0, max: 12.0, step: 0.06, def: 0.0 },
+  { key: 'color_h', label: 'COLOR HUE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'color_s', label: 'COLOR SATURATION', min: -0.5, max: 1.5, step: 0.01, def: 0.0 },
+  { key: 'color_v', label: 'COLOR VALUE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
   { key: 'restore_color', label: 'SAVE COLOR', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
   { key: 'change_color_h', label: 'CHANGE COLOR HUE', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
   { key: 'change_color_l', label: 'CHANGE COLOR LIGHTNESS (HSL)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
@@ -357,6 +360,17 @@ function formatSettingValue(field, v) {
   return Number(v.toFixed(2)).toString();
 }
 
+const CURVE_INPUT_RANGES = {
+  pressure: [0, 1], speed1: [0, 4], speed2: [0, 4], random: [0, 1],
+  stroke: [0, 1], direction: [0, 180], direction_angle: [0, 360],
+  attack_angle: [-180, 180], tilt_declination: [0, 90],
+  tilt_ascension: [-180, 180], tilt_declinationx: [-90, 90],
+  tilt_declinationy: [-90, 90], tilt_azimuth: [-180, 180],
+  custom: [-10, 10], custom_angle: [0, 360], gridmap_x: [0, 256],
+  gridmap_y: [0, 256], viewzoom: [-2.77, 4.15], barrel_rotation: [-180, 180],
+  brush_radius: [-2, 6]
+};
+
 export class MyPaintSettingsUi {
   constructor(app) {
     this.app = app;
@@ -402,6 +416,7 @@ export class MyPaintSettingsUi {
       });
     }
 
+    try { this._initCurveEditor(); } catch (_) {}
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) {
       eraserChk.addEventListener('change', () => {
@@ -410,6 +425,239 @@ export class MyPaintSettingsUi {
         this._setSetting(brush, 'eraser', eraserChk.checked ? 1 : 0);
         this._apply(brush);
       });
+    }
+  }
+
+  _curveSettingField() {
+    const sel = document.getElementById('mypaint-curve-setting');
+    const key = sel ? sel.value : '';
+    return SETTING_FIELDS.find((f) => f.key === key) || SETTING_FIELDS[0] || null;
+  }
+
+  _curveInputRange(inputName, pts) {
+    if (CURVE_INPUT_RANGES[inputName]) return CURVE_INPUT_RANGES[inputName];
+    let lo = 0, hi = 1;
+    (pts || []).forEach((pt) => { lo = Math.min(lo, pt[0]); hi = Math.max(hi, pt[0]); });
+    if (hi - lo < 0.001) hi = lo + 1;
+    return [lo, hi];
+  }
+
+  _curvePoints(brush, settingKey, inputName) {
+    const curves = brush?.settings?.[settingKey]?.curves || {};
+    const pts = curves[inputName];
+    return Array.isArray(pts) ? pts.map((pt) => [pt[0], pt[1]]) : [];
+  }
+
+  _initCurveEditor() {
+    const settingSel = document.getElementById('mypaint-curve-setting');
+    const inputSel = document.getElementById('mypaint-curve-input');
+    const canvas = document.getElementById('mypaint-curve-canvas');
+    if (!settingSel || !inputSel || !canvas) return;
+    if (!settingSel.options.length) {
+      SETTING_FIELDS.forEach((f) => {
+        const opt = document.createElement('option');
+        opt.value = f.key;
+        opt.textContent = f.label;
+        settingSel.appendChild(opt);
+      });
+    }
+    settingSel.onchange = () => this._refreshCurveEditor();
+    inputSel.onchange = () => this._drawCurveEditor();
+
+    const btnAdd = document.getElementById('mypaint-curve-add');
+    const btnDel = document.getElementById('mypaint-curve-del');
+    const btnReset = document.getElementById('mypaint-curve-reset');
+    if (btnAdd) btnAdd.onclick = () => {
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (!brush || !field || !inputName) return;
+      const pts = this._curvePoints(brush, field.key, inputName);
+      const [x0, x1] = this._curveInputRange(inputName, pts);
+      pts.push([(x0 + x1) / 2, (field.min + field.max) / 2]);
+      pts.sort((a, b) => a[0] - b[0]);
+      this._setCurvePoints(brush, field.key, inputName, pts);
+      this._drawCurveEditor();
+    };
+    if (btnDel) btnDel.onclick = () => {
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (!brush || !field || !inputName) return;
+      const pts = this._curvePoints(brush, field.key, inputName);
+      pts.pop();
+      this._setCurvePoints(brush, field.key, inputName, pts);
+      this._drawCurveEditor();
+    };
+    if (btnReset) btnReset.onclick = () => {
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (!brush || !field || !inputName) return;
+      this._setCurvePoints(brush, field.key, inputName, []);
+      this._drawCurveEditor();
+    };
+
+    let dragIdx = -1;
+    const toRaw = (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+      return [nx, ny];
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (!brush || !field || !inputName) return;
+      const pts = this._curvePoints(brush, field.key, inputName);
+      if (!pts.length) return;
+      const [nx, ny] = toRaw(e);
+      const [x0, x1] = this._curveInputRange(inputName, pts);
+      const yr = Math.max(0.0001, field.max - field.min);
+      let best = -1, bestDist = 0.09;
+      pts.forEach((pt, i) => {
+        const px = (pt[0] - x0) / (x1 - x0);
+        const py = 1 - (pt[1] - field.min) / yr;
+        const dist = Math.hypot(px - nx, py - ny);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      if (best < 0) return;
+      dragIdx = best;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (dragIdx < 0) return;
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (!brush || !field || !inputName) return;
+      const pts = this._curvePoints(brush, field.key, inputName);
+      if (!pts[dragIdx]) return;
+      const [nx, ny] = toRaw(e);
+      const [x0, x1] = this._curveInputRange(inputName, pts);
+      const yr = Math.max(0.0001, field.max - field.min);
+      pts[dragIdx] = [x0 + nx * (x1 - x0), field.max - ny * yr];
+      pts.sort((a, b) => a[0] - b[0]);
+      this._drawCurveEditor(pts);
+      this._curveDragPts = pts;
+    });
+    const endDrag = () => {
+      if (dragIdx < 0) return;
+      dragIdx = -1;
+      const brush = this._activeBrush();
+      const field = this._curveSettingField();
+      const inputName = inputSel.value;
+      if (brush && field && inputName && this._curveDragPts) {
+        this._setCurvePoints(brush, field.key, inputName, this._curveDragPts);
+      }
+      this._curveDragPts = null;
+    };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+  }
+
+  _setCurvePoints(brush, settingKey, inputName, pts) {
+    if (!brush.settings[settingKey]) {
+      const field = SETTING_FIELDS.find((f) => f.key === settingKey);
+      brush.settings[settingKey] = { value: field ? field.def : 0, curves: {} };
+    }
+    if (!brush.settings[settingKey].curves) brush.settings[settingKey].curves = {};
+    const clean = (pts || []).filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]))
+      .sort((a, b) => a[0] - b[0]);
+    if (clean.length) brush.settings[settingKey].curves[inputName] = clean;
+    else delete brush.settings[settingKey].curves[inputName];
+    delete brush._stamp;
+    if (brush.settings[settingKey]) this._apply(brush);
+    this._refreshCurveEditor();
+  }
+
+  _refreshCurveEditor() {
+    const settingSel = document.getElementById('mypaint-curve-setting');
+    const inputSel = document.getElementById('mypaint-curve-input');
+    if (!settingSel || !inputSel) return;
+    const brush = this._activeBrush();
+    const field = this._curveSettingField();
+    const prevInput = inputSel.value;
+    inputSel.innerHTML = '';
+    const curves = (brush && field && brush.settings[field.key]?.curves) || {};
+    const names = Object.keys(curves);
+    if (!names.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '(no curves — pick an input in +POINT)';
+      inputSel.appendChild(opt);
+      // Offer common inputs so a curve can be created from scratch.
+      ['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction'].forEach((n) => {
+        const o = document.createElement('option');
+        o.value = n;
+        o.textContent = `add: ${n}`;
+        inputSel.appendChild(o);
+      });
+    } else {
+      names.forEach((n) => {
+        const o = document.createElement('option');
+        o.value = n;
+        o.textContent = n;
+        inputSel.appendChild(o);
+      });
+    }
+    if (prevInput && Array.from(inputSel.options).some((o) => o.value === prevInput)) {
+      inputSel.value = prevInput;
+    }
+    this._drawCurveEditor();
+  }
+
+  _drawCurveEditor(overridePts = null) {
+    const canvas = document.getElementById('mypaint-curve-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#cccccc';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo((W / 4) * i, 0); ctx.lineTo((W / 4) * i, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, (H / 4) * i); ctx.lineTo(W, (H / 4) * i); ctx.stroke();
+    }
+    const brush = this._activeBrush();
+    const field = this._curveSettingField();
+    const inputSel = document.getElementById('mypaint-curve-input');
+    const inputName = inputSel ? inputSel.value : '';
+    if (!brush || !field || !inputName) return;
+    const pts = overridePts || this._curvePoints(brush, field.key, inputName);
+    const [x0, x1] = this._curveInputRange(inputName, pts);
+    const yr = Math.max(0.0001, field.max - field.min);
+    const toXY = (pt) => [
+      ((pt[0] - x0) / Math.max(0.0001, x1 - x0)) * W,
+      H - ((pt[1] - field.min) / yr) * H
+    ];
+    if (pts.length) {
+      ctx.strokeStyle = '#0071BD';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        const [px, py] = toXY(pt);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      pts.forEach((pt) => {
+        const [px, py] = toXY(pt);
+        ctx.fillStyle = '#F15B85';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.rect(px - 4, py - 4, 8, 8);
+        ctx.fill(); ctx.stroke();
+      });
+    } else {
+      ctx.fillStyle = '#999999';
+      ctx.font = '10px monospace';
+      ctx.fillText('no curve (constant value)', 8, H / 2);
     }
   }
 
@@ -428,6 +676,9 @@ export class MyPaintSettingsUi {
   _onFieldInput(field, rawValue, valEl) {
     const brush = this._activeBrush();
     if (!brush) return;
+    if (field.key === 'color_h' || field.key === 'color_s' || field.key === 'color_v') {
+      this.app._mpColorManual = true;
+    }
     const stored = rawValue; // elliptical angle is stored in degrees (libmypaint spec)
     this._setSetting(brush, field.key, stored);
     if (valEl) valEl.textContent = formatSettingValue(field, rawValue);
@@ -472,6 +723,7 @@ export class MyPaintSettingsUi {
     });
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) eraserChk.checked = getMyPaintSetting(brush, 'eraser', 0) > 0.5;
+    try { this._refreshCurveEditor(); } catch (_) {}
   }
 }
 
