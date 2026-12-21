@@ -328,6 +328,22 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     pointer-events: none;
 }
 
+.mypaint-group-head {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+    margin-bottom: 4px;
+}
+.mypaint-group-head .surface-group-toggle { flex: 1 1 auto; }
+.mypaint-group-drag {
+    flex: 0 0 auto;
+    cursor: grab;
+    touch-action: none;
+    font-size: 10px;
+    padding: 0 5px;
+}
+.mypaint-group-section { margin-bottom: 6px; }
+
 #tip-tabs {
     display: flex;
     gap: 4px;

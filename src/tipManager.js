@@ -152,6 +152,11 @@ export class TipManager {
     this.onMyPaintBrushSelected = options?.onMyPaintBrushSelected || null;
     this.myPaintStore = new MyPaintBrushStore();
     this._mpCollapsedGroups = new Set();
+    this._mpGroupOrder = [];
+    try {
+      const savedOrder = JSON.parse(localStorage.getItem('brute_mypaint_group_order') || '[]');
+      if (Array.isArray(savedOrder)) this._mpGroupOrder = savedOrder.map(String);
+    } catch (_) {}
     try {
       const savedCollapsed = JSON.parse(localStorage.getItem('brute_mypaint_collapsed_groups') || '[]');
       if (Array.isArray(savedCollapsed)) savedCollapsed.forEach((g) => this._mpCollapsedGroups.add(String(g)));
@@ -674,6 +679,45 @@ export class TipManager {
     return true;
   }
 
+  _startMyPaintGroupDrag(e, groupName, section) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startY = e.clientY;
+    const onMove = (ev) => {
+      section.style.transform = `translateY(${ev.clientY - startY}px)`;
+      section.style.opacity = '0.75';
+      section.style.position = 'relative';
+      section.style.zIndex = '5';
+    };
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      section.style.transform = '';
+      section.style.opacity = '';
+      section.style.zIndex = '';
+      const sections = Array.from(document.querySelectorAll('#tip-main-slots .mypaint-group-section'));
+      const names = sections.map((sec) => sec.dataset.group);
+      const cur = names.indexOf(groupName);
+      if (cur < 0) return;
+      let insertAt = 0;
+      sections.forEach((sec, i) => {
+        if (i === cur) return;
+        const r = sec.getBoundingClientRect();
+        if (ev.clientY > r.top + r.height / 2) insertAt++;
+      });
+      names.splice(cur, 1);
+      names.splice(insertAt, 0, groupName);
+      this._mpGroupOrder = names;
+      try { localStorage.setItem('brute_mypaint_group_order', JSON.stringify(names)); } catch (_) {}
+      this._renderMyPaintPalette(true);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
   _renderMyPaintPalette(forceRedraw = false) {
     this._syncTabButtons();
     const grid = document.getElementById('tip-main-slots');
@@ -691,9 +735,14 @@ export class TipManager {
       groups.get(g).push({ brush, idx });
     });
 
+    const orderedGroupNames = [
+      ...this._mpGroupOrder.filter((g) => groups.has(g)),
+      ...Array.from(groups.keys()).filter((g) => !this._mpGroupOrder.includes(g))
+    ];
     const sig = [
       brushes.map((b) => `${b.group || 'DEFAULT'}:${b.thumbnail ? 1 : 0}`).join('|'),
-      Array.from(this._mpCollapsedGroups).sort().join(',')
+      Array.from(this._mpCollapsedGroups).sort().join(','),
+      orderedGroupNames.join(',')
     ].join('::');
 
     if (grid.dataset.paletteKind === 'mypaint' && grid.dataset.mpSig === sig) {
@@ -722,11 +771,21 @@ export class TipManager {
     grid.classList.remove('tip-grid');
     grid.innerHTML = '';
 
-    groups.forEach((items, groupName) => {
+    orderedGroupNames.forEach((groupName) => {
+      const items = groups.get(groupName);
       const collapsed = this._mpCollapsedGroups.has(groupName);
       const section = document.createElement('div');
       section.className = 'surface-picker-group mypaint-group-section';
+      section.dataset.group = groupName;
 
+      const headWrap = document.createElement('div');
+      headWrap.className = 'mypaint-group-head';
+      const dragBtn = document.createElement('button');
+      dragBtn.type = 'button';
+      dragBtn.className = 'mini-btn mypaint-group-drag';
+      dragBtn.title = 'Drag to reorder group';
+      dragBtn.textContent = '⠿';
+      dragBtn.addEventListener('pointerdown', (e) => this._startMyPaintGroupDrag(e, groupName, section));
       const header = document.createElement('button');
       header.type = 'button';
       header.className = 'surface-group-toggle mypaint-group-toggle';
@@ -742,7 +801,8 @@ export class TipManager {
         this._saveMyPaintCollapsedGroups();
         this._renderMyPaintPalette(true);
       };
-      section.appendChild(header);
+      headWrap.append(dragBtn, header);
+      section.appendChild(headWrap);
 
       const menu = document.createElement('div');
       menu.className = 'surface-group-menu mypaint-group-menu' + (collapsed ? ' hidden' : '');

@@ -167,6 +167,10 @@ EMSCRIPTEN_KEEPALIVE int
 brute_brush_from_json(void *brush, const char *json)
 {
     if (!brush || !json) return 0;
+    // A fresh brush has every base value = 0; settings missing from the
+    // file (e.g. paint_mode, whose default is 1.0 = spectral pigment
+    // mixing on) must keep their defaults, like the MyPaint app does.
+    mypaint_brush_from_defaults((MyPaintBrush *)brush);
     return mypaint_brush_from_string((MyPaintBrush *)brush, json) ? 1 : 0;
 }
 

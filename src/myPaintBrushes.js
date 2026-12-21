@@ -273,7 +273,7 @@ export function myPaintEngineParams(brush) {
   return {
     // MyPaint radius is logarithmic: radius_px = exp(radius_logarithmic).
     size: clamp(2 * Math.exp(g('radius_logarithmic', 2.0)), 2, 400),
-    opacity: clamp(g('opacity', 0.9), 0, 1),
+    opacity: clamp(g('opaque', g('opacity', 0.9)), 0, 2),
     flow: clamp(g('flow', 0.8), 0, 1),
     spacing: clamp(0.25 / dabs, 0.02, 0.5),
     jitterSize: clamp(g('radius_by_random', 0), 0, 1),
@@ -283,17 +283,79 @@ export function myPaintEngineParams(brush) {
 }
 
 // ---------------------------------------------------------- settings popup
+// All libmypaint 1.6.1 settings (from vendored brushsettings.json), except
+// color_h/s/v which are driven live by the app colour picker.
 const SETTING_FIELDS = [
-  { key: 'radius_logarithmic', label: 'RADIUS', min: -0.5, max: 5.3, step: 0.01, def: 2.0, fmt: (v) => `${Math.round(2 * Math.exp(v))}px` },
-  { key: 'hardness', label: 'HARDNESS', min: 0, max: 1, step: 0.01, def: 0.8, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'opacity', label: 'OPACITY', min: 0, max: 1, step: 0.01, def: 0.9, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flow', label: 'FLOW', min: 0, max: 1, step: 0.01, def: 0.8, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'dabs_per_actual_radius', label: 'DABS / RADIUS', min: 0.2, max: 4, step: 0.05, def: 1, fmt: (v) => v.toFixed(2) },
-  { key: 'radius_by_random', label: 'RADIUS RANDOM', min: 0, max: 1, step: 0.01, def: 0, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'elliptical_dab_ratio', label: 'ELLIPTICAL RATIO', min: 1, max: 5, step: 0.01, def: 1, fmt: (v) => v.toFixed(2) },
-  { key: 'elliptical_dab_angle', label: 'ELLIPTICAL ANGLE', min: 0, max: 180, step: 1, def: 90, fmt: (v) => `${Math.round(v)}°` },
-  { key: 'smudge', label: 'SMUDGE', min: 0, max: 1, step: 0.01, def: 0, fmt: (v) => `${Math.round(v * 100)}%` }
+  { key: 'opaque', label: 'OPACITY', min: 0.0, max: 2.0, step: 0.01, def: 1.0 },
+  { key: 'opaque_multiply', label: 'OPACITY MULTIPLY', min: 0.0, max: 2.0, step: 0.01, def: 0.0 },
+  { key: 'opaque_linearize', label: 'OPACITY LINEARIZE', min: 0.0, max: 2.0, step: 0.01, def: 0.9 },
+  { key: 'radius_logarithmic', label: 'RADIUS', min: -2.0, max: 6.0, step: 0.04, def: 2.0 },
+  { key: 'hardness', label: 'HARDNESS', min: 0.0, max: 1.0, step: 0.005, def: 0.8 },
+  { key: 'anti_aliasing', label: 'PIXEL FEATHER', min: 0.0, max: 5.0, step: 0.02, def: 1.0 },
+  { key: 'dabs_per_basic_radius', label: 'DABS PER BASIC RADIUS', min: 0.0, max: 200.0, step: 1, def: 0.0 },
+  { key: 'dabs_per_actual_radius', label: 'DABS PER ACTUAL RADIUS', min: 0.0, max: 200.0, step: 1, def: 2.0 },
+  { key: 'dabs_per_second', label: 'DABS PER SECOND', min: 0.0, max: 200.0, step: 1, def: 0.0 },
+  { key: 'radius_by_random', label: 'RADIUS BY RANDOM', min: 0.0, max: 1.5, step: 0.008, def: 0.0 },
+  { key: 'speed1_slowness', label: 'FINE SPEED FILTER', min: 0.0, max: 0.2, step: 0.001, def: 0.04 },
+  { key: 'speed2_slowness', label: 'GROSS SPEED FILTER', min: 0.0, max: 3.0, step: 0.02, def: 0.8 },
+  { key: 'speed1_gamma', label: 'FINE SPEED GAMMA', min: -8.0, max: 8.0, step: 0.08, def: 4.0 },
+  { key: 'speed2_gamma', label: 'GROSS SPEED GAMMA', min: -8.0, max: 8.0, step: 0.08, def: 4.0 },
+  { key: 'offset_by_random', label: 'JITTER', min: 0.0, max: 25.0, step: 0.1, def: 0.0 },
+  { key: 'offset_by_speed', label: 'OFFSET BY SPEED', min: -3.0, max: 3.0, step: 0.03, def: 0.0 },
+  { key: 'offset_by_speed_slowness', label: 'OFFSET BY SPEED FILTER', min: 0.0, max: 15.0, step: 0.08, def: 1.0 },
+  { key: 'slow_tracking', label: 'SLOW POSITION TRACKING', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
+  { key: 'slow_tracking_per_dab', label: 'SLOW TRACKING PER DAB', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
+  { key: 'tracking_noise', label: 'TRACKING NOISE', min: 0.0, max: 12.0, step: 0.06, def: 0.0 },
+  { key: 'restore_color', label: 'SAVE COLOR', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'change_color_h', label: 'CHANGE COLOR HUE', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
+  { key: 'change_color_l', label: 'CHANGE COLOR LIGHTNESS (HSL)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
+  { key: 'change_color_hsl_s', label: 'CHANGE COLOR SATUR. (HSL)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
+  { key: 'change_color_v', label: 'CHANGE COLOR VALUE (HSV)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
+  { key: 'change_color_hsv_s', label: 'CHANGE COLOR SATUR. (HSV)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
+  { key: 'smudge', label: 'SMUDGE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'smudge_length', label: 'SMUDGE LENGTH', min: 0.0, max: 1.0, step: 0.005, def: 0.5 },
+  { key: 'smudge_radius_log', label: 'SMUDGE RADIUS', min: -1.6, max: 1.6, step: 0.02, def: 0.0 },
+  { key: 'eraser', label: 'ERASER', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'stroke_threshold', label: 'STROKE THRESHOLD', min: 0.0, max: 0.5, step: 0.002, def: 0.0 },
+  { key: 'stroke_duration_logarithmic', label: 'STROKE DURATION', min: -1.0, max: 14.0, step: 0.08, def: 4.0 },
+  { key: 'stroke_holdtime', label: 'STROKE HOLD TIME', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
+  { key: 'custom_input', label: 'CUSTOM INPUT', min: -5.0, max: 5.0, step: 0.05, def: 0.0 },
+  { key: 'custom_input_slowness', label: 'CUSTOM INPUT FILTER', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
+  { key: 'elliptical_dab_ratio', label: 'ELLIPTICAL DAB: RATIO', min: 1.0, max: 10.0, step: 0.04, def: 1.0 },
+  { key: 'elliptical_dab_angle', label: 'ELLIPTICAL DAB: ANGLE', min: 0.0, max: 180.0, step: 0.9, def: 90.0 },
+  { key: 'direction_filter', label: 'DIRECTION FILTER', min: 0.0, max: 10.0, step: 0.05, def: 2.0 },
+  { key: 'lock_alpha', label: 'LOCK ALPHA', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'colorize', label: 'COLORIZE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'snap_to_pixel', label: 'SNAP TO PIXEL', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'pressure_gain_log', label: 'PRESSURE GAIN', min: -1.8, max: 1.8, step: 0.02, def: 0.0 },
+  { key: 'gridmap_scale', label: 'GRIDMAP SCALE', min: -10.0, max: 10.0, step: 0.1, def: 0.0 },
+  { key: 'gridmap_scale_x', label: 'GRIDMAP SCALE X', min: 0.0, max: 10.0, step: 0.05, def: 1.0 },
+  { key: 'gridmap_scale_y', label: 'GRIDMAP SCALE Y', min: 0.0, max: 10.0, step: 0.05, def: 1.0 },
+  { key: 'smudge_length_log', label: 'SMUDGE LENGTH MULTIPLIER', min: 0.0, max: 20.0, step: 0.1, def: 0.0 },
+  { key: 'smudge_bucket', label: 'SMUDGE BUCKET', min: 0.0, max: 255.0, step: 1, def: 0.0 },
+  { key: 'smudge_transparency', label: 'SMUDGE TRANSPARENCY', min: -1.0, max: 1.0, step: 0.01, def: 0.0 },
+  { key: 'offset_y', label: 'OFFSET Y', min: -40.0, max: 40.0, step: 0.4, def: 0.0 },
+  { key: 'offset_x', label: 'OFFSET X', min: -40.0, max: 40.0, step: 0.4, def: 0.0 },
+  { key: 'offset_angle', label: 'ANGULAR OFFSET: DIRECTION', min: -40.0, max: 40.0, step: 0.4, def: 0.0 },
+  { key: 'offset_angle_asc', label: 'ANGULAR OFFSET: ASCENSION', min: -40.0, max: 40.0, step: 0.4, def: 0.0 },
+  { key: 'offset_angle_view', label: 'ANGULAR OFFSET: VIEW', min: -40.0, max: 40.0, step: 0.4, def: 0.0 },
+  { key: 'offset_angle_2', label: 'ANGULAR OFFSET MIRRORED: DIRECTION', min: 0.0, max: 40.0, step: 0.2, def: 0.0 },
+  { key: 'offset_angle_2_asc', label: 'ANGULAR OFFSET MIRRORED: ASCENSION', min: 0.0, max: 40.0, step: 0.2, def: 0.0 },
+  { key: 'offset_angle_2_view', label: 'ANGULAR OFFSET MIRRORED: VIEW', min: 0.0, max: 40.0, step: 0.2, def: 0.0 },
+  { key: 'offset_angle_adj', label: 'ANGULAR OFFSETS ADJUSTMENT', min: -180.0, max: 180.0, step: 2, def: 0.0 },
+  { key: 'offset_multiplier', label: 'OFFSETS MULTIPLIER', min: -2.0, max: 3.0, step: 0.02, def: 0.0 },
+  { key: 'posterize', label: 'POSTERIZE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
+  { key: 'posterize_num', label: 'POSTERIZATION LEVELS', min: 0.01, max: 1.28, step: 0.006, def: 0.05 },
+  { key: 'paint_mode', label: 'PIGMENT', min: 0.0, max: 1.0, step: 0.005, def: 1.0 },
 ];
+
+function formatSettingValue(field, v) {
+  if (field.key === 'radius_logarithmic') return `${Math.round(2 * Math.exp(v))}px`;
+  if (field.key === 'elliptical_dab_angle') return `${Math.round(v)}°`;
+  if (field.key === 'posterize_num') return `${Math.round(v * 100)} levels`;
+  if (field.key.startsWith('opaque') || (field.min >= 0 && field.max <= 1)) return `${Math.round(v * 100)}%`;
+  return Number(v.toFixed(2)).toString();
+}
 
 export class MyPaintSettingsUi {
   constructor(app) {
@@ -368,7 +430,7 @@ export class MyPaintSettingsUi {
     if (!brush) return;
     const stored = rawValue; // elliptical angle is stored in degrees (libmypaint spec)
     this._setSetting(brush, field.key, stored);
-    if (valEl) valEl.textContent = field.fmt(rawValue);
+    if (valEl) valEl.textContent = formatSettingValue(field, rawValue);
     this._apply(brush);
   }
 
@@ -406,7 +468,7 @@ export class MyPaintSettingsUi {
       if (!refs) return;
       const display = getMyPaintSetting(brush, field.key, field.def);
       refs.slider.value = String(clamp(display, field.min, field.max));
-      refs.val.textContent = field.fmt(clamp(display, field.min, field.max));
+      refs.val.textContent = formatSettingValue(field, clamp(display, field.min, field.max));
     });
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) eraserChk.checked = getMyPaintSetting(brush, 'eraser', 0) > 0.5;
