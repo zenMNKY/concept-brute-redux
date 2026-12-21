@@ -2792,9 +2792,27 @@ class App {
     }));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
-        saveAppLogFile(this).catch(() => {});
+        saveAppLogFile(this, { force: true }).catch(() => {});
       }
     });
+    // Periodic auto-save: if the app freezes, the log on disk is at most
+    // ~30s stale (the freeze-gap watchdog line lands on the next save).
+    this._logAutoSaveTimer = setInterval(() => {
+      saveAppLogFile(this).catch(() => {});
+    }, 30000);
+    // Best-effort saves on quit/pause paths.
+    const saveLogOnQuit = () => { saveAppLogFile(this, { force: true }).catch(() => {}); };
+    window.addEventListener('pagehide', saveLogOnQuit);
+    (async () => {
+      try {
+        const capApp = await import('@capacitor/app');
+        const cap = capApp?.App;
+        if (cap?.addListener) {
+          cap.addListener('pause', saveLogOnQuit);
+          cap.addListener('appStateChange', (state) => { if (state && state.isActive === false) saveLogOnQuit(); });
+        }
+      } catch (_) {}
+    })();
     setupUI(this);
     initFluidPaint(this);
     initAirPaint(this);
