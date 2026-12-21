@@ -295,13 +295,14 @@ export function drawMyPaintDabs(engine, dabs) {
     const aspect = Math.max(0.05, dabs[d + 9] || 1);
     const angle = dabs[d + 8] || 0;
     const eA = radius, eB = radius / aspect;
-    const cosT = Math.cos(angle), sinT = Math.sin(angle);
+    const angleRad = (angle * Math.PI) / 180; // dab angle arrives in degrees
+    const cosT = Math.cos(angleRad), sinT = Math.sin(angleRad);
     dabList.push({
       x: dabs[d], y: dabs[d + 1], radius,
       opaque: Math.max(0, Math.min(1, dabs[d + 3])),
       hardness: Math.max(0, Math.min(1, dabs[d + 4])),
       cr: dabs[d + 5], cg: dabs[d + 6], cb: dabs[d + 7],
-      angle, aspect,
+      angle, angleRad, aspect,
       targetAlpha: Math.max(0, Math.min(1, dabs[d + 10])),
       paint: Math.max(0, Math.min(1, dabs[d + 11])),
       halfW: Math.sqrt((eA * cosT) ** 2 + (eB * sinT) ** 2) + 2,
@@ -415,7 +416,7 @@ export function drawMyPaintDabs(engine, dabs) {
       const lx = (dab.x - o.x) * scale, ly = (dab.y - o.y) * scale;
       const radiusPx = radius * scale;
       const halfWPx = dab.halfW * scale, halfHPx = dab.halfH * scale;
-      const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
+      const cosA = Math.cos(-dab.angleRad), sinA = Math.sin(-dab.angleRad);
       const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && (2 * halfWPx) * (2 * halfHPx) <= 60000;
 
       if (!usePerPixel) {
@@ -427,7 +428,7 @@ export function drawMyPaintDabs(engine, dabs) {
         try {
           ctx.globalCompositeOperation = 'source-over';
           ctx.translate(lx, ly);
-          ctx.rotate(angle);
+          ctx.rotate(dab.angleRad);
           ctx.scale(1, 1 / aspect);
           const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radiusPx);
           grad.addColorStop(0, `${col}${opaque * targetAlpha})`);
@@ -453,14 +454,14 @@ export function drawMyPaintDabs(engine, dabs) {
           const dx = pxx + 0.5 - lx, dy = py + 0.5 - ly;
           const ex = dx * cosA - dy * sinA;
           const ey = dx * sinA + dy * cosA;
-          const norm = Math.sqrt((ex / radiusPx) ** 2 + (ey * aspect / radiusPx) ** 2);
-          if (norm >= 1) continue;
+          // Exact libmypaint mask: rr is squared normalised distance,
+          // opacity is piecewise-linear in rr with knee at rr == hardness.
+          const rr = (ex / radiusPx) ** 2 + (ey * aspect / radiusPx) ** 2;
+          if (rr >= 1) continue;
           let mask;
-          if (hardness >= 0.999 || norm <= hardness) mask = 1;
-          else {
-            const t = (1 - norm) / Math.max(0.001, 1 - hardness);
-            mask = t * t * (3 - 2 * t);
-          }
+          if (hardness >= 1) mask = 1;
+          else if (rr <= hardness) mask = 1 - (1 / Math.max(hardness, 0.0001) - 1) * rr;
+          else mask = (hardness / (1 - hardness)) * (1 - rr);
           if (mask <= 0.001) continue;
           const idx = ((py - py0) * bw + (pxx - px0)) * 4;
           let ba = px[idx + 3] / 255;

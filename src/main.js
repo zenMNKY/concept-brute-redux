@@ -6611,6 +6611,16 @@ class App {
       const now = performance.now();
       const dt = st.lastT ? Math.max(0.001, Math.min(0.1, (now - st.lastT) / 1000)) : 0.008;
       const viewzoom = Math.log(Math.max(0.01, engine.zoom || 1));
+      // Stroke-jump guard: if the previous stroke's reset was missed (any
+      // path), a far-away or long-delayed segment must start a NEW native
+      // stroke instead of interpolating a straight line from the last dab
+      // of the previous stroke.
+      if (st.started && st.lastX !== undefined) {
+        const jumpDist = Math.hypot(to.x - st.lastX, to.y - st.lastY);
+        if (jumpDist > 200 || (st.lastT && now - st.lastT > 350)) {
+          st.started = false;
+        }
+      }
       if (!st.started) {
         beginMyPaintStroke();
         st.started = true;
@@ -6624,6 +6634,8 @@ class App {
       const dabs = strokeMyPaintDabs(to.x, to.y, pressure, dt, viewzoom);
       st.lastT = now;
       st.lastPressure = pressure;
+      st.lastX = to.x;
+      st.lastY = to.y;
       if (dabs && dabs.length) drawMyPaintDabs(engine, dabs);
       const statsKey = this._mpSampleStats ? `${this._mpSampleStats.hits}/${this._mpSampleStats.calls}` : '';
       if (statsKey && statsKey !== st._statsShown) {
