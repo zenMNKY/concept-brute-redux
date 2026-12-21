@@ -444,7 +444,7 @@ class App {
                 if (!mod) {
                     const err = getMyPaintLoadError?.() || 'unknown';
                     if (engineLine) engineLine.textContent = `ENGINE: LIBMYPAINT UNAVAILABLE — ${err}`;
-                    if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — LIBMYPAINT UNAVAILABLE (${err})`);
+                    if (opts?.fromSelect) this._status?.(`MYPAINT: ${brush.name} — LIBMYPAINT UNAVAILABLE (${err})`);
                     return;
                 }
                 this._ensureMyPaintSampler();
@@ -456,7 +456,7 @@ class App {
                   : 'ENGINE: LIBMYPAINT UNAVAILABLE';
                 if (engineLine) engineLine.textContent = engineText;
                 this._refreshMyPaintEngineLine();
-                if (opts?.fromSelect) this._showToolbarToast?.(`MYPAINT: ${brush.name} — ${engineText.replace('ENGINE: ', '')}`);
+                if (opts?.fromSelect) this._status?.(`MYPAINT: ${brush.name} — ${engineText.replace('ENGINE: ', '')}`);
                 this.myPaintSettings?.syncUI?.();
             }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;

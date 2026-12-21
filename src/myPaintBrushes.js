@@ -733,6 +733,13 @@ export class MyPaintSettingsUi {
     if (!brush) return;
     const stored = rawValue; // elliptical angle is stored in degrees (libmypaint spec)
     this._setSetting(brush, field.key, stored);
+    // A paint_mode input curve overrides the base value in libmypaint's
+    // mapping evaluation, which made the PIGMENT slider appear to do
+    // nothing on brushes carrying such a curve. Moving the slider clears
+    // the curve so the base value (0..1 spectral factor) actually applies.
+    if (field.key === 'paint_mode' && brush.settings.paint_mode) {
+      brush.settings.paint_mode.curves = {};
+    }
     if (valEl) valEl.textContent = formatSettingValue(field, rawValue);
     this._apply(brush);
   }
