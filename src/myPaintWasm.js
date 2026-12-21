@@ -287,11 +287,6 @@ export function drawMyPaintDabs(engine, dabs) {
   const specR = new Float32Array(10);
   const rgbR = [0, 0, 0];
 
-  // Create any missing chunks overlapped by this batch (regular stamps do
-  // this via _getChunk; without it MyPaint painting clips at the boundary
-  // of previously-visited chunks - "paints in a small section only").
-  {
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     const dabStats = { total: 0, pigment: 0, eraserish: 0, maxPaint: 0, maxOpaque: 0 };
   try {
     if (!drawMyPaintDabs._dabProbe) {
@@ -301,6 +296,12 @@ export function drawMyPaintDabs(engine, dabs) {
       ]);
     }
   } catch (_) {}
+
+  // Create any missing chunks overlapped by this batch (regular stamps do
+  // this via _getChunk; without it MyPaint painting clips at the boundary
+  // of previously-visited chunks - "paints in a small section only").
+  {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   for (let d = 0; d < dabLimit; d += 12) {
       const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
       bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
