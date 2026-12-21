@@ -8382,12 +8382,12 @@ select {
 #handle-swatches > .panel-title { margin-right: auto; }
 /* Collapse toggle box (#0071BD), placed where the delete button used to be */
 .swatch-gbtn.swatch-collapse-box {
-    background: #0071BD;
-    color: #ffffff;
-    border-color: #000000;
+    background: var(--win-bg, #333333);
+    color: var(--win-fg, #e8e8e8);
+    border-color: var(--win-border, #5a5a5a);
     font-size: 11px;
 }
-.swatch-gbtn.swatch-collapse-box:hover { background: #0a86d6; }
+.swatch-gbtn.swatch-collapse-box:hover { background: var(--win-chrome, #262626); }
 /* Long-press remove popup */
 .swatches-remove-popup {
     position: fixed;

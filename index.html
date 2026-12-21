@@ -665,9 +665,9 @@
           </div>
           <div class="panel-content" style="padding: 8px; max-height: 80vh; overflow-y: auto;">
             <div id="mypaint-settings-name" style="font-size:10px;font-weight:900;margin-bottom:2px;">—</div>
-            <div id="mypaint-settings-rows"></div>
-            <div id="mypaint-curves-box" style="margin-top:10px;border-top:2px solid #000;padding-top:8px;">
-              <div style="font-size:9px;font-weight:900;margin-bottom:4px;">INPUT CURVES</div>
+            <div class="settings-category" id="mypaint-cat-curves" style="margin-bottom:8px;">
+              <div class="category-header"><span>INPUT CURVES</span></div>
+              <div class="category-content">
               <select id="mypaint-curve-setting" class="full-width" style="border:2px solid #000;font-family:inherit;font-size:10px;width:100%;"></select>
               <select id="mypaint-curve-input" class="full-width" style="border:2px solid #000;font-family:inherit;font-size:10px;width:100%;margin-top:4px;"></select>
               <canvas id="mypaint-curve-canvas" width="220" height="70" style="width:100%;border:2px solid #000;background:#fff;touch-action:none;margin-top:4px;"></canvas>
@@ -676,7 +676,10 @@
                 <button type="button" id="mypaint-curve-del" class="mini-btn" style="flex:1;font-size:8px;">− POINT</button>
                 <button type="button" id="mypaint-curve-reset" class="mini-btn" style="flex:1;font-size:8px;">RESET</button>
               </div>
+              </div>
             </div>
+            <div id="mypaint-settings-rows"></div>
+
           </div>
         </div>
 

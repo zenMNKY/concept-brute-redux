@@ -333,7 +333,8 @@ export function drawMyPaintDabs(engine, dabs) {
       const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
       const radiusPx = radius * scale;
 
-      const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && radius <= 90;
+      const bboxAreaPx = (2 * halfWPx) * (2 * halfHPx);
+      const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && bboxAreaPx <= 60000;
       if (usePerPixel) {
         // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
         // dabs fall through to the gradient path below to avoid freezes.

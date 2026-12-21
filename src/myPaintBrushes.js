@@ -387,6 +387,49 @@ export class MyPaintSettingsUi {
 
     const rowsBox = document.getElementById('mypaint-settings-rows');
     if (rowsBox) {
+      // Foldable sections (Pattern-window category style), curves on top.
+      const sectionOf = (key) => {
+        if (key.startsWith('opaque') || key === 'lock_alpha') return ['OPACITY & ALPHA', 'mypaint-cat-opacity'];
+        if (key.startsWith('smudge') || key === 'eraser') return ['SMUDGE & ERASER', 'mypaint-cat-smudge'];
+        if (key.startsWith('offset') || key === 'offset_multiplier') return ['OFFSETS & JITTER', 'mypaint-cat-offsets'];
+        if (key.startsWith('gridmap')) return ['GRIDMAP', 'mypaint-cat-gridmap'];
+        if (key.startsWith('change_color') || key === 'restore_color' || key === 'colorize' || key.startsWith('posterize') || key === 'paint_mode') return ['COLOUR DYNAMICS', 'mypaint-cat-colour'];
+        if (key.startsWith('speed') || key.startsWith('slow') || key === 'tracking_noise' || key === 'direction_filter' || key === 'pressure_gain_log' || key.startsWith('stroke_') || key.startsWith('custom_input')) return ['SPEED & TRACKING', 'mypaint-cat-speed'];
+        return ['RADIUS & DABS', 'mypaint-cat-radius'];
+      };
+      const sectionOrder = ['OPACITY & ALPHA', 'RADIUS & DABS', 'SPEED & TRACKING', 'OFFSETS & JITTER', 'SMUDGE & ERASER', 'COLOUR DYNAMICS', 'GRIDMAP'];
+      let collapsedMap = {};
+      try { collapsedMap = JSON.parse(localStorage.getItem('brute_mypaint_cat_collapsed') || '{}'); } catch (_) {}
+      const sectionContent = new Map();
+      const saveCollapsed = () => {
+        try { localStorage.setItem('brute_mypaint_cat_collapsed', JSON.stringify(collapsedMap)); } catch (_) {}
+      };
+      const makeSection = (title, id) => {
+        const sec = document.createElement('div');
+        sec.className = 'settings-category';
+        sec.id = id;
+        const head = document.createElement('div');
+        head.className = 'category-header';
+        const label = document.createElement('span');
+        label.textContent = title;
+        head.appendChild(label);
+        const content = document.createElement('div');
+        content.className = 'category-content';
+        sec.append(head, content);
+        if (collapsedMap[id]) sec.classList.add('category-collapsed');
+        head.onclick = () => {
+          sec.classList.toggle('category-collapsed');
+          collapsedMap[id] = sec.classList.contains('category-collapsed');
+          saveCollapsed();
+        };
+        rowsBox.appendChild(sec);
+        return content;
+      };
+      sectionOrder.forEach((title) => {
+        const id = sectionOf(SETTING_FIELDS.find((f) => sectionOf(f.key)[0] === title)?.key || '')[1];
+        sectionContent.set(title, makeSection(title, id));
+      });
+
       SETTING_FIELDS.forEach((field) => {
         const row = document.createElement('div');
         row.className = 'settings-group';
@@ -408,9 +451,24 @@ export class MyPaintSettingsUi {
         slider.style.width = '100%';
         slider.addEventListener('input', () => this._onFieldInput(field, parseFloat(slider.value), val));
         row.append(head, slider);
-        rowsBox.appendChild(row);
+        const [secTitle] = sectionOf(field.key);
+        (sectionContent.get(secTitle) || rowsBox).appendChild(row);
         this._rows.set(field.key, { slider, val, field });
       });
+
+      // Foldable behaviour for the static INPUT CURVES category too.
+      const curvesCat = document.getElementById('mypaint-cat-curves');
+      if (curvesCat) {
+        if (collapsedMap['mypaint-cat-curves']) curvesCat.classList.add('category-collapsed');
+        const curvesHead = curvesCat.querySelector('.category-header');
+        if (curvesHead) {
+          curvesHead.onclick = () => {
+            curvesCat.classList.toggle('category-collapsed');
+            collapsedMap['mypaint-cat-curves'] = curvesCat.classList.contains('category-collapsed');
+            saveCollapsed();
+          };
+        }
+      }
     }
 
     try { this._initCurveEditor(); } catch (_) {}

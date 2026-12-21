@@ -2741,7 +2741,40 @@ class App {
     if (chkSumi) chkSumi.checked = isPhys;
   }
 
+  _bringPanelToFront(el) {
+    if (!el) return;
+    if (!this._panelZCounter) this._panelZCounter = 20000;
+    el.style.zIndex = String(++this._panelZCounter);
+  }
+
+  _initPanelBringToFront() {
+    if (this._panelBringInit) return;
+    this._panelBringInit = true;
+    this._visiblePanels = new Set();
+    document.querySelectorAll('.ui-panel').forEach((p) => {
+      if (p.id && !p.classList.contains('hidden')) this._visiblePanels.add(p.id);
+    });
+    // Pointer interaction raises the touched panel above all others.
+    document.addEventListener('pointerdown', (e) => {
+      const p = e.target?.closest?.('.ui-panel');
+      if (p) this._bringPanelToFront(p);
+    }, true);
+    // Newly opened panels (hidden -> visible) also come to the front.
+    document.addEventListener('click', () => {
+      setTimeout(() => {
+        document.querySelectorAll('.ui-panel').forEach((p) => {
+          if (!p.id) return;
+          const vis = !p.classList.contains('hidden');
+          if (vis && !this._visiblePanels.has(p.id)) this._bringPanelToFront(p);
+          if (vis) this._visiblePanels.add(p.id);
+          else this._visiblePanels.delete(p.id);
+        });
+      }, 0);
+    }, true);
+  }
+
   _setupUI() {
+    this._initPanelBringToFront();
     setupUI(this);
     initFluidPaint(this);
     initAirPaint(this);
