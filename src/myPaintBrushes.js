@@ -66,6 +66,7 @@ export function parseMyb(text, fallbackName = 'MYPAINT BRUSH') {
         return {
           id: uid(),
           name: (fallbackName || 'MYPAINT BRUSH').replace(/\.myb$/i, '').toUpperCase().slice(0, 24),
+          group: (typeof data.group === 'string' && data.group.trim()) ? data.group.trim() : null,
           color,
           settings
         };
@@ -115,6 +116,7 @@ export function parseMyb(text, fallbackName = 'MYPAINT BRUSH') {
   return {
     id: uid(),
     name: (fallbackName || 'MYPAINT BRUSH').replace(/\.myb$/i, '').toUpperCase().slice(0, 24),
+    group: null,
     color,
     settings
   };
@@ -139,7 +141,7 @@ function mybSample(name, body) {
 }
 
 export function defaultMyPaintBrushes() {
-  return [
+  const brushes = [
     mybSample('MyPaint Basic', `
 radius_logarithmic 2.3 | pressure 0.0 0.0 0.5 0.9 1.0 1.0
 hardness 0.8 | pressure 0.0 0.0 1.0 1.0
@@ -187,6 +189,8 @@ eraser 0.0 |
 color 0.12 0.12 0.12
 `)
   ];
+  brushes.forEach((b) => { b.group = 'DEFAULT'; });
+  return brushes;
 }
 
 // ------------------------------------------------------------------ store
@@ -455,7 +459,7 @@ export async function extractZipEntries(buffer) {
     if (method === 0) data = comp;
     else if (method === 8) data = await inflateRaw(comp);
     else continue;
-    out.push({ name: name.split('/').pop(), bytes: data });
+    out.push({ name: name.split('/').pop(), path: name, bytes: data });
   }
   return out;
 }

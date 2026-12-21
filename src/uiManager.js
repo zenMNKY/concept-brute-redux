@@ -3508,12 +3508,14 @@ function renderLayerStack(app) {
     bindLayerStackDrag(app, layerStack);
     app.syncLayerControlsUI?.();
 
-    // Blend-mode cycle button label follows the active layer.
+    // Blend-mode cycle button label + colour follow the active layer.
     const modeBtn = document.getElementById('btn-layer-mode-cycle');
     if (modeBtn) {
         const m = app.engine.layerSettings?.[app.engine.activeLayer]?.blendMode;
         modeBtn.textContent = m === 'color-dodge' ? 'D' : m === 'overlay' ? 'O' : 'N';
         modeBtn.title = `Layer blend mode: ${m === 'color-dodge' ? 'Colour Dodge' : m === 'overlay' ? 'Overlay' : 'Normal'} (click to cycle)`;
+        modeBtn.classList.toggle('mode-dodge', m === 'color-dodge');
+        modeBtn.classList.toggle('mode-overlay', m === 'overlay');
     }
 }
 

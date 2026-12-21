@@ -318,6 +318,16 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     display: block;
 }
 
+/* Impasto/Oiliness/Airbrush don't apply to MyPaint brushes: grey them out
+   on the MYPAINT tab (class toggled by TipManager._syncTabButtons). */
+#panel-brush-tips.mypaint-active #height-control,
+#panel-brush-tips.mypaint-active #oiliness-control,
+#panel-brush-tips.mypaint-active #airbrush-control {
+    opacity: 0.35;
+    filter: grayscale(1);
+    pointer-events: none;
+}
+
 #tip-tabs {
     display: flex;
     gap: 4px;
@@ -8567,6 +8577,10 @@ select {
 .layer-merge-row #btn-layer-mode-cycle { flex: 0 0 30px; }
 .layer-merge-row #btn-merge-layers { flex: 1; }
 .layer-merge-row #btn-clear { flex: 1; }
+
+/* Mode button coloured like the layer-row strips: D = dodge red, O = overlay blue */
+#btn-layer-mode-cycle.mode-dodge { background: #F15B85; color: #ffffff; border-color: #F15B85; }
+#btn-layer-mode-cycle.mode-overlay { background: #0071BD; color: #ffffff; border-color: #0071BD; }
 
 /* Blend-mode strip on the left edge of layer rows */
 .layer-btn { position: relative; }

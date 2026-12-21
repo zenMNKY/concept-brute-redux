@@ -4841,12 +4841,15 @@ class App {
     const btnToggleBw = document.getElementById('btn-toggle-bw-preview');
     if (btnToggleBw) btnToggleBw.classList.toggle('active', !!this.engine.valueCheck);
 
-    // Layer-mode button always reflects the selected layer's blend mode.
+    // Layer-mode button always reflects the selected layer's blend mode,
+    // coloured like the layer-row strips (D red/pink, O blue).
     const modeBtn = document.getElementById('btn-layer-mode-cycle');
     if (modeBtn) {
       const m = ls?.blendMode;
       modeBtn.textContent = m === 'color-dodge' ? 'D' : m === 'overlay' ? 'O' : 'N';
       modeBtn.title = `Layer blend mode: ${m === 'color-dodge' ? 'Colour Dodge' : m === 'overlay' ? 'Overlay' : 'Normal'} (click to cycle)`;
+      modeBtn.classList.toggle('mode-dodge', m === 'color-dodge');
+      modeBtn.classList.toggle('mode-overlay', m === 'overlay');
     }
 
     document.querySelectorAll('.layer-opacity-slider').forEach((sl) => {

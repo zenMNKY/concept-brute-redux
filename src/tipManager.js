@@ -151,6 +151,11 @@ export class TipManager {
     this.onTipImported = options?.onTipImported || null;
     this.onMyPaintBrushSelected = options?.onMyPaintBrushSelected || null;
     this.myPaintStore = new MyPaintBrushStore();
+    this._mpCollapsedGroups = new Set();
+    try {
+      const savedCollapsed = JSON.parse(localStorage.getItem('brute_mypaint_collapsed_groups') || '[]');
+      if (Array.isArray(savedCollapsed)) savedCollapsed.forEach((g) => this._mpCollapsedGroups.add(String(g)));
+    } catch (_) {}
     this.brushTab = this.myPaintStore.tab || 'regular';
     this.activeMyPaintIndex = this.myPaintStore.activeIndex;
     this.activeBrushKind = 'regular'; // 'regular' | 'mypaint'
@@ -545,6 +550,21 @@ export class TipManager {
     if (myBtn) myBtn.classList.toggle('active-btn', this.brushTab === 'mypaint');
     const engineLine = document.getElementById('mypaint-engine-line');
     if (engineLine) engineLine.style.display = this.brushTab === 'mypaint' ? 'block' : 'none';
+    // Impasto / Oiliness / Airbrush are regular-brush physics: disable and
+    // grey out while on the MyPaint tab or a MyPaint brush is active.
+    const mpActive = this.brushTab === 'mypaint' || this.activeBrushKind === 'mypaint';
+    const panel = document.getElementById('panel-brush-tips');
+    if (panel) panel.classList.toggle('mypaint-active', mpActive);
+    ['brush-height', 'brush-oiliness', 'brush-airbrush'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = mpActive;
+    });
+  }
+
+  _saveMyPaintCollapsedGroups() {
+    try {
+      localStorage.setItem('brute_mypaint_collapsed_groups', JSON.stringify(Array.from(this._mpCollapsedGroups)));
+    } catch (_) {}
   }
 
   setBrushTab(tab) {
@@ -659,57 +679,101 @@ export class TipManager {
     const grid = document.getElementById('tip-main-slots');
     if (!grid) return;
     const brushes = this.myPaintStore.brushes;
-    const existing = grid.querySelectorAll('.tip-swatch');
-    const thumbMismatch = existing.length === brushes.length && brushes.some((b, i) => {
-      const slot = existing[i];
-      return !!b.thumbnail !== !!(slot && slot.querySelector('img'));
+
+    // Group brushes by their brush group (from the .myb "group" field or
+    // the ZIP folder they were imported from), in first-appearance order.
+    // Groups are derived from the brush list, so a group whose last brush
+    // is deleted disappears automatically, header included.
+    const groups = new Map();
+    brushes.forEach((brush, idx) => {
+      const g = brush.group || 'DEFAULT';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push({ brush, idx });
     });
-    if (existing.length === brushes.length && brushes.length > 0 && grid.dataset.paletteKind === 'mypaint' && !thumbMismatch) {
-      existing.forEach((slot, i) => {
+
+    const sig = [
+      brushes.map((b) => `${b.group || 'DEFAULT'}:${b.thumbnail ? 1 : 0}`).join('|'),
+      Array.from(this._mpCollapsedGroups).sort().join(',')
+    ].join('::');
+
+    if (grid.dataset.paletteKind === 'mypaint' && grid.dataset.mpSig === sig) {
+      // Structure unchanged: only refresh active states / stamp thumbs.
+      grid.querySelectorAll('.tip-swatch[data-idx]').forEach((slot) => {
+        const i = parseInt(slot.dataset.idx, 10);
         const brush = brushes[i];
-        if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+        if (!brush) return;
         slot.classList.toggle('active-swatch', this.activeMyPaintIndex === i);
-        slot.title = brush.name;
-        const tipCanvas = brush._stamp;
-        const imgEl = slot.querySelector('img');
-        if (imgEl && brush.thumbnail && imgEl.getAttribute('src') !== brush.thumbnail) {
-          imgEl.src = brush.thumbnail;
-        }
-        if (tipCanvas && (forceRedraw || slot._drawnCanvas !== tipCanvas)) {
-          const thumb = slot.querySelector('canvas');
-          if (thumb) {
-            const tctx = thumb.getContext('2d');
-            tctx.clearRect(0, 0, 64, 64);
-            tctx.drawImage(tipCanvas, 0, 0, 64, 64);
-            slot._drawnCanvas = tipCanvas;
-          }
+        if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+        const img = slot.querySelector('img');
+        if (img && brush.thumbnail && img.getAttribute('src') !== brush.thumbnail) img.src = brush.thumbnail;
+        const cv = slot.querySelector('canvas');
+        if (cv && (forceRedraw || slot._drawnCanvas !== brush._stamp)) {
+          const tctx = cv.getContext('2d');
+          tctx.clearRect(0, 0, 64, 64);
+          tctx.drawImage(brush._stamp, 0, 0, 64, 64);
+          slot._drawnCanvas = brush._stamp;
         }
       });
       return;
     }
+
     grid.dataset.paletteKind = 'mypaint';
+    grid.dataset.mpSig = sig;
+    grid.classList.remove('tip-grid');
     grid.innerHTML = '';
-    brushes.forEach((brush, i) => {
-      if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
-      const slot = document.createElement('div');
-      slot.className = 'tip-swatch';
-      slot.title = brush.name;
-      if (this.activeMyPaintIndex === i) slot.classList.add('active-swatch');
-      if (brush.thumbnail) {
-        const img = document.createElement('img');
-        img.src = brush.thumbnail;
-        img.alt = brush.name;
-        img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
-        slot.appendChild(img);
-      } else {
-        const thumb = document.createElement('canvas');
-        thumb.width = 64; thumb.height = 64;
-        thumb.getContext('2d').drawImage(brush._stamp, 0, 0, 64, 64);
-        slot._drawnCanvas = brush._stamp;
-        slot.appendChild(thumb);
-      }
-      slot.onclick = () => this.selectMyPaintBrush(i);
-      grid.appendChild(slot);
+
+    groups.forEach((items, groupName) => {
+      const collapsed = this._mpCollapsedGroups.has(groupName);
+      const section = document.createElement('div');
+      section.className = 'surface-picker-group mypaint-group-section';
+
+      const header = document.createElement('button');
+      header.type = 'button';
+      header.className = 'surface-group-toggle mypaint-group-toggle';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = groupName;
+      const arrowSpan = document.createElement('span');
+      arrowSpan.className = 'surface-group-arrow';
+      arrowSpan.textContent = collapsed ? '▶' : '▼';
+      header.append(nameSpan, arrowSpan);
+      header.onclick = () => {
+        if (this._mpCollapsedGroups.has(groupName)) this._mpCollapsedGroups.delete(groupName);
+        else this._mpCollapsedGroups.add(groupName);
+        this._saveMyPaintCollapsedGroups();
+        this._renderMyPaintPalette(true);
+      };
+      section.appendChild(header);
+
+      const menu = document.createElement('div');
+      menu.className = 'surface-group-menu mypaint-group-menu' + (collapsed ? ' hidden' : '');
+      const innerGrid = document.createElement('div');
+      innerGrid.className = 'tip-grid';
+      items.forEach(({ brush, idx }) => {
+        if (!brush._stamp) brush._stamp = buildMyPaintStamp(brush);
+        const slot = document.createElement('div');
+        slot.className = 'tip-swatch';
+        slot.dataset.idx = String(idx);
+        slot.title = brush.name;
+        if (this.activeMyPaintIndex === idx) slot.classList.add('active-swatch');
+        if (brush.thumbnail) {
+          const img = document.createElement('img');
+          img.src = brush.thumbnail;
+          img.alt = brush.name;
+          img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
+          slot.appendChild(img);
+        } else {
+          const thumb = document.createElement('canvas');
+          thumb.width = 64; thumb.height = 64;
+          thumb.getContext('2d').drawImage(brush._stamp, 0, 0, 64, 64);
+          slot._drawnCanvas = brush._stamp;
+          slot.appendChild(thumb);
+        }
+        slot.onclick = () => this.selectMyPaintBrush(idx);
+        innerGrid.appendChild(slot);
+      });
+      menu.appendChild(innerGrid);
+      section.appendChild(menu);
+      grid.appendChild(section);
     });
   }
 
@@ -1184,6 +1248,14 @@ export class TipManager {
           }
           const normBase = (n) => n.replace(/\.[^.]+$/, '').toLowerCase()
             .replace(/[_\- ]?(preview|prev|thumb|thumbnail)$/, '');
+          const assignGroup = (brush, entryPath, zipName) => {
+            if (brush.group) return brush;
+            const parts = (entryPath || '').split('/').filter(Boolean);
+            if (parts.length >= 2) brush.group = parts[parts.length - 2];
+            else if (zipName) brush.group = zipName.replace(/\.zip$/i, '');
+            else brush.group = 'IMPORTED';
+            return brush;
+          };
           const attachThumb = (brush, fileName) => {
             const base = normBase(fileName || brush.name || '');
             let url = thumbByBase.get(base);
@@ -1206,14 +1278,14 @@ export class TipManager {
                 if (!entry.name.toLowerCase().endsWith('.myb')) continue;
                 const brush = parseMyb(decoder.decode(entry.bytes), entry.name);
                 if (brush && Object.keys(brush.settings).length) {
-                  this.appendMyPaintBrush(attachThumb(brush, entry.name));
+                  this.appendMyPaintBrush(attachThumb(assignGroup(brush, entry.path || entry.name, file.name), entry.name));
                 }
               }
             } else if (lower.endsWith('.myb')) {
               const text = await file.text();
               const brush = parseMyb(text, file.name);
               if (brush && Object.keys(brush.settings).length) {
-                this.appendMyPaintBrush(attachThumb(brush, file.name));
+                this.appendMyPaintBrush(attachThumb(assignGroup(brush, file.name, null), file.name));
               }
             }
           }
@@ -1656,6 +1728,7 @@ export class TipManager {
         });
       } else {
         mainGrid.dataset.paletteKind = 'regular';
+        mainGrid.classList.add('tip-grid');
         mainGrid.innerHTML = '';
         this.tips.forEach((tip, i) => {
           const slot = document.createElement('div');
