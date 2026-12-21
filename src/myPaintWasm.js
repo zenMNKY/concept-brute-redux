@@ -109,8 +109,16 @@ export function brushToLibMyPaintJson(brush) {
   return JSON.stringify({ version: 3, settings });
 }
 
-function rgbToHsv(r, g, b) {
-  r /= 255; g /= 255; b /= 255;
+// libmypaint's linear-sRGB stroke path expects COLOR_H/S/V derived from
+// the LINEAR colour. Feeding sRGB HSV made every dab render pale/washed
+// (values were gamma-decoded a second time on the way out). Convert first.
+function hexToLinearHsv(colorHex) {
+  const [r255, g255, b255] = hexToRgb255(colorHex);
+  const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  return rgbToHsv01(toLin(r255 / 255), toLin(g255 / 255), toLin(b255 / 255));
+}
+
+function rgbToHsv01(r, g, b) {
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const d = max - min;
   let h = 0;
@@ -132,7 +140,6 @@ function simpleHash(str) {
 
 function buildHandleSync(brush, colorHex) {
   if (!api || !brush) return null;
-  const [hexR, hexG, hexB] = hexToRgb255(colorHex);
   const key = `${brush.id}|${simpleHash(brushToLibMyPaintJson(brush))}|${colorHex || ''}`;
   if (currentHandle && currentKey === key) return currentHandle;
   if (currentHandle) { try { api.brushFree(currentHandle); } catch (_) {} currentHandle = null; }
@@ -141,7 +148,7 @@ function buildHandleSync(brush, colorHex) {
   const ok = api.fromJson(handle, brushToLibMyPaintJson(brush));
   lastLoadOk = !!ok;
   if (!ok) api.fromDefaults(handle);
-  const [h, s, v] = rgbToHsv(hexR, hexG, hexB);
+  const [h, s, v] = hexToLinearHsv(colorHex);
   api.setBase(handle, 'color_h', h);
   api.setBase(handle, 'color_s', s);
   api.setBase(handle, 'color_v', v);
@@ -179,8 +186,7 @@ function hexToRgb255(hex) {
 export function setMyPaintColor(colorHex) {
   if (!api || !currentHandle) return false;
   try {
-    const [r, g, b] = hexToRgb255(colorHex);
-    const [h, s, v] = rgbToHsv(r, g, b);
+    const [h, s, v] = hexToLinearHsv(colorHex);
     api.setBase(currentHandle, 'color_h', h);
     api.setBase(currentHandle, 'color_s', s);
     api.setBase(currentHandle, 'color_v', v);
@@ -266,6 +272,24 @@ export function drawMyPaintDabs(engine, dabs) {
   const specR = new Float32Array(10);
   const rgbR = [0, 0, 0];
 
+  // Pre-filter chunks by the whole batch's bounding box (once per call,
+  // not per dab) - big win when many chunks exist.
+  let batchChunks = chunks;
+  {
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (let d = 0; d < dabLimit; d += 12) {
+      const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
+      bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
+      by0 = Math.min(by0, dabs[d + 1] - rr); by1 = Math.max(by1, dabs[d + 1] + rr);
+    }
+    if (Number.isFinite(bx0)) {
+      batchChunks = chunks.filter(([, chunk]) => {
+        const o = chunkOrigin(engine, chunk);
+        return !(bx1 < o.x || bx0 > o.x + chunk.width || by1 < o.y || by0 > o.y + chunk.height);
+      });
+    }
+  }
+
   for (let d = 0; d < dabLimit; d += 12) {
     const x = dabs[d], y = dabs[d + 1], radius = Math.max(0.1, dabs[d + 2]);
     const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
@@ -281,7 +305,7 @@ export function drawMyPaintDabs(engine, dabs) {
     const reachPx = reach * scale;
     const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
 
-    for (const [chunkId, chunk] of chunks) {
+    for (const [chunkId, chunk] of batchChunks) {
       const o = chunkOrigin(engine, chunk);
       const cw = chunk.width, ch = chunk.height;
       if (x + reach < o.x || x - reach > o.x + cw || y + reach < o.y || y - reach > o.y + ch) continue;

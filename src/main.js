@@ -6388,6 +6388,14 @@ class App {
     if (!this._mpSampleStats) this._mpSampleStats = { calls: 0, hits: 0, last: null };
     this._mpSampleStats.calls++;
     if (!engine) return null;
+    // Per-segment sample cache (canvas is static during one strokeTo call;
+    // cleared in paintMyPaintSegment after dabs are drawn). 2px-quantised.
+    const cacheKey = `${Math.round(x / 2)},${Math.round(y / 2)},${Math.round(radius || 1)}`;
+    if (this._mpSampleCache && this._mpSampleCache.has(cacheKey)) {
+      const cached = this._mpSampleCache.get(cacheKey);
+      if (cached) this._mpSampleStats.hits++;
+      return cached;
+    }
     const r = Math.max(1, radius || 1);
     const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
     const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -6400,6 +6408,7 @@ class App {
       if (ls && ls.visible === false) continue;
       let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
       for (const chunk of engine.chunks.values()) {
+        if (chunk.isEmpty && chunk.isEmpty[layer]) continue;
         const o = engine.isStatic
           ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
           : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
@@ -6435,13 +6444,19 @@ class App {
       cb = lb * opacity + cb * (1 - sa);
       ca = sa + ca * (1 - sa);
     }
-    if (ca <= 0.0001) return null; // glue falls back to last dab colour (smudge continuity)
+    if (ca <= 0.0001) {
+      this._mpSampleCache?.set(cacheKey, null);
+      return null; // glue falls back to last dab colour (smudge continuity)
+    }
     const sr = Math.max(0, Math.min(1, cr / ca));
     const sg = Math.max(0, Math.min(1, cg / ca));
     const sb = Math.max(0, Math.min(1, cb / ca));
     this._mpSampleStats.hits++;
     this._mpSampleStats.last = [sr, sg, sb];
-    return [sr, sg, sb, Math.max(0, Math.min(1, ca))];
+    const result = [sr, sg, sb, Math.max(0, Math.min(1, ca))];
+    if (!this._mpSampleCache) this._mpSampleCache = new Map();
+    if (this._mpSampleCache.size < 512) this._mpSampleCache.set(cacheKey, result);
+    return result;
   }
 
   _myPaintEngineText() {
@@ -6469,6 +6484,7 @@ class App {
 
   beginMyPaintStrokeSegment(engine) {
     if (this._mpState) this._mpState.started = false;
+    this._mpSampleCache = null;
   }
 
   // Engine hook (called from _paintOnChunks): paint one segment through
@@ -6509,6 +6525,7 @@ class App {
           if (d0 && d0.length) drawMyPaintDabs(engine, d0);
         }
       }
+      this._mpSampleCache = null; // canvas changed since last segment (our dabs)
       const dabs = strokeMyPaintDabs(to.x, to.y, pressure, dt, viewzoom);
       st.lastT = now;
       st.lastPressure = pressure;
