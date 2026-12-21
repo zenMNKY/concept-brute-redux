@@ -265,7 +265,7 @@ export function drawMyPaintDabs(engine, dabs) {
   const chunks = Array.from(engine.chunks.entries());
   if (!chunks.length) return false;
   const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
-  let touched = false;
+
   // Freeze guard: process at most this many dabs synchronously; the rest
   // are queued and drawn on following animation frames (see below).
   const dabLimit = Math.min(dabs.length, 600 * 12);
@@ -282,196 +282,145 @@ export function drawMyPaintDabs(engine, dabs) {
       engine._mpDabRaf = requestAnimationFrame(flushPending);
     }
   }
+
   const specA = new Float32Array(10);
   const specB = new Float32Array(10);
   const specR = new Float32Array(10);
   const rgbR = [0, 0, 0];
 
-    const dabStats = { total: 0, pigment: 0, eraserish: 0, maxPaint: 0, maxOpaque: 0 };
+  // Decode dab fields once into plain objects (shared by all phases).
+  const dabList = [];
+  for (let d = 0; d < dabLimit; d += 12) {
+    const radius = Math.max(0.1, dabs[d + 2]);
+    const aspect = Math.max(0.05, dabs[d + 9] || 1);
+    const angle = dabs[d + 8] || 0;
+    const eA = radius, eB = radius / aspect;
+    const cosT = Math.cos(angle), sinT = Math.sin(angle);
+    dabList.push({
+      x: dabs[d], y: dabs[d + 1], radius,
+      opaque: Math.max(0, Math.min(1, dabs[d + 3])),
+      hardness: Math.max(0, Math.min(1, dabs[d + 4])),
+      cr: dabs[d + 5], cg: dabs[d + 6], cb: dabs[d + 7],
+      angle, aspect,
+      targetAlpha: Math.max(0, Math.min(1, dabs[d + 10])),
+      paint: Math.max(0, Math.min(1, dabs[d + 11])),
+      halfW: Math.sqrt((eA * cosT) ** 2 + (eB * sinT) ** 2) + 2,
+      halfH: Math.sqrt((eA * sinT) ** 2 + (eB * cosT) ** 2) + 2
+    });
+  }
+  if (!dabList.length) return false;
+
+  // Batch bbox -> create any missing chunks overlapped (regular stamps do
+  // this via _getChunk; without it MyPaint painting clips at previously
+  // visited chunk boundaries).
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (const dab of dabList) {
+    bx0 = Math.min(bx0, dab.x - dab.halfW); bx1 = Math.max(bx1, dab.x + dab.halfW);
+    by0 = Math.min(by0, dab.y - dab.halfH); by1 = Math.max(by1, dab.y + dab.halfH);
+  }
+  if (Number.isFinite(bx0) && typeof engine._getChunk === 'function' && engine.chunkSize) {
+    const cs = engine.chunkSize;
+    const cx0 = engine.isStatic ? 0 : Math.floor(bx0 / cs);
+    const cx1 = engine.isStatic ? 0 : Math.floor(bx1 / cs);
+    const cy0 = engine.isStatic ? 0 : Math.floor(by0 / cs);
+    const cy1 = engine.isStatic ? 0 : Math.floor(by1 / cs);
+    let created = 0;
+    for (let cx = cx0; cx <= cx1 && created < 64; cx++) {
+      for (let cy = cy0; cy <= cy1 && created < 64; cy++) {
+        const before = engine.chunks.size;
+        engine._getChunk(cx, cy);
+        if (engine.chunks.size !== before) created++;
+      }
+    }
+    if (created > 0) {
+      chunks.length = 0;
+      engine.chunks.forEach((c, id) => chunks.push([id, c]));
+    }
+  }
+
+  // Per-chunk: union bbox, history backup (once), overlapping dab indices.
+  const perChunk = new Map();
+  for (const [chunkId, chunk] of chunks) {
+    const o = chunkOrigin(engine, chunk);
+    if (bx1 < o.x || bx0 > o.x + chunk.width || by1 < o.y || by0 > o.y + chunk.height) continue;
+    const ctx = chunk.ctxs && chunk.ctxs[layer];
+    if (!ctx) continue;
+    perChunk.set(chunkId, { chunk, ctx, o, indices: [], ux0: Infinity, uy0: Infinity, ux1: -Infinity, uy1: -Infinity });
+  }
+  if (!perChunk.size) return false;
+
+  const dabStats = { total: 0, pigment: 0, eraserish: 0, maxPaint: 0, maxOpaque: 0 };
   try {
     if (!drawMyPaintDabs._dabProbe) {
       drawMyPaintDabs._dabProbe = true;
       logEvent('MYPAINT-DAB-PROBE', [
-        `count=${Math.floor(dabs.length / 12)} first=[${Array.from(dabs.slice(0, 12)).map((v) => Math.round(v * 1000) / 1000).join(',')}]`
+        `count=${dabList.length} first=[${Array.from(dabs.slice(0, 12)).map((v) => Math.round(v * 1000) / 1000).join(',')}]`
       ]);
     }
   } catch (_) {}
 
-  // Create any missing chunks overlapped by this batch (regular stamps do
-  // this via _getChunk; without it MyPaint painting clips at the boundary
-  // of previously-visited chunks - "paints in a small section only").
-  {
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-  for (let d = 0; d < dabLimit; d += 12) {
-      const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
-      bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
-      by0 = Math.min(by0, dabs[d + 1] - rr); by1 = Math.max(by1, dabs[d + 1] + rr);
-    }
-    if (Number.isFinite(bx0) && typeof engine._getChunk === 'function' && engine.chunkSize) {
-      const cs = engine.chunkSize;
-      const cx0 = engine.isStatic ? 0 : Math.floor(bx0 / cs);
-      const cx1 = engine.isStatic ? 0 : Math.floor(bx1 / cs);
-      const cy0 = engine.isStatic ? 0 : Math.floor(by0 / cs);
-      const cy1 = engine.isStatic ? 0 : Math.floor(by1 / cs);
-      let created = 0;
-      for (let cx = cx0; cx <= cx1 && created < 64; cx++) {
-        for (let cy = cy0; cy <= cy1 && created < 64; cy++) {
-          const before = engine.chunks.size;
-          engine._getChunk(cx, cy);
-          if (engine.chunks.size !== before) created++;
-        }
-      }
-      if (created > 0) {
-        chunks.length = 0;
-        engine.chunks.forEach((c, id) => chunks.push([id, c]));
-      }
-    }
-  }
-
-  // Pre-filter chunks by the whole batch's bounding box (once per call,
-  // not per dab) - big win when many chunks exist.
-  let batchChunks = chunks;
-  {
-    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    for (let d = 0; d < dabLimit; d += 12) {
-      const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
-      bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
-      by0 = Math.min(by0, dabs[d + 1] - rr); by1 = Math.max(by1, dabs[d + 1] + rr);
-    }
-    if (Number.isFinite(bx0)) {
-      batchChunks = chunks.filter(([, chunk]) => {
-        const o = chunkOrigin(engine, chunk);
-        return !(bx1 < o.x || bx0 > o.x + chunk.width || by1 < o.y || by0 > o.y + chunk.height);
-      });
-    }
-  }
-
-  for (let d = 0; d < dabLimit; d += 12) {
-    const x = dabs[d], y = dabs[d + 1], radius = Math.max(0.1, dabs[d + 2]);
-    const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
-    const hardness = Math.max(0, Math.min(1, dabs[d + 4]));
-    const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7]; // linear straight
-    const angle = dabs[d + 8];
-    const aspect = Math.max(0.05, dabs[d + 9] || 1);
-    const targetAlpha = Math.max(0, Math.min(1, dabs[d + 10])); // eraser_target_alpha: 1=paint, 0=erase
-    const paint = Math.max(0, Math.min(1, dabs[d + 11]));
+  dabList.forEach((dab, di) => {
     dabStats.total++;
-    if (paint > 0.01) dabStats.pigment++;
-    if (targetAlpha < 0.99) dabStats.eraserish++;
-    if (paint > dabStats.maxPaint) dabStats.maxPaint = paint;
-    if (opaque > dabStats.maxOpaque) dabStats.maxOpaque = opaque;
-    if (opaque <= 0.001) continue;
+    if (dab.paint > 0.01) dabStats.pigment++;
+    if (dab.targetAlpha < 0.99) dabStats.eraserish++;
+    if (dab.paint > dabStats.maxPaint) dabStats.maxPaint = dab.paint;
+    if (dab.opaque > dabStats.maxOpaque) dabStats.maxOpaque = dab.opaque;
+    if (dab.opaque <= 0.001) return;
+    for (const entry of perChunk.values()) {
+      const o = entry.o;
+      if (dab.x + dab.halfW < o.x || dab.x - dab.halfW > o.x + entry.chunk.width ||
+          dab.y + dab.halfH < o.y || dab.y - dab.halfH > o.y + entry.chunk.height) continue;
+      entry.indices.push(di);
+      entry.ux0 = Math.min(entry.ux0, dab.x - dab.halfW);
+      entry.ux1 = Math.max(entry.ux1, dab.x + dab.halfW);
+      entry.uy0 = Math.min(entry.uy0, dab.y - dab.halfH);
+      entry.uy1 = Math.max(entry.uy1, dab.y + dab.halfH);
+    }
+  });
 
-    const reach = radius * Math.max(1, aspect) + 2;
-    const reachPx = reach * scale;
-    // Exact axis-aligned bbox of the rotated ellipse (semi-axis a=radius
-    // along angle, b=radius/aspect perpendicular) - much smaller than the
-    // square reach box for elongated dabs, so per-pixel work shrinks a lot.
-    const eA = radius, eB = radius / aspect;
-    const cosT = Math.cos(angle), sinT = Math.sin(angle);
-    const halfW = Math.sqrt((eA * cosT) ** 2 + (eB * sinT) ** 2) + 2;
-    const halfH = Math.sqrt((eA * sinT) ** 2 + (eB * cosT) ** 2) + 2;
-    const halfWPx = halfW * scale, halfHPx = halfH * scale;
-    const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
+  let touched = false;
+  for (const [chunkId, entry] of perChunk) {
+    if (!entry.indices.length) continue;
+    const { chunk, ctx, o } = entry;
+    const cw = chunk.width, ch = chunk.height;
+    const px0 = Math.max(0, Math.floor((entry.ux0 - o.x) * scale));
+    const py0 = Math.max(0, Math.floor((entry.uy0 - o.y) * scale));
+    const px1 = Math.min(cw, Math.ceil((entry.ux1 - o.x) * scale));
+    const py1 = Math.min(ch, Math.ceil((entry.uy1 - o.y) * scale));
+    if (px1 <= px0 || py1 <= py0) continue;
 
-    for (const [chunkId, chunk] of batchChunks) {
-      const o = chunkOrigin(engine, chunk);
-      const cw = chunk.width, ch = chunk.height;
-      if (x + halfW < o.x || x - halfW > o.x + cw || y + halfH < o.y || y - halfH > o.y + ch) continue;
-      const ctx = chunk.ctxs && chunk.ctxs[layer];
-      if (!ctx) continue;
-      // History: snapshot this chunk region BEFORE first modification in the
-      // stroke, exactly like the CPU stamp path (backupChunkRect). Without
-      // it undo/redo only restore the stroke-start chunk (fragment leftovers).
-      if (engine.isDrawing || engine._isEndingStroke) {
-        try { backupChunkRect(engine, chunk, chunkId, {
-          x: Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
-          y: Math.max(0, Math.floor((y - o.y) * scale - halfHPx)),
-          w: Math.min(chunk.width, Math.ceil((x - o.x) * scale + halfWPx)) - Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
-          h: Math.min(chunk.height, Math.ceil((y - o.y) * scale + halfHPx)) - Math.max(0, Math.floor((y - o.y) * scale - halfHPx))
-        }, { layer }); } catch (backupErr) {
-          try { logEvent('MYPAINT-BACKUP-ERROR', [String(backupErr?.message || backupErr)]); } catch (_) {}
-        }
+    // History backup once per touched chunk (before any modification).
+    if (engine.isDrawing || engine._isEndingStroke) {
+      try {
+        backupChunkRect(engine, chunk, chunkId, { x: px0, y: py0, w: px1 - px0, h: py1 - py0 }, { layer });
+      } catch (backupErr) {
+        try { logEvent('MYPAINT-BACKUP-ERROR', [String(backupErr?.message || backupErr)]); } catch (_) {}
       }
-      const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
-      const radiusPx = radius * scale;
+    }
 
-      const bboxAreaPx = (2 * halfWPx) * (2 * halfHPx);
-      const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && bboxAreaPx <= 60000;
-      if (usePerPixel) {
-        // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
-        // dabs fall through to the gradient path below to avoid freezes.
-        const x0 = Math.max(0, Math.floor(lx - halfWPx)), x1 = Math.min(cw, Math.ceil(lx + halfWPx));
-        const y0 = Math.max(0, Math.floor(ly - halfHPx)), y1 = Math.min(ch, Math.ceil(ly + halfHPx));
-        if (x1 <= x0 || y1 <= y0) continue;
-        const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
-        const px = img.data;
-        rgbToSpectral(cr, cg, cb, specA);
-        for (let py = y0; py < y1; py++) {
-          for (let pxx = x0; pxx < x1; pxx++) {
-            const dx = pxx + 0.5 - lx, dy = py + 0.5 - ly;
-            const ex = dx * cosA - dy * sinA;
-            const ey = dx * sinA + dy * cosA;
-            const norm = Math.sqrt((ex / radiusPx) ** 2 + (ey * aspect / radiusPx) ** 2);
-            if (norm >= 1) continue;
-            let mask;
-            if (hardness >= 0.999) mask = 1;
-            else if (norm <= hardness) mask = 1;
-            else {
-              const t = (1 - norm) / Math.max(0.001, 1 - hardness);
-              mask = t * t * (3 - 2 * t);
-            }
-            if (mask <= 0.001) continue;
-            const idx = ((py - y0) * (x1 - x0) + (pxx - x0)) * 4;
-            // Premultiplied linear working values (mirror process_op in
-            // mypaint-tiled-surface.c: normal portion, then pigment portion).
-            let ba = px[idx + 3] / 255;
-            let pr = srgbToLinear(px[idx] / 255);
-            let pg = srgbToLinear(px[idx + 1] / 255);
-            let pb = srgbToLinear(px[idx + 2] / 255);
-            if (paint < 1) {
-              const opaRaw = mask * opaque * (1 - paint);
-              const opaB = 1 - opaRaw;
-              const opaA = opaRaw * targetAlpha;
-              pr = opaA * cr + opaB * pr;
-              pg = opaA * cg + opaB * pg;
-              pb = opaA * cb + opaB * pb;
-              ba = opaA + opaB * ba;
-            }
-            if (paint > 0) {
-              const opaRaw = mask * opaque * paint;
-              const opaB = 1 - opaRaw;
-              const opaA2 = opaRaw * targetAlpha;
-              const opaOut = opaA2 + opaB * ba;
-              const bScaled = ba * 8 - 3;
-              const specFac = Math.max(0, Math.min(1, 0.5 + bScaled / (1 + Math.abs(bScaled) * 1.65)));
-              const addFac = 1 - specFac;
-              let fr = opaA2 * cr + opaB * pr;
-              let fg = opaA2 * cg + opaB * pg;
-              let fb = opaA2 * cb + opaB * pb;
-              if (specFac > 0 && ba > 0) {
-                rgbToSpectral(pr / ba, pg / ba, pb / ba, specB);
-                const facA = (opaRaw / Math.max(opaRaw + opaB * ba, 0.0001)) * targetAlpha;
-                const facB = 1 - facA;
-                for (let i = 0; i < 10; i++) {
-                  specR[i] = Math.pow(Math.max(specA[i], 0), facA) * Math.pow(Math.max(specB[i], 0), facB);
-                }
-                spectralToRgb(specR, rgbR);
-                fr = addFac * fr + specFac * rgbR[0] * opaOut;
-                fg = addFac * fg + specFac * rgbR[1] * opaOut;
-                fb = addFac * fb + specFac * rgbR[2] * opaOut;
-              }
-              pr = fr; pg = fg; pb = fb; ba = opaOut;
-            }
-            px[idx] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pr))) * 255);
-            px[idx + 1] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pg))) * 255);
-            px[idx + 2] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pb))) * 255);
-            px[idx + 3] = Math.round(Math.max(0, Math.min(1, ba)) * 255);
-          }
-        }
-        ctx.putImageData(img, x0, y0);
-      } else {
-        // Fast path: elliptical radial-gradient dab, normal blend.
+    // One ImageData for the chunk union bbox, reused by every per-pixel dab
+    // in this batch (previously: get+put per dab - the main freeze source).
+    const img = ctx.getImageData(px0, py0, px1 - px0, py1 - py0);
+    const px = img.data;
+    const bw = px1 - px0;
+    let bufferDirty = false;
+
+    const flushBuffer = () => {
+      if (bufferDirty) { ctx.putImageData(img, px0, py0); bufferDirty = false; }
+    };
+
+    for (const di of entry.indices) {
+      const dab = dabList[di];
+      const { radius, opaque, hardness, cr, cg, cb, angle, aspect, targetAlpha, paint } = dab;
+      const lx = (dab.x - o.x) * scale, ly = (dab.y - o.y) * scale;
+      const radiusPx = radius * scale;
+      const halfWPx = dab.halfW * scale, halfHPx = dab.halfH * scale;
+      const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
+      const usePerPixel = (paint > 0.01 || targetAlpha < 0.99) && (2 * halfWPx) * (2 * halfHPx) <= 60000;
+
+      if (!usePerPixel) {
+        // Gradient dab: flush any buffered per-pixel work first (order).
+        flushBuffer();
         const sr = linearToSrgb(cr), sg = linearToSrgb(cg), sb = linearToSrgb(cb);
         const col = `rgba(${Math.round(sr * 255)},${Math.round(sg * 255)},${Math.round(sb * 255)},`;
         ctx.save();
@@ -481,8 +430,8 @@ export function drawMyPaintDabs(engine, dabs) {
           ctx.rotate(angle);
           ctx.scale(1, 1 / aspect);
           const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radiusPx);
-          grad.addColorStop(0, `${col}${opaque})`);
-          grad.addColorStop(Math.max(0.001, hardness * 0.85), `${col}${opaque})`);
+          grad.addColorStop(0, `${col}${opaque * targetAlpha})`);
+          grad.addColorStop(Math.max(0.001, hardness * 0.85), `${col}${opaque * targetAlpha})`);
           grad.addColorStop(1, `${col}0)`);
           ctx.fillStyle = grad;
           ctx.beginPath();
@@ -491,16 +440,85 @@ export function drawMyPaintDabs(engine, dabs) {
         } finally {
           ctx.restore();
         }
+        touched = true;
+        continue;
       }
 
+      // Per-pixel path into the shared buffer (normal portion, then pigment).
+      rgbToSpectral(cr, cg, cb, specA);
+      const x0 = Math.max(px0, Math.floor(lx - halfWPx)), x1 = Math.min(px1, Math.ceil(lx + halfWPx));
+      const y0 = Math.max(py0, Math.floor(ly - halfHPx)), y1 = Math.min(py1, Math.ceil(ly + halfHPx));
+      for (let py = y0; py < y1; py++) {
+        for (let pxx = x0; pxx < x1; pxx++) {
+          const dx = pxx + 0.5 - lx, dy = py + 0.5 - ly;
+          const ex = dx * cosA - dy * sinA;
+          const ey = dx * sinA + dy * cosA;
+          const norm = Math.sqrt((ex / radiusPx) ** 2 + (ey * aspect / radiusPx) ** 2);
+          if (norm >= 1) continue;
+          let mask;
+          if (hardness >= 0.999 || norm <= hardness) mask = 1;
+          else {
+            const t = (1 - norm) / Math.max(0.001, 1 - hardness);
+            mask = t * t * (3 - 2 * t);
+          }
+          if (mask <= 0.001) continue;
+          const idx = ((py - py0) * bw + (pxx - px0)) * 4;
+          let ba = px[idx + 3] / 255;
+          let pr = srgbToLinear(px[idx] / 255);
+          let pg = srgbToLinear(px[idx + 1] / 255);
+          let pb = srgbToLinear(px[idx + 2] / 255);
+          if (paint < 1) {
+            const opaRaw = mask * opaque * (1 - paint);
+            const opaB = 1 - opaRaw;
+            const opaA = opaRaw * targetAlpha;
+            pr = opaA * cr + opaB * pr;
+            pg = opaA * cg + opaB * pg;
+            pb = opaA * cb + opaB * pb;
+            ba = opaA + opaB * ba;
+          }
+          if (paint > 0) {
+            const opaRaw = mask * opaque * paint;
+            const opaB = 1 - opaRaw;
+            const opaA2 = opaRaw * targetAlpha;
+            const opaOut = opaA2 + opaB * ba;
+            const bScaled = ba * 8 - 3;
+            const specFac = Math.max(0, Math.min(1, 0.5 + bScaled / (1 + Math.abs(bScaled) * 1.65)));
+            const addFac = 1 - specFac;
+            let fr = opaA2 * cr + opaB * pr;
+            let fg = opaA2 * cg + opaB * pg;
+            let fb = opaA2 * cb + opaB * pb;
+            if (specFac > 0 && ba > 0) {
+              rgbToSpectral(pr / ba, pg / ba, pb / ba, specB);
+              const facA = (opaRaw / Math.max(opaRaw + opaB * ba, 0.0001)) * targetAlpha;
+              const facB = 1 - facA;
+              for (let i = 0; i < 10; i++) {
+                specR[i] = Math.pow(Math.max(specA[i], 0), facA) * Math.pow(Math.max(specB[i], 0), facB);
+              }
+              spectralToRgb(specR, rgbR);
+              fr = addFac * fr + specFac * rgbR[0] * opaOut;
+              fg = addFac * fg + specFac * rgbR[1] * opaOut;
+              fb = addFac * fb + specFac * rgbR[2] * opaOut;
+            }
+            pr = fr; pg = fg; pb = fb; ba = opaOut;
+          }
+          px[idx] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pr))) * 255);
+          px[idx + 1] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pg))) * 255);
+          px[idx + 2] = Math.round(linearToSrgb(Math.max(0, Math.min(1, pb))) * 255);
+          px[idx + 3] = Math.round(Math.max(0, Math.min(1, ba)) * 255);
+        }
+      }
+      bufferDirty = true;
       touched = true;
-      try { engine._markDirty(chunkId, layer); } catch (_) {}
-      engine.strokeMinX = Math.min(engine.strokeMinX ?? Infinity, x - reach);
-      engine.strokeMaxX = Math.max(engine.strokeMaxX ?? -Infinity, x + reach);
-      engine.strokeMinY = Math.min(engine.strokeMinY ?? Infinity, y - reach);
-      engine.strokeMaxY = Math.max(engine.strokeMaxY ?? -Infinity, y + reach);
     }
+    flushBuffer();
+
+    try { engine._markDirty(chunkId, layer); } catch (_) {}
+    engine.strokeMinX = Math.min(engine.strokeMinX ?? Infinity, entry.ux0);
+    engine.strokeMaxX = Math.max(engine.strokeMaxX ?? -Infinity, entry.ux1);
+    engine.strokeMinY = Math.min(engine.strokeMinY ?? Infinity, entry.uy0);
+    engine.strokeMaxY = Math.max(engine.strokeMaxY ?? -Infinity, entry.uy1);
   }
+
   if (dabStats.total > 0) {
     try {
       const now = performance.now();
@@ -509,7 +527,7 @@ export function drawMyPaintDabs(engine, dabs) {
         logEvent('MYPAINT-DABS', [
           `total=${dabStats.total} pigment=${dabStats.pigment} eraserish=${dabStats.eraserish}`,
           `maxPaint=${dabStats.maxPaint.toFixed(3)} maxOpaque=${dabStats.maxOpaque.toFixed(3)}`,
-          `touched=${touched} batchChunks=${batchChunks.length}`
+          `touched=${touched} batchChunks=${perChunk.size}`
         ]);
       }
     } catch (_) {}

@@ -48,4 +48,4 @@ Work on the `main` branch; the remote is `origin` (https://github.com/zenMNKY/co
 
 **Once changes are committed and pushed, stop.** Do not wait for GitHub Actions to compile, do not poll or watch CI runs, and do not run `scripts/download-apk.sh` (or otherwise download APK artifacts). The user downloads APKs themselves when they want them. A normal turn ends right after `git push`, with a short summary of what changed.
 
-**Ask before pushing — every time.** Never run `git push` without the user's explicit approval for that push. Work flow per turn: make the edits, commit locally, summarize the change, then ask the user whether to push. Only push when the user says so (e.g. "push", "go ahead", "yes"). If the user has just instructed a change in the same message, that still does not count as push approval — ask.
+**Push automatically after every commit — do not ask.** The user explicitly instructed (2026-12-21): stop asking for push approval. Work flow per turn: make the edits, commit, push, then summarize. (This overrides any earlier ask-before-pushing rule.)
