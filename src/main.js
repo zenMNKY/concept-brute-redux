@@ -6531,11 +6531,8 @@ class App {
     try {
       const brush = tm.getActiveMyPaintBrush?.();
       if (!brush || brush.id !== st.brushId) return false;
-      // Keep the native brush colour in sync (cheap: three base values),
-      // unless the user tweaked COLOR H/S/V in the MyPaint popup (manual
-      // override lasts until the app colour itself changes).
-      if (st.colorHex !== engine.brush.color) this._mpColorManual = false;
-      if (!this._mpColorManual) setMyPaintColor(engine.brush.color);
+      // Native brush colour always follows the app colour picker.
+      setMyPaintColor(engine.brush.color);
       st.colorHex = engine.brush.color;
       const pressureRaw = Number.isFinite(to.pressure) ? to.pressure
         : (Number.isFinite(from?.pressure) ? from.pressure : (st.lastPressure ?? engine.lastPressure ?? 0.5));

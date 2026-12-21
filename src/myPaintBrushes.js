@@ -284,7 +284,7 @@ export function myPaintEngineParams(brush) {
 
 // ---------------------------------------------------------- settings popup
 // All libmypaint 1.6.1 settings (from vendored brushsettings.json), except
-// color_h/s/v which are driven live by the app colour picker.
+// color_h/s/v which are driven live by the app colour picker (by design).
 const SETTING_FIELDS = [
   { key: 'opaque', label: 'OPACITY', min: 0.0, max: 2.0, step: 0.01, def: 1.0 },
   { key: 'opaque_multiply', label: 'OPACITY MULTIPLY', min: 0.0, max: 2.0, step: 0.01, def: 0.0 },
@@ -306,9 +306,6 @@ const SETTING_FIELDS = [
   { key: 'slow_tracking', label: 'SLOW POSITION TRACKING', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
   { key: 'slow_tracking_per_dab', label: 'SLOW TRACKING PER DAB', min: 0.0, max: 10.0, step: 0.05, def: 0.0 },
   { key: 'tracking_noise', label: 'TRACKING NOISE', min: 0.0, max: 12.0, step: 0.06, def: 0.0 },
-  { key: 'color_h', label: 'COLOR HUE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
-  { key: 'color_s', label: 'COLOR SATURATION', min: -0.5, max: 1.5, step: 0.01, def: 0.0 },
-  { key: 'color_v', label: 'COLOR VALUE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
   { key: 'restore_color', label: 'SAVE COLOR', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
   { key: 'change_color_h', label: 'CHANGE COLOR HUE', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
   { key: 'change_color_l', label: 'CHANGE COLOR LIGHTNESS (HSL)', min: -2.0, max: 2.0, step: 0.02, def: 0.0 },
@@ -676,9 +673,6 @@ export class MyPaintSettingsUi {
   _onFieldInput(field, rawValue, valEl) {
     const brush = this._activeBrush();
     if (!brush) return;
-    if (field.key === 'color_h' || field.key === 'color_s' || field.key === 'color_v') {
-      this.app._mpColorManual = true;
-    }
     const stored = rawValue; // elliptical angle is stored in degrees (libmypaint spec)
     this._setSetting(brush, field.key, stored);
     if (valEl) valEl.textContent = formatSettingValue(field, rawValue);
