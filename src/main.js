@@ -6613,7 +6613,14 @@ class App {
         this._refreshMyPaintEngineLine();
       }
       return true;
-    } catch (_) {
+    } catch (err) {
+      try {
+        const now = performance.now();
+        if (!this._mpErrLastLog || now - this._mpErrLastLog > 3000) {
+          this._mpErrLastLog = now;
+          logEvent('MYPAINT-SEGMENT-ERROR', [String(err?.stack || err?.message || err).slice(0, 400)]);
+        }
+      } catch (_) {}
       return false;
     }
   }

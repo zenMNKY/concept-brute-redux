@@ -293,6 +293,14 @@ export function drawMyPaintDabs(engine, dabs) {
   {
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     const dabStats = { total: 0, pigment: 0, eraserish: 0, maxPaint: 0, maxOpaque: 0 };
+  try {
+    if (!drawMyPaintDabs._dabProbe) {
+      drawMyPaintDabs._dabProbe = true;
+      logEvent('MYPAINT-DAB-PROBE', [
+        `count=${Math.floor(dabs.length / 12)} first=[${Array.from(dabs.slice(0, 12)).map((v) => Math.round(v * 1000) / 1000).join(',')}]`
+      ]);
+    }
+  } catch (_) {}
   for (let d = 0; d < dabLimit; d += 12) {
       const rr = dabs[d + 2] * Math.max(1, dabs[d + 9] || 1) + 2;
       bx0 = Math.min(bx0, dabs[d] - rr); bx1 = Math.max(bx1, dabs[d] + rr);
@@ -375,12 +383,14 @@ export function drawMyPaintDabs(engine, dabs) {
       // stroke, exactly like the CPU stamp path (backupChunkRect). Without
       // it undo/redo only restore the stroke-start chunk (fragment leftovers).
       if (engine.isDrawing || engine._isEndingStroke) {
-        backupChunkRect(engine, chunk, chunkId, {
+        try { backupChunkRect(engine, chunk, chunkId, {
           x: Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
           y: Math.max(0, Math.floor((y - o.y) * scale - halfHPx)),
           w: Math.min(chunk.width, Math.ceil((x - o.x) * scale + halfWPx)) - Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
           h: Math.min(chunk.height, Math.ceil((y - o.y) * scale + halfHPx)) - Math.max(0, Math.floor((y - o.y) * scale - halfHPx))
-        }, { layer });
+        }, { layer }); } catch (backupErr) {
+          try { logEvent('MYPAINT-BACKUP-ERROR', [String(backupErr?.message || backupErr)]); } catch (_) {}
+        }
       }
       const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
       const radiusPx = radius * scale;
