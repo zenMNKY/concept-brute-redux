@@ -2792,7 +2792,7 @@ class App {
     }));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
-        saveAppLogFile(this, { force: true }).catch(() => {});
+        saveOnQuit(); // persist canvas chunks + log before backgrounding
       }
     });
     // Periodic auto-save: if the app freezes, the log on disk is at most
@@ -2801,15 +2801,32 @@ class App {
       saveAppLogFile(this).catch(() => {});
     }, 30000);
     // Best-effort saves on quit/pause paths.
-    const saveLogOnQuit = () => { saveAppLogFile(this, { force: true }).catch(() => {}); };
-    window.addEventListener('pagehide', saveLogOnQuit);
+    // On background/quit, persist unsaved canvas chunks too. Without this,
+    // painting done after the last autosave (e.g. MyPaint strokes that
+    // created new chunks) was lost when the app was killed - reopening then
+    // showed the artwork clipped to the chunks that happened to be saved.
+    const saveProjectIfDirty = () => {
+      try {
+        const eng = this.engine;
+        if (!eng || eng.isDrawing) return;
+        const dirty = (eng.dirtyChunks && eng.dirtyChunks.size > 0) || eng.refsDirty || eng.layerOrderDirty || eng.layerSettingsDirty;
+        if (!dirty || this._isSavingProject) return;
+        logEvent('INFO', [`background save: dirtyChunks=${eng.dirtyChunks?.size || 0}`]);
+        this.save(false).catch(() => {});
+      } catch (_) {}
+    };
+    const saveOnQuit = () => {
+      saveProjectIfDirty();
+      saveAppLogFile(this, { force: true }).catch(() => {});
+    };
+    window.addEventListener('pagehide', saveOnQuit);
     (async () => {
       try {
         const capApp = await import('@capacitor/app');
         const cap = capApp?.App;
         if (cap?.addListener) {
-          cap.addListener('pause', saveLogOnQuit);
-          cap.addListener('appStateChange', (state) => { if (state && state.isActive === false) saveLogOnQuit(); });
+          cap.addListener('pause', saveOnQuit);
+          cap.addListener('appStateChange', (state) => { if (state && state.isActive === false) saveOnQuit(); });
         }
       } catch (_) {}
     })();
