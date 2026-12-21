@@ -303,12 +303,20 @@ export function drawMyPaintDabs(engine, dabs) {
 
     const reach = radius * Math.max(1, aspect) + 2;
     const reachPx = reach * scale;
+    // Exact axis-aligned bbox of the rotated ellipse (semi-axis a=radius
+    // along angle, b=radius/aspect perpendicular) - much smaller than the
+    // square reach box for elongated dabs, so per-pixel work shrinks a lot.
+    const eA = radius, eB = radius / aspect;
+    const cosT = Math.cos(angle), sinT = Math.sin(angle);
+    const halfW = Math.sqrt((eA * cosT) ** 2 + (eB * sinT) ** 2) + 2;
+    const halfH = Math.sqrt((eA * sinT) ** 2 + (eB * cosT) ** 2) + 2;
+    const halfWPx = halfW * scale, halfHPx = halfH * scale;
     const cosA = Math.cos(-angle), sinA = Math.sin(-angle);
 
     for (const [chunkId, chunk] of batchChunks) {
       const o = chunkOrigin(engine, chunk);
       const cw = chunk.width, ch = chunk.height;
-      if (x + reach < o.x || x - reach > o.x + cw || y + reach < o.y || y - reach > o.y + ch) continue;
+      if (x + halfW < o.x || x - halfW > o.x + cw || y + halfH < o.y || y - halfH > o.y + ch) continue;
       const ctx = chunk.ctxs && chunk.ctxs[layer];
       if (!ctx) continue;
       // History: snapshot this chunk region BEFORE first modification in the
@@ -316,10 +324,10 @@ export function drawMyPaintDabs(engine, dabs) {
       // it undo/redo only restore the stroke-start chunk (fragment leftovers).
       if (engine.isDrawing || engine._isEndingStroke) {
         backupChunkRect(engine, chunk, chunkId, {
-          x: Math.max(0, Math.floor((x - o.x) * scale - reachPx)),
-          y: Math.max(0, Math.floor((y - o.y) * scale - reachPx)),
-          w: Math.min(chunk.width, Math.ceil((x - o.x) * scale + reachPx)) - Math.max(0, Math.floor((x - o.x) * scale - reachPx)),
-          h: Math.min(chunk.height, Math.ceil((y - o.y) * scale + reachPx)) - Math.max(0, Math.floor((y - o.y) * scale - reachPx))
+          x: Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
+          y: Math.max(0, Math.floor((y - o.y) * scale - halfHPx)),
+          w: Math.min(chunk.width, Math.ceil((x - o.x) * scale + halfWPx)) - Math.max(0, Math.floor((x - o.x) * scale - halfWPx)),
+          h: Math.min(chunk.height, Math.ceil((y - o.y) * scale + halfHPx)) - Math.max(0, Math.floor((y - o.y) * scale - halfHPx))
         }, { layer });
       }
       const lx = (x - o.x) * scale, ly = (y - o.y) * scale;
@@ -329,8 +337,8 @@ export function drawMyPaintDabs(engine, dabs) {
       if (usePerPixel) {
         // Per-pixel path (pigment spectral blend and/or eraser). Huge pigment
         // dabs fall through to the gradient path below to avoid freezes.
-        const x0 = Math.max(0, Math.floor(lx - reachPx)), x1 = Math.min(cw, Math.ceil(lx + reachPx));
-        const y0 = Math.max(0, Math.floor(ly - reachPx)), y1 = Math.min(ch, Math.ceil(ly + reachPx));
+        const x0 = Math.max(0, Math.floor(lx - halfWPx)), x1 = Math.min(cw, Math.ceil(lx + halfWPx));
+        const y0 = Math.max(0, Math.floor(ly - halfHPx)), y1 = Math.min(ch, Math.ceil(ly + halfHPx));
         if (x1 <= x0 || y1 <= y0) continue;
         const img = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
         const px = img.data;

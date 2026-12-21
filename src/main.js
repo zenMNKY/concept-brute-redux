@@ -6401,11 +6401,20 @@ class App {
     const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
     const order = engine.getLayerOrder ? engine.getLayerOrder() : [0, 1, 2, 3, 4, 5];
     const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
+    if (!this._mpSampleImgCache) this._mpSampleImgCache = new Map();
+    const imgCache = this._mpSampleImgCache;
+    // Composite top-down with early exit: once accumulated alpha saturates,
+    // lower layers cannot contribute - skip their sampling entirely (the
+    // common case when smudging paint on the topmost painted layer).
     let cr = 0, cg = 0, cb = 0, ca = 0;
-    for (const layer of order) {
+    let transmittance = 1;
+    for (let oi = order.length - 1; oi >= 0 && transmittance > 0.02; oi--) {
+      const layer = order[oi];
       if (layer === 0) continue;
       const ls = engine.layerSettings?.[layer];
       if (ls && ls.visible === false) continue;
+      const opacity = ls && ls.opacity !== undefined ? Math.max(0, Math.min(1, ls.opacity)) : 1;
+      if (opacity <= 0.001) continue;
       let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
       for (const chunk of engine.chunks.values()) {
         if (chunk.isEmpty && chunk.isEmpty[layer]) continue;
@@ -6417,15 +6426,26 @@ class App {
         if (ix1 <= ix0 || iy1 <= iy0) continue;
         const ctx = chunk.ctxs && chunk.ctxs[layer];
         if (!ctx) continue;
-        let img;
-        try { img = ctx.getImageData(ix0, iy0, ix1 - ix0, iy1 - iy0); } catch (_) { continue; }
+        // Reuse the last ImageData for this chunk+layer when the rounded
+        // 16px-grid bbox matches (dabs along a stroke overlap heavily).
+        const gx0 = Math.floor(ix0 / 16) * 16, gy0 = Math.floor(iy0 / 16) * 16;
+        const gx1 = Math.min(chunk.width, Math.ceil(ix1 / 16) * 16), gy1 = Math.min(chunk.height, Math.ceil(iy1 / 16) * 16);
+        const imgKey = `${chunk.cx},${chunk.cy}|${layer}|${gx0},${gy0},${gx1},${gy1}`;
+        let img = imgCache.get(imgKey);
+        let baseX = gx0, baseY = gy0;
+        if (!img) {
+          try { img = ctx.getImageData(gx0, gy0, gx1 - gx0, gy1 - gy0); } catch (_) { continue; }
+          if (imgCache.size > 24) imgCache.clear();
+          imgCache.set(imgKey, img);
+        }
         const data = img.data;
-        const stride = Math.max(1, Math.floor(r / 8));
+        const gw = gx1 - gx0;
+        const stride = Math.max(1, Math.ceil(r / 6));
         for (let py = iy0; py < iy1; py += stride) {
           for (let px = ix0; px < ix1; px += stride) {
             const dx = o.x + (px + 0.5) / scale - x, dy = o.y + (py + 0.5) / scale - y;
             if (dx * dx + dy * dy > r * r) continue;
-            const idx = ((py - iy0) * (ix1 - ix0) + (px - ix0)) * 4;
+            const idx = ((py - baseY) * gw + (px - baseX)) * 4;
             pr += toLin(data[idx] / 255);
             pg += toLin(data[idx + 1] / 255);
             pb += toLin(data[idx + 2] / 255);
@@ -6435,14 +6455,13 @@ class App {
         }
       }
       if (!weight || pa <= 0.0001) continue;
-      const la = pa / weight;
-      const lr = pr / weight, lg = pg / weight, lb = pb / weight;
-      const opacity = ls && ls.opacity !== undefined ? Math.max(0, Math.min(1, ls.opacity)) : 1;
-      const sa = la * opacity;
-      cr = lr * opacity + cr * (1 - sa);
-      cg = lg * opacity + cg * (1 - sa);
-      cb = lb * opacity + cb * (1 - sa);
-      ca = sa + ca * (1 - sa);
+      const la = (pa / weight) * opacity;
+      const w = transmittance;
+      cr += (pr / weight) * w;
+      cg += (pg / weight) * w;
+      cb += (pb / weight) * w;
+      ca += la * w;
+      transmittance *= (1 - la);
     }
     if (ca <= 0.0001) {
       this._mpSampleCache?.set(cacheKey, null);
@@ -6485,6 +6504,7 @@ class App {
   beginMyPaintStrokeSegment(engine) {
     if (this._mpState) this._mpState.started = false;
     this._mpSampleCache = null;
+    this._mpSampleImgCache = null;
   }
 
   // Engine hook (called from _paintOnChunks): paint one segment through
@@ -6526,6 +6546,7 @@ class App {
         }
       }
       this._mpSampleCache = null; // canvas changed since last segment (our dabs)
+      this._mpSampleImgCache = null;
       const dabs = strokeMyPaintDabs(to.x, to.y, pressure, dt, viewzoom);
       st.lastT = now;
       st.lastPressure = pressure;
