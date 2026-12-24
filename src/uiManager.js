@@ -2112,6 +2112,7 @@ export function setupUI(app) {
             const cur = app.engine.layerSettings[i].blendMode;
             const next = cur === 'color-dodge' ? 'overlay' : cur === 'overlay' ? 'normal' : 'color-dodge';
             app.engine.layerSettings[i].blendMode = next;
+            app.engine.layerSettingsDirty = true; // persist with the project
             app.engine.refresh?.();
             // Render a fresh frame right away so stacked blend layers show
             // correctly (with the bg pattern) without needing a pan/zoom/stroke.

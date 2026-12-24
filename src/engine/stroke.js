@@ -141,6 +141,8 @@ function tryAutoSwitchToOutsideReference(engine, e) {
 
 export function _startStroke(e) {
   let _initFlushMs = 0;
+  // Before the lazy-mouse branch: lazy strokes need the reset too.
+  try { this.app?.beginMyPaintStrokeSegment?.(this); } catch (_) {}
   if (!e?._fromLazyMouse) {
   this.lastMousePos = { x: e.clientX, y: e.clientY };
 
@@ -151,8 +153,6 @@ export function _startStroke(e) {
   if (target && (target.closest('.ui-panel') || target.closest('#selection-mode-toolbar') || target.closest('button') || target.closest('input') || target.closest('#top-bar'))) {
       return;
   }
-
-  try { this.app?.beginMyPaintStrokeSegment?.(this); } catch (_) {}
 
   // Blur any active text input so keyboard shortcuts work immediately
   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {

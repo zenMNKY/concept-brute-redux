@@ -47,7 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
-import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, beginMyPaintStroke, strokeMyPaintDabs, drawMyPaintDabs } from './myPaintWasm.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, paintMyPaintStroke, resetMyPaintTiles, sampleMyPaintColor } from './myPaintWasm.js';
 import { initAppLogger, setLogExtraProvider, saveAppLogFile, logEvent } from './appLogger.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
@@ -6470,103 +6470,16 @@ class App {
     setMyPaintSampler((x, y, radius) => this._sampleMyPaintColor(x, y, radius));
   }
 
-  // Sample colour over a disc composited from ALL visible paint layers
-  // (feeds libmypaint smudge via the glue surface callbacks). Sampling only
-  // the active layer returned empty over visible work on other layers,
-  // which made smudge brushes deposit transparent black (muddy/erasing).
   _sampleMyPaintColor(x, y, radius) {
-    const engine = this.engine;
+    if (!this.engine) return null;
     if (!this._mpSampleStats) this._mpSampleStats = { calls: 0, hits: 0, last: null };
     this._mpSampleStats.calls++;
-    if (!engine) return null;
-    // Per-segment sample cache (canvas is static during one strokeTo call;
-    // cleared in paintMyPaintSegment after dabs are drawn). 2px-quantised.
-    const cacheKey = `${Math.round(x / 2)},${Math.round(y / 2)},${Math.round(radius || 1)}`;
-    if (this._mpSampleCache && this._mpSampleCache.has(cacheKey)) {
-      const cached = this._mpSampleCache.get(cacheKey);
-      if (cached) this._mpSampleStats.hits++;
-      return cached;
+    const c = sampleMyPaintColor(this.engine, x, y, radius);
+    if (c) {
+      this._mpSampleStats.hits++;
+      this._mpSampleStats.last = c;
     }
-    const r = Math.max(1, radius || 1);
-    const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
-    const toLin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-    const order = engine.getLayerOrder ? engine.getLayerOrder() : [0, 1, 2, 3, 4, 5];
-    const scale = engine.isStatic ? (engine.dpiScale || 1) : 1;
-    if (!this._mpSampleImgCache) this._mpSampleImgCache = new Map();
-    const imgCache = this._mpSampleImgCache;
-    // Composite top-down with early exit: once accumulated alpha saturates,
-    // lower layers cannot contribute - skip their sampling entirely (the
-    // common case when smudging paint on the topmost painted layer).
-    let cr = 0, cg = 0, cb = 0, ca = 0;
-    let transmittance = 1;
-    for (let oi = order.length - 1; oi >= 0 && transmittance > 0.02; oi--) {
-      const layer = order[oi];
-      if (layer === 0) continue;
-      const ls = engine.layerSettings?.[layer];
-      if (ls && ls.visible === false) continue;
-      const opacity = ls && ls.opacity !== undefined ? Math.max(0, Math.min(1, ls.opacity)) : 1;
-      if (opacity <= 0.001) continue;
-      let pr = 0, pg = 0, pb = 0, pa = 0, weight = 0;
-      for (const chunk of engine.chunks.values()) {
-        if (chunk.isEmpty && chunk.isEmpty[layer]) continue;
-        const o = engine.isStatic
-          ? { x: -engine.staticWidth * 0.5, y: -engine.staticHeight * 0.5 }
-          : { x: chunk.cx * engine.chunkSize, y: chunk.cy * engine.chunkSize };
-        const ix0 = Math.max(0, Math.floor((x0 - o.x) * scale)), ix1 = Math.min(chunk.width, Math.ceil((x1 - o.x) * scale));
-        const iy0 = Math.max(0, Math.floor((y0 - o.y) * scale)), iy1 = Math.min(chunk.height, Math.ceil((y1 - o.y) * scale));
-        if (ix1 <= ix0 || iy1 <= iy0) continue;
-        const ctx = chunk.ctxs && chunk.ctxs[layer];
-        if (!ctx) continue;
-        // Reuse the last ImageData for this chunk+layer when the rounded
-        // 16px-grid bbox matches (dabs along a stroke overlap heavily).
-        const gx0 = Math.floor(ix0 / 16) * 16, gy0 = Math.floor(iy0 / 16) * 16;
-        const gx1 = Math.min(chunk.width, Math.ceil(ix1 / 16) * 16), gy1 = Math.min(chunk.height, Math.ceil(iy1 / 16) * 16);
-        const imgKey = `${chunk.cx},${chunk.cy}|${layer}|${gx0},${gy0},${gx1},${gy1}`;
-        let img = imgCache.get(imgKey);
-        let baseX = gx0, baseY = gy0;
-        if (!img) {
-          try { img = ctx.getImageData(gx0, gy0, gx1 - gx0, gy1 - gy0); } catch (_) { continue; }
-          if (imgCache.size > 24) imgCache.clear();
-          imgCache.set(imgKey, img);
-        }
-        const data = img.data;
-        const gw = gx1 - gx0;
-        const stride = Math.max(1, Math.ceil(r / 6));
-        for (let py = iy0; py < iy1; py += stride) {
-          for (let px = ix0; px < ix1; px += stride) {
-            const dx = o.x + (px + 0.5) / scale - x, dy = o.y + (py + 0.5) / scale - y;
-            if (dx * dx + dy * dy > r * r) continue;
-            const idx = ((py - baseY) * gw + (px - baseX)) * 4;
-            pr += toLin(data[idx] / 255);
-            pg += toLin(data[idx + 1] / 255);
-            pb += toLin(data[idx + 2] / 255);
-            pa += data[idx + 3] / 255;
-            weight += 1;
-          }
-        }
-      }
-      if (!weight || pa <= 0.0001) continue;
-      const la = (pa / weight) * opacity;
-      const w = transmittance;
-      cr += (pr / weight) * w;
-      cg += (pg / weight) * w;
-      cb += (pb / weight) * w;
-      ca += la * w;
-      transmittance *= (1 - la);
-    }
-    if (ca <= 0.0001) {
-      this._mpSampleCache?.set(cacheKey, null);
-      return null; // glue falls back to last dab colour (smudge continuity)
-    }
-    const sr = Math.max(0, Math.min(1, cr / ca));
-    const sg = Math.max(0, Math.min(1, cg / ca));
-    const sb = Math.max(0, Math.min(1, cb / ca));
-    this._mpSampleStats.hits++;
-    this._mpSampleStats.last = [sr, sg, sb];
-    const result = [sr, sg, sb, Math.max(0, Math.min(1, ca))];
-    if (!this._mpSampleCache) this._mpSampleCache = new Map();
-    if (this._mpSampleCache.size < 512) this._mpSampleCache.set(cacheKey, result);
-    return result;
+    return c;
   }
 
   _myPaintEngineText() {
@@ -6594,8 +6507,9 @@ class App {
 
   beginMyPaintStrokeSegment(engine) {
     if (this._mpState) this._mpState.started = false;
-    this._mpSampleCache = null;
-    this._mpSampleImgCache = null;
+    // Other tools may have changed the canvas since the last stroke.
+    try { engine?.flushPendingGpuCommits?.(); } catch (_) {}
+    resetMyPaintTiles();
   }
 
   // Engine hook (called from _paintOnChunks): paint one segment through
@@ -6626,34 +6540,24 @@ class App {
         : (Number.isFinite(from?.pressure) ? from.pressure : (st.lastPressure ?? engine.lastPressure ?? 0.5));
       const pressure = Math.max(0, Math.min(1, pressureRaw));
       const now = performance.now();
-      const dt = st.lastT ? Math.max(0.001, Math.min(0.1, (now - st.lastT) / 1000)) : 0.008;
-      const viewzoom = Math.log(Math.max(0.01, engine.zoom || 1));
-      // Stroke-jump guard: if the previous stroke's reset was missed (any
-      // path), a far-away or long-delayed segment must start a NEW native
-      // stroke instead of interpolating a straight line from the last dab
-      // of the previous stroke.
-      if (st.started && st.lastX !== undefined) {
-        const jumpDist = Math.hypot(to.x - st.lastX, to.y - st.lastY);
-        if (jumpDist > 200 || (st.lastT && now - st.lastT > 350)) {
-          st.started = false;
-        }
-      }
-      if (!st.started) {
-        beginMyPaintStroke();
-        st.started = true;
-        if (from && (from.x !== to.x || from.y !== to.y)) {
-          const d0 = strokeMyPaintDabs(from.x, from.y, pressure, 0.001, viewzoom);
-          if (d0 && d0.length) drawMyPaintDabs(engine, d0);
-        }
-      }
-      this._mpSampleCache = null; // canvas changed since last segment (our dabs)
-      this._mpSampleImgCache = null;
-      const dabs = strokeMyPaintDabs(to.x, to.y, pressure, dt, viewzoom);
+      // Coalesced events arrive almost together; a near-zero dt would read
+      // as a huge speed and distort speed-driven brushes.
+      const dt = st.started && st.lastT ? Math.max(0.006, Math.min(0.1, (now - st.lastT) / 1000)) : 0.008;
+      // libmypaint wants linear zoom (1 = 100%), not its logarithm.
+      const viewzoom = Math.max(0.01, engine.zoom || 1);
+      const start = !st.started;
+      st.started = true;
+      paintMyPaintStroke(engine, from || to, to, {
+        start,
+        dt,
+        zoom: viewzoom,
+        pressure,
+        fromPressure: start || !Number.isFinite(st.lastPressure) ? pressure : st.lastPressure,
+        erase: toolType === TOOLS.ERASER,
+        lockAlpha: !!engine.layerSettings?.[engine.activeLayer]?.alphaLock
+      });
       st.lastT = now;
       st.lastPressure = pressure;
-      st.lastX = to.x;
-      st.lastY = to.y;
-      if (dabs && dabs.length) drawMyPaintDabs(engine, dabs);
       const statsKey = this._mpSampleStats ? `${this._mpSampleStats.hits}/${this._mpSampleStats.calls}` : '';
       if (statsKey && statsKey !== st._statsShown) {
         st._statsShown = statsKey;

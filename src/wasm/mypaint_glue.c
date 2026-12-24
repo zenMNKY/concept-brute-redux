@@ -6,7 +6,7 @@
  * dab is appended to a flat float buffer the JS side reads via
  * brute_dabs()/brute_dab_count(). Dab layout (12 floats):
  *   x, y, radius, opaque, hardness, color_r, color_g, color_b,
- *   angle, aspect_ratio, eraser_target_alpha (1=paint, 0=erase), paint (spectral factor)
+ *   angle, aspect_ratio, eraser_target_alpha (1=paint, 0=erase), flags (lock_alpha + colorize)
  *
  * Built only in CI (see scripts/build-libmypaint-wasm.sh); the app
  * falls back to the JS mapping in src/myPaintBrushes.js when the WASM
@@ -31,17 +31,26 @@ static float last_r = 0.0f, last_g = 0.0f, last_b = 0.0f, last_a = 0.0f;
 static MyPaintSurface2 surface2;
 static int surface_ready = 0;
 
+/* lock_alpha in [0, 1] plus colorize as an even integer step. */
+static float
+pack_flags(float lock_alpha, float colorize)
+{
+    float lock = lock_alpha < 0.0f ? 0.0f : lock_alpha > 1.0f ? 1.0f : lock_alpha;
+    float col = colorize < 0.0f ? 0.0f : colorize > 1.0f ? 1.0f : colorize;
+    return 2.0f * (float)(int)(col * 255.0f + 0.5f) + lock;
+}
+
 static int
 record_dab(float x, float y, float radius,
            float r, float g, float b,
            float opaque, float hardness, float alpha_eraser,
-           float aspect_ratio, float angle, float paint)
+           float aspect_ratio, float angle, float flags)
 {
     if (dab_count < BRUTE_MAX_DABS) {
         float *d = &dab_buffer[dab_count * BRUTE_DAB_FLOATS];
         d[0] = x;  d[1] = y;  d[2] = radius; d[3] = opaque;
         d[4] = hardness; d[5] = r; d[6] = g; d[7] = b;
-        d[8] = angle; d[9] = aspect_ratio; d[10] = alpha_eraser; d[11] = paint;
+        d[8] = angle; d[9] = aspect_ratio; d[10] = alpha_eraser; d[11] = flags;
         dab_count++;
     }
     last_r = r; last_g = g; last_b = b; last_a = opaque;
@@ -56,9 +65,10 @@ draw_dab_cb(MyPaintSurface *self,
             float aspect_ratio, float angle,
             float lock_alpha, float colorize)
 {
-    (void)self; (void)lock_alpha; (void)colorize;
+    (void)self;
     return record_dab(x, y, radius, color_r, color_g, color_b,
-                      opaque, hardness, alpha_eraser, aspect_ratio, angle, 0.0f);
+                      opaque, hardness, alpha_eraser, aspect_ratio, angle,
+                      pack_flags(lock_alpha, colorize));
 }
 
 static int
@@ -70,10 +80,11 @@ draw_dab_pigment_cb(MyPaintSurface2 *self,
                     float lock_alpha, float colorize,
                     float posterize, float posterize_num, float paint)
 {
-    (void)self; (void)lock_alpha; (void)colorize;
+    (void)self; (void)paint;
     (void)posterize; (void)posterize_num;
     return record_dab(x, y, radius, color_r, color_g, color_b,
-                      opaque, hardness, alpha_eraser, aspect_ratio, angle, paint);
+                      opaque, hardness, alpha_eraser, aspect_ratio, angle,
+                      pack_flags(lock_alpha, colorize));
 }
 
 // JS sampler registered by the app: __bruteSampleColor(x, y, radius)
