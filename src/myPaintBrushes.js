@@ -122,6 +122,11 @@ export function parseMyb(text, fallbackName = 'MYPAINT BRUSH') {
   };
 }
 
+// The RESET target: the settings as imported, or as last saved by the user.
+export function rememberSavedSettings(brush) {
+  if (brush && !brush.saved) brush.saved = JSON.parse(JSON.stringify(brush.settings));
+}
+
 export function cloneMyPaintBrush(brush) {
   if (!brush) return null;
   const copy = JSON.parse(JSON.stringify(brush));
@@ -614,6 +619,7 @@ export class MyPaintSettingsUi {
   }
 
   _setCurvePoints(brush, settingKey, inputName, pts) {
+    rememberSavedSettings(brush);
     if (!brush.settings[settingKey]) {
       const field = SETTING_FIELDS.find((f) => f.key === settingKey);
       brush.settings[settingKey] = { value: field ? field.def : 0, curves: {} };
@@ -723,6 +729,7 @@ export class MyPaintSettingsUi {
   }
 
   _setSetting(brush, key, value) {
+    rememberSavedSettings(brush);
     if (!brush.settings[key]) brush.settings[key] = { value, curves: {} };
     brush.settings[key].value = value;
     delete brush._stamp;

@@ -8,7 +8,7 @@ import { logEvent } from './appLogger.js';
 //
 // Dab rendering: libmypaint computes per-dab parameters including all input
 // curves and dynamics; this file blends them onto chunk canvases (normal,
-// eraser, lock alpha, colorize). Physical/spectral mixing is disabled.
+// eraser, lock alpha, colorize and spectral pigment mixing).
 
 let loadPromise = null;
 let loadError = '';
@@ -19,6 +19,14 @@ let api = null; // wrapped cwrap set
 let currentHandle = null;
 let currentKey = '';
 let currentBrush = null;
+let currentColor = '#000000';
+let digitalMix = false;
+
+export function setMyPaintMixMode(digital) {
+  if (digitalMix === !!digital) return;
+  digitalMix = !!digital;
+  if (currentBrush) syncMyPaintBrushHandle(currentBrush, currentColor);
+}
 
 export function ensureMyPaintWasm() {
   if (!loadPromise) {
@@ -104,9 +112,9 @@ export function brushToLibMyPaintJson(brush) {
       inputs
     };
   });
-  // Physical (spectral) mixing is deliberately disabled for MyPaint brushes:
-  // paint_mode is forced to 0, whatever the .myb asks for.
-  settings.paint_mode = { base_value: 0, inputs: {} };
+  // Colour settings "DIGITAL RGB" turns spectral mixing off; "PHYSICAL"
+  // leaves the brush's own paint_mode (MyPaint default: 1.0) in charge.
+  if (digitalMix) settings.paint_mode = { base_value: 0, inputs: {} };
   return JSON.stringify({ version: 3, settings });
 }
 
@@ -149,8 +157,9 @@ function buildHandleSync(brush, colorHex) {
   const ok = api.fromJson(handle, brushToLibMyPaintJson(brush));
   lastLoadOk = !!ok;
   if (!ok) api.fromDefaults(handle);
-  api.setBase(handle, 'paint_mode', 0);
+  if (digitalMix) api.setBase(handle, 'paint_mode', 0);
   currentBrush = brush;
+  currentColor = colorHex;
   const [h, s, v] = hexToLinearHsv(colorHex);
   api.setBase(handle, 'color_h', h);
   api.setBase(handle, 'color_s', s);
@@ -202,15 +211,17 @@ export function beginMyPaintStroke() {
   try { api.newStroke(currentHandle); return true; } catch (_) { return false; }
 }
 
+const DAB_FLOATS = 13; // must match BRUTE_DAB_FLOATS in mypaint_glue.c
+
 // Feed one pointer sample; returns copied dab floats:
-// [x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint] * n (linear sRGB colours)
+// [x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint,flags] * n (linear sRGB colours)
 export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom) {
   if (!api || !currentHandle) return null;
   try {
     const count = api.strokeTo(currentHandle, x, y, pressure, 0, 0, dt, viewzoom);
     if (!count) return new Float32Array(0);
     const ptr = api.dabsPtr();
-    return wasmModule.HEAPF32.slice(ptr / 4, ptr / 4 + count * 12);
+    return wasmModule.HEAPF32.slice(ptr / 4, ptr / 4 + count * DAB_FLOATS);
   } catch (err) {
     console.warn('libmypaint stroke failed:', err);
     return null;
@@ -222,6 +233,24 @@ export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom) {
 // stroke. Chunk canvases are read once per tile and only written back, so
 // there is no getImageData per segment, low-opacity build-up is not lost to
 // 8-bit rounding, and smudge sampling sees the dabs already painted.
+const SPECTRAL_R = [0.009281362787953, 0.009732627042016, 0.011254252737167, 0.015105578649573, 0.024797924177217, 0.083622585502406, 0.977865045723212, 1.0, 0.999961046144372, 0.999999992756822];
+const SPECTRAL_G = [0.002854127435775, 0.003917589679914, 0.012132151699187, 0.748259205918013, 1.0, 0.865695937531795, 0.037477469241101, 0.022816789725717, 0.021747419446456, 0.021384940572308];
+const SPECTRAL_B = [0.537052150373386, 0.546646402401469, 0.575501819073983, 0.258778829633924, 0.041709923751716, 0.012662638828324, 0.007485593127390, 0.006766900622462, 0.006699764779016, 0.006676219883241];
+const T_MATRIX = [
+  [0.026595621243689, 0.049779426257903, 0.022449850859496, -0.218453689278271, -0.256894883201278, 0.445881722194840, 0.772365886289756, 0.194498761382537, 0.014038157587820, 0.007687264480513],
+  [-0.032601672674412, -0.061021043498478, -0.052490001018404, 0.206659098273522, 0.572496335158169, 0.317837248815438, -0.021216624031211, -0.019387668756117, -0.001521339050858, -0.000835181622534],
+  [0.339475473216284, 0.635401374177222, 0.771520797089589, 0.113222640692379, -0.055251113343776, -0.048222578468680, -0.012966666339586, -0.001523814504223, -0.000094718948810, -0.000051604594741]
+];
+const WGM_EPS = 0.001;
+
+function rgbToSpectral(r, g, b, out) {
+  const offset = 1 - WGM_EPS;
+  r = r * offset + WGM_EPS;
+  g = g * offset + WGM_EPS;
+  b = b * offset + WGM_EPS;
+  for (let i = 0; i < 10; i++) out[i] = SPECTRAL_R[i] * r + SPECTRAL_G[i] * g + SPECTRAL_B[i] * b;
+}
+
 const TILE = 128;
 const MAX_TILES = 320;
 const tiles = new Map();
@@ -313,8 +342,72 @@ function flushTiles(engine) {
   if (tiles.size > MAX_TILES) tiles.clear(); // all flushed, safe to drop
 }
 
-// Draw libmypaint dabs on the active layer. Dab layout (12 floats):
-// x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,flags
+// Spectral weighted geometric mean, as in libmypaint's *_Paint blend modes.
+const lnA = new Float64Array(10);
+const lnB = new Float64Array(10);
+const mixed = new Float64Array(3);
+let memoR = -1, memoG = -1, memoB = -1, memoF = -1;
+
+function spectralSource(r, g, b) {
+  rgbToSpectral(r, g, b, lnA);
+  for (let i = 0; i < 10; i++) lnA[i] = Math.log(Math.max(lnA[i], 1e-6));
+  memoR = memoF = -1;
+}
+
+// Mix the current source (weight fa) with straight linear colour r,g,b.
+function spectralMix(r, g, b, fa) {
+  if (r === memoR && g === memoG && b === memoB && fa === memoF) return;
+  if (r !== memoR || g !== memoG || b !== memoB) {
+    rgbToSpectral(r, g, b, lnB);
+    for (let i = 0; i < 10; i++) lnB[i] = Math.log(Math.max(lnB[i], 1e-6));
+    memoR = r; memoG = g; memoB = b;
+  }
+  memoF = fa;
+  let x = 0, y = 0, z = 0;
+  const fb = 1 - fa;
+  for (let i = 0; i < 10; i++) {
+    const v = Math.exp(fa * lnA[i] + fb * lnB[i]);
+    x += T_MATRIX[0][i] * v; y += T_MATRIX[1][i] * v; z += T_MATRIX[2][i] * v;
+  }
+  const k = 1 / (1 - WGM_EPS);
+  mixed[0] = Math.max(0, Math.min(1, (x - WGM_EPS) * k));
+  mixed[1] = Math.max(0, Math.min(1, (y - WGM_EPS) * k));
+  mixed[2] = Math.max(0, Math.min(1, (z - WGM_EPS) * k));
+}
+
+// Pigment version of the normal/eraser dab on a premultiplied pixel.
+function paintNormal(f, i, opa, eraser, cr, cg, cb) {
+  const a = f[i + 3], ob = 1 - opa, oa = opa * eraser;
+  const out = oa + ob * a;
+  // Over thin paint an erasing/smudging dab blends additively (no dark fringe).
+  let sf = 1;
+  if (eraser < 1) {
+    const x = a * 8 - 3;
+    sf = Math.max(0, Math.min(1, 0.5 + x / (1 + Math.abs(x) * 1.65)));
+  }
+  if (a <= 0) sf = 0;
+  const af = 1 - sf;
+  let r = af * (oa * cr + ob * f[i]);
+  let g = af * (oa * cg + ob * f[i + 1]);
+  let b = af * (oa * cb + ob * f[i + 2]);
+  if (sf > 0) {
+    spectralMix(f[i] / a, f[i + 1] / a, f[i + 2] / a, (opa / (opa + ob * a)) * eraser);
+    r += sf * mixed[0] * out; g += sf * mixed[1] * out; b += sf * mixed[2] * out;
+  }
+  f[i] = r; f[i + 1] = g; f[i + 2] = b; f[i + 3] = out;
+}
+
+// Pigment version of lock alpha: recolour without changing coverage.
+function paintLocked(f, i, opa) {
+  const a = f[i + 3];
+  if (a <= 0) return;
+  const top = opa * a, ob = 1 - opa;
+  spectralMix(f[i] / a, f[i + 1] / a, f[i + 2] / a, top / (top + ob * a));
+  f[i] = mixed[0] * a; f[i + 1] = mixed[1] * a; f[i + 2] = mixed[2] * a;
+}
+
+// Draw libmypaint dabs on the active layer. Dab layout (13 floats):
+// x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint,flags
 export function drawMyPaintDabs(engine, dabs, opts = {}) {
   if (!engine || !dabs || !dabs.length) return false;
   const layer = engine.activeLayer;
@@ -323,7 +416,7 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
   const cs = engine.chunkSize;
   let touched = false;
 
-  for (let d = 0; d < dabs.length; d += 12) {
+  for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];
     const radius = Math.max(0.1, dabs[d + 2]);
     const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
@@ -333,12 +426,18 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     const rad = (dabs[d + 8] * Math.PI) / 180;
     const aspect = Math.max(1, dabs[d + 9] || 1);
     const eraser = opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));
-    const flags = dabs[d + 11];
+    const paint = Math.max(0, Math.min(1, dabs[d + 11] || 0));
+    const flags = dabs[d + 12];
     const colorize = opts.erase ? 0 : Math.floor(flags / 2) / 255;
     let lock = flags - 2 * Math.floor(flags / 2);
     if (opts.lockAlpha) lock = 1;
     if (opts.erase) lock = 0;
-    const normal = opaque * (1 - lock) * (1 - colorize);
+    const weight = opaque * (1 - lock) * (1 - colorize);
+    const normal = weight * (1 - paint);
+    const pigment = weight * paint;
+    const lockAdd = lock * opaque * (1 - paint);
+    const lockPigment = lock * opaque * (1 - colorize) * paint;
+    if (paint > 0) spectralSource(cr, cg, cb);
     const setLum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
 
     if (engine.chunks.size === 0 && typeof engine._getChunk !== 'function') return false;
@@ -390,13 +489,15 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
                 f[i + 2] = oa * cb + ob * f[i + 2];
                 f[i + 3] = oa + ob * f[i + 3];
               }
-              if (lock > 0) {
-                const opa = mask * opaque * lock;
+              if (lockAdd > 0) {
+                const opa = mask * lockAdd;
                 const oa = opa * f[i + 3], ob = 1 - opa;
                 f[i] = oa * cr + ob * f[i];
                 f[i + 1] = oa * cg + ob * f[i + 1];
                 f[i + 2] = oa * cb + ob * f[i + 2];
               }
+              if (pigment > 0) paintNormal(f, i, Math.max(0.0046, mask * pigment), eraser, cr, cg, cb);
+              if (lockPigment > 0) paintLocked(f, i, Math.max(0.0046, mask * lockPigment));
               if (colorize > 0 && f[i + 3] > 0) {
                 const a = f[i + 3], opa = mask * opaque * colorize, ob = 1 - opa;
                 const shift = (0.2126 * f[i] + 0.7152 * f[i + 1] + 0.0722 * f[i + 2]) / a - setLum;
@@ -512,7 +613,7 @@ export async function selfTestMyPaintWasm(brush) {
       const dabs = strokeMyPaintDabs(i * 10, 0, 0.8, 0.016, 0);
       total = dabs ? dabs.length / 12 : 0;
     }
-    console.info(`[MyPaint] libmypaint WASM ready, synthetic stroke produced ${total} dabs (physical mixing disabled)`);
+    console.info(`[MyPaint] libmypaint WASM ready, synthetic stroke produced ${total} dabs (physical mixing follows colour settings)`);
     return total;
   } catch (err) {
     console.warn('libmypaint WASM self-test failed:', err);

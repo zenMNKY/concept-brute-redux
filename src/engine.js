@@ -1,3 +1,4 @@
+import { installAuxDrag } from './engine/auxDrag.js';
 import { CHUNK_SIZE as DEFAULT_CHUNK_SIZE, LAYERS_COUNT, TOOLS } from './constants.js';
 import * as liquify from './tools/liquify.js';
 import { paintWireframeIncrementally, endWireframeStroke, cancelWireframeStroke } from './tools/wireframe.js';
@@ -1631,6 +1632,8 @@ export class Engine {
         }
         this._startStroke(e);
     });
+
+    installAuxDrag(this); // MMB pan / RMB zoom for mice, pens and tablets
 
     // Block browser gestures and selection on the canvas
     this.container.addEventListener('selectstart', (e) => e.preventDefault());

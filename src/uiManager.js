@@ -1,3 +1,4 @@
+import { getStabilizer, setStabilizer } from './stabilizer.js';
 import { TOOLS, LAYERS_COUNT } from './constants.js';
 import { syncFluidSettingsFromTip } from './tools/fluidPaint.js';
 import { oilSettings, syncOilSettingsFromTip, updateOilSubtoolUI, renderOilBristlePreview, reloadOilBrush, clearOilHeightMap } from './tools/oilPaint.js';
@@ -1831,6 +1832,17 @@ export function setupUI(app) {
             const val = parseInt(e.target.value);
             airbrushVal.innerText = `${val}%`;
             app.updateActiveSetting('airbrush', val / 100);
+        };
+    }
+
+    const stabSlider = document.getElementById('brush-stabilizer');
+    const stabVal = document.getElementById('stabilizer-val');
+    if (stabSlider) {
+        stabSlider.value = String(getStabilizer());
+        stabVal.innerText = `${getStabilizer()}%`;
+        stabSlider.oninput = (e) => {
+            setStabilizer(e.target.value);
+            stabVal.innerText = `${getStabilizer()}%`;
         };
     }
 

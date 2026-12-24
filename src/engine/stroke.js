@@ -1,3 +1,4 @@
+import { beginStabilizer, stabilizePoint, finishStabilizer } from '../stabilizer.js';
 import { TOOLS } from '../constants.js';
 import { paintWireframeIncrementally, startWireframeStroke, paintWireframeMove, endWireframeStroke, cancelWireframeStroke } from '../tools/wireframe.js';
 import { paintSmudgeOnChunks, startSmudgeStroke, endSmudgeStroke, cancelSmudgeStroke } from '../tools/smudge.js';
@@ -143,6 +144,7 @@ export function _startStroke(e) {
   let _initFlushMs = 0;
   // Before the lazy-mouse branch: lazy strokes need the reset too.
   try { this.app?.beginMyPaintStrokeSegment?.(this); } catch (_) {}
+  beginStabilizer(this, e);
   if (!e?._fromLazyMouse) {
   this.lastMousePos = { x: e.clientX, y: e.clientY };
 
@@ -1062,6 +1064,7 @@ export function _moveStroke(e) {
       return;
   }
   
+  e = stabilizePoint(this, e);
   const m = this._getMousePos(e);
   let currentPos = { x: m.x, y: m.y };
 
@@ -1541,6 +1544,7 @@ export function _endStroke(e = null) {
   ) {
       this._flushActiveMoveQueueSync();
   }
+  finishStabilizer(this, e);
 
   const rawCursorEvt = e?._cursorEvent || e;
   const restoreCursorImmediate = (ptrType) => {

@@ -150,6 +150,7 @@ export class TipManager {
     this.onTipDeleted = options?.onTipDeleted || null;
     this.onTipImported = options?.onTipImported || null;
     this.onMyPaintBrushSelected = options?.onMyPaintBrushSelected || null;
+    this.onStatus = options?.onStatus || null;
     this.myPaintStore = new MyPaintBrushStore();
     this._mpCollapsedGroups = new Set();
     this._mpGroupOrder = [];
@@ -718,6 +719,75 @@ export class TipManager {
     window.addEventListener('pointercancel', onUp);
   }
 
+  // Tap selects; long press (or right click) opens SAVE / RESET.
+  _bindMyPaintThumb(slot, idx) {
+    let timer = 0, x = 0, y = 0, held = false;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    slot.addEventListener('pointerdown', (e) => {
+      held = false;
+      if (e.button !== 0) return;
+      x = e.clientX; y = e.clientY;
+      cancel();
+      timer = setTimeout(() => { held = true; this._openMyPaintThumbMenu(idx, x, y); }, 500);
+    });
+    slot.addEventListener('pointermove', (e) => {
+      if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => slot.addEventListener(t, cancel));
+    slot.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      cancel();
+      this._openMyPaintThumbMenu(idx, e.clientX, e.clientY);
+    });
+    slot.onclick = () => {
+      if (held) { held = false; return; }
+      this.selectMyPaintBrush(idx);
+    };
+  }
+
+  _openMyPaintThumbMenu(idx, x, y) {
+    const brush = this.myPaintStore.brushes[idx];
+    if (!brush) return;
+    this._closeMyPaintThumbMenu?.();
+    const menu = document.createElement('div');
+    menu.className = 'project-context-menu';
+    const title = document.createElement('div');
+    title.className = 'project-ctx-title';
+    title.textContent = brush.name;
+    menu.appendChild(title);
+    const outside = (e) => { if (!menu.contains(e.target)) close(); };
+    const close = () => {
+      window.removeEventListener('pointerdown', outside, true);
+      menu.remove();
+    };
+    const add = (label, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'project-ctx-btn';
+      b.textContent = label;
+      b.onclick = () => { close(); run(); };
+      menu.appendChild(b);
+    };
+    add('SAVE SETTINGS', () => {
+      brush.saved = JSON.parse(JSON.stringify(brush.settings));
+      this.myPaintStore.save();
+      this.onStatus?.(`SAVED: ${brush.name}`);
+    });
+    add('RESET BRUSH', () => {
+      if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
+      delete brush._stamp;
+      this.selectMyPaintBrush(idx);
+      this._renderMyPaintPalette(true);
+      this.onStatus?.(`RESET: ${brush.name}`);
+    });
+    document.body.appendChild(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 8))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 8))}px`;
+    window.addEventListener('pointerdown', outside, true);
+    this._closeMyPaintThumbMenu = close;
+  }
+
   _renderMyPaintPalette(forceRedraw = false) {
     this._syncTabButtons();
     const grid = document.getElementById('tip-main-slots');
@@ -828,7 +898,7 @@ export class TipManager {
           slot._drawnCanvas = brush._stamp;
           slot.appendChild(thumb);
         }
-        slot.onclick = () => this.selectMyPaintBrush(idx);
+        this._bindMyPaintThumb(slot, idx);
         innerGrid.appendChild(slot);
       });
       menu.appendChild(innerGrid);

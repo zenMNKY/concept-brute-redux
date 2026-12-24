@@ -47,7 +47,7 @@ import { TipBranchesController } from './tipBranchesUi.js';
 import { SwatchesManager } from './swatchesUi.js';
 import { BgSwatchesUi } from './bgSwatchesUi.js';
 import { MyPaintSettingsUi } from './myPaintBrushes.js';
-import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, paintMyPaintStroke, resetMyPaintTiles, sampleMyPaintColor } from './myPaintWasm.js';
+import { ensureMyPaintWasm, selfTestMyPaintWasm, ensureMyPaintBrushHandle, getMyPaintLoadState, getMyPaintLoadError, setMyPaintColor, setMyPaintSampler, paintMyPaintStroke, resetMyPaintTiles, sampleMyPaintColor, setMyPaintMixMode } from './myPaintWasm.js';
 import { initAppLogger, setLogExtraProvider, saveAppLogFile, logEvent } from './appLogger.js';
 import { quickExport, exportPsd, applyAndroidFullscreen } from './exportManager.js';
 import { KeybindsManager } from './keybinds.js';
@@ -431,6 +431,7 @@ class App {
             }
             this._status?.(`BRUSH DELETED #${idx + 1}`);
         },
+        onStatus: (text) => this._status?.(text),
         onMyPaintBrushSelected: (brush, stamp, params, opts = {}) => {
             if (!this.engine || !brush || !stamp) return;
             // Lazily load the real libmypaint engine when available (no-op
@@ -5079,6 +5080,7 @@ class App {
     setDisp('smudge-alpha-control', isSmudge ? 'block' : 'none');
     setDisp('smudge-pickup-control', isSmudge ? 'block' : 'none');
     setDisp('airbrush-control', (isBrush || isSmudge || isEraser) ? 'block' : 'none');
+    setDisp('stabilizer-control', (isBrush || isSmudge || isEraser) ? 'block' : 'none');
     setDisp('wire-density-control', isWire ? 'block' : 'none');
     setDisp('wire-range-control', isWire ? 'block' : 'none');
     setDisp('wire-min-dist-control', isWire ? 'block' : 'none');
@@ -6533,6 +6535,8 @@ class App {
     try {
       const brush = tm.getActiveMyPaintBrush?.();
       if (!brush || brush.id !== st.brushId) return false;
+      // Colour settings DIGITAL / PHYSICAL, applied between strokes.
+      if (!st.started) setMyPaintMixMode(engine.physicalColorMix === false);
       // Native brush colour always follows the app colour picker.
       setMyPaintColor(engine.brush.color);
       st.colorHex = engine.brush.color;

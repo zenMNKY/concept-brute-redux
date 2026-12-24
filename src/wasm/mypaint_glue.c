@@ -4,9 +4,10 @@
  * Exposes a minimal recording-surface bridge: stroke_to drives the real
  * libmypaint brush dynamics (including Surface2 pigment dabs) and every
  * dab is appended to a flat float buffer the JS side reads via
- * brute_dabs()/brute_dab_count(). Dab layout (12 floats):
+ * brute_dabs()/brute_dab_count(). Dab layout (13 floats):
  *   x, y, radius, opaque, hardness, color_r, color_g, color_b,
- *   angle, aspect_ratio, eraser_target_alpha (1=paint, 0=erase), flags (lock_alpha + colorize)
+ *   angle, aspect_ratio, eraser_target_alpha (1=paint, 0=erase), paint (spectral factor),
+ *   flags (lock_alpha + colorize)
  *
  * Built only in CI (see scripts/build-libmypaint-wasm.sh); the app
  * falls back to the JS mapping in src/myPaintBrushes.js when the WASM
@@ -23,7 +24,7 @@
 #include "mypaint-brush-settings.h"
 
 #define BRUTE_MAX_DABS 16384
-#define BRUTE_DAB_FLOATS 12
+#define BRUTE_DAB_FLOATS 13
 
 static float dab_buffer[BRUTE_MAX_DABS * BRUTE_DAB_FLOATS];
 static int dab_count = 0;
@@ -44,13 +45,13 @@ static int
 record_dab(float x, float y, float radius,
            float r, float g, float b,
            float opaque, float hardness, float alpha_eraser,
-           float aspect_ratio, float angle, float flags)
+           float aspect_ratio, float angle, float paint, float flags)
 {
     if (dab_count < BRUTE_MAX_DABS) {
         float *d = &dab_buffer[dab_count * BRUTE_DAB_FLOATS];
         d[0] = x;  d[1] = y;  d[2] = radius; d[3] = opaque;
         d[4] = hardness; d[5] = r; d[6] = g; d[7] = b;
-        d[8] = angle; d[9] = aspect_ratio; d[10] = alpha_eraser; d[11] = flags;
+        d[8] = angle; d[9] = aspect_ratio; d[10] = alpha_eraser; d[11] = paint; d[12] = flags;
         dab_count++;
     }
     last_r = r; last_g = g; last_b = b; last_a = opaque;
@@ -67,7 +68,7 @@ draw_dab_cb(MyPaintSurface *self,
 {
     (void)self;
     return record_dab(x, y, radius, color_r, color_g, color_b,
-                      opaque, hardness, alpha_eraser, aspect_ratio, angle,
+                      opaque, hardness, alpha_eraser, aspect_ratio, angle, 0.0f,
                       pack_flags(lock_alpha, colorize));
 }
 
@@ -80,10 +81,10 @@ draw_dab_pigment_cb(MyPaintSurface2 *self,
                     float lock_alpha, float colorize,
                     float posterize, float posterize_num, float paint)
 {
-    (void)self; (void)paint;
+    (void)self;
     (void)posterize; (void)posterize_num;
     return record_dab(x, y, radius, color_r, color_g, color_b,
-                      opaque, hardness, alpha_eraser, aspect_ratio, angle,
+                      opaque, hardness, alpha_eraser, aspect_ratio, angle, paint,
                       pack_flags(lock_alpha, colorize));
 }
 
