@@ -1,3 +1,4 @@
+import { followStroke } from '../orientation.js';
 import { GpuDryBrushSolver } from './dryBrushGpu.js';
 import { TOOLS } from '../constants.js';
 import { FollowStrokeAngleTracker } from './followAngle.js';
@@ -968,7 +969,7 @@ export function syncDrySettingsFromTip(tipSettings, enabledOverride = null) {
   drySettings.tufts = tipSettings.sumiBristles ?? 24;
   drySettings.pressureGate = tipSettings.sumiPressureGate ?? 18;
   drySettings.autoSharpen = !!tipSettings.dryAutoSharpen;
-  drySettings.followStroke = !!tipSettings.sumiFollowStroke;
+  drySettings.followStroke = followStroke('dry');
   drySettings.tipAngle = tipSettings.sumiTipAngle ?? 0;
   drySettings.useHeightmap = !!tipSettings.sumiUseHeightmap;
   drySettings.heightSource = tipSettings.sumiHeightSource || 'surface';

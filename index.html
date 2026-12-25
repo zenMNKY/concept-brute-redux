@@ -706,7 +706,8 @@
                 <button id="btn-tip-capture" class="mini-btn" title="Drag Marquee to Snap Brush Tip (Hold Shift: Non-Uniform)">SNAP</button>
                 <div id="tip-editor-controls">
                    <button id="btn-tip-eraser" class="mini-btn" title="Tip Eraser">E</button>
-                   <button id="btn-tip-reset" class="mini-btn" title="Reset Tip">R</button>
+                   <button id="btn-tip-save" class="mini-btn" title="Save brush settings">S</button>
+                   <button id="btn-tip-reset" class="mini-btn" title="Reset brush">R</button>
                    <button id="btn-tip-import" class="mini-btn" title="Import Image as Brush Tip">I</button>
                 </div>
                 <input type="file" id="tip-file-import" class="hidden" accept="image/*">
@@ -1222,6 +1223,12 @@
                      <label style="display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 900; cursor: pointer;">HIDE ROTATE CANVAS WIDGET <input type="checkbox" id="chk-hide-rotate-widget"></label>
                   </div>
                   <div class="settings-group">
+                     <label style="display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 900; cursor: pointer;">USE TILT (BRUSH ANGLE) <input type="checkbox" id="chk-use-tilt"></label>
+                  </div>
+                  <div class="settings-group">
+                     <label style="display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 900; cursor: pointer;">AUTO-CLOSE TOOLBAR WINDOWS <input type="checkbox" id="chk-auto-close-panels"></label>
+                  </div>
+                  <div class="settings-group">
                      <label class="settings-label">CANVAS BACKGROUND</label>
                      <input type="color" id="settings-bg-color" value="#ffffff" class="settings-input-color">
                   </div>
@@ -1567,6 +1574,13 @@
                         <span id="pressure-size-val" style="font-size: 9px; font-weight: 900;">1.0</span>
                      </div>
                      <input type="range" id="settings-pressure-size-influence" min="0" max="2" step="0.1" value="1.0" class="brutal-range" style="width: 100%;">
+                  </div>
+                  <div class="settings-group" id="group-pressure-flow">
+                     <div style="display: flex; justify-content: space-between;">
+                        <label class="settings-label">AFFECTED FLOW</label>
+                        <span id="pressure-flow-val" style="font-size: 9px; font-weight: 900;">0.0</span>
+                     </div>
+                     <input type="range" id="settings-pressure-flow-influence" min="0" max="2" step="0.1" value="0" class="brutal-range" style="width: 100%;">
                   </div>
                   <div class="settings-group" id="group-brush-spacing">
                      <div style="display: flex; justify-content: space-between; align-items: center;">

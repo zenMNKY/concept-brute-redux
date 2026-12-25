@@ -1,3 +1,4 @@
+import { followStroke } from '../orientation.js';
 import { hexToRgb, rgbToHsl, hslToRgb, mixRgb255Ryb } from '../colorUtils.js';
 import { GpuOilSolver } from './oilPaintGpu.js';
 import { doesBoxIntersectSelection, hasActivePaintMask } from './selection.js';
@@ -71,7 +72,7 @@ export function syncOilSettingsFromTip(tipSettings) {
   oilSettings.hairContrast = tipSettings.oilHairContrast ?? (isSponge ? 55 : 48);
   oilSettings.tipHardness = tipSettings.oilTipHardness ?? (isSponge ? 55 : 75);
   oilSettings.tipAngle = tipSettings.oilTipAngle ?? 0;
-  oilSettings.followStroke = !!tipSettings.oilFollowStroke;
+  oilSettings.followStroke = followStroke('oil');
   oilSettings.stackHeight = tipSettings.oilStackHeight !== undefined ? !!tipSettings.oilStackHeight : true;
   oilSettings.shading = tipSettings.fluidShading !== undefined ? !!tipSettings.fluidShading : true;
   oilSettings.heightShield = tipSettings.fluidHeightShield ?? 65;

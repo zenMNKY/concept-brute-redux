@@ -1,3 +1,7 @@
+import { airSettings } from './tools/airPaint.js';
+import { fluidSettings } from './tools/fluidPaint.js';
+import { getAutoClose, setAutoClose } from './panelBehaviour.js';
+import { useTilt, setUseTilt, followStroke, FOLLOW_CHECKBOXES } from './orientation.js';
 import { getStabilizer, setStabilizer } from './stabilizer.js';
 import { TOOLS, LAYERS_COUNT } from './constants.js';
 import { syncFluidSettingsFromTip } from './tools/fluidPaint.js';
@@ -1842,6 +1846,30 @@ export function setupUI(app) {
             try { localStorage.setItem('brute_hide_rotate_widget', hideRing.checked ? '1' : '0'); } catch (_) {}
             if (hideRing.checked) app._hideCenterRing();
         };
+    }
+
+    const pressureFlow = document.getElementById('settings-pressure-flow-influence');
+    if (pressureFlow) pressureFlow.oninput = () => {
+        const val = parseFloat(pressureFlow.value);
+        document.getElementById('pressure-flow-val').innerText = val.toFixed(1);
+        app.updateActiveSetting('pressureFlowInfluence', val);
+    };
+    const autoClose = document.getElementById('chk-auto-close-panels');
+    if (autoClose) {
+        autoClose.checked = getAutoClose();
+        autoClose.onchange = () => setAutoClose(autoClose.checked);
+    }
+    const tiltBox = document.getElementById('chk-use-tilt');
+    if (tiltBox) {
+        const tools = { oil: oilSettings, fluid: fluidSettings, air: airSettings, sumi: sumiSettings, dry: drySettings };
+        const applyTilt = () => Object.entries(tools).forEach(([name, settings]) => {
+            settings.followStroke = followStroke(name);
+            const box = document.getElementById(FOLLOW_CHECKBOXES[name]);
+            if (box) { box.checked = settings.followStroke; box.disabled = useTilt(); }
+        });
+        tiltBox.checked = useTilt();
+        applyTilt();
+        tiltBox.onchange = () => { setUseTilt(tiltBox.checked); applyTilt(); };
     }
 
     const stabSlider = document.getElementById('brush-stabilizer');

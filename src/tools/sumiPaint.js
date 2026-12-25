@@ -1,3 +1,4 @@
+import { followStroke } from '../orientation.js';
 import { hexToRgb } from '../colorUtils.js';
 import { TOOLS } from '../constants.js';
 import { GpuSumiSolver } from './sumiPaintGpu.js';
@@ -192,7 +193,7 @@ export function syncSumiSettingsFromTip(tipSettings) {
   sumiSettings.splitEnabled = tipSettings.sumiSplitEnabled !== undefined ? !!tipSettings.sumiSplitEnabled : true;
   sumiSettings.tiltEnabled = tipSettings.sumiTilt !== undefined ? !!tipSettings.sumiTilt : true;
   sumiSettings.autoReDip = tipSettings.sumiAutoReDip !== undefined ? !!tipSettings.sumiAutoReDip : true;
-  sumiSettings.followStroke = !!tipSettings.sumiFollowStroke;
+  sumiSettings.followStroke = followStroke('sumi');
   sumiSettings.tipAngle = tipSettings.sumiTipAngle ?? 0;
   sumiSettings.pressureFlow = tipSettings.sumiPressureFlow ?? 35;
   sumiSettings.pressureGate = tipSettings.sumiPressureGate ?? 20;

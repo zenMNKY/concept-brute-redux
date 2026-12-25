@@ -128,6 +128,9 @@ export function rememberSavedSettings(brush) {
 }
 
 // Auto Bezier: monotone cubic through the control points (no overshoot).
+// Not a libmypaint setting: applied by the app, pressure only.
+const FLOW_CURVE = { key: 'flow', label: 'FLOW', min: 0, max: 1, def: 0 };
+
 export function evalCurve(nodes, x, smooth = true) {
   const n = nodes.length;
   if (x <= nodes[0][0]) return nodes[0][1];
@@ -530,6 +533,7 @@ export class MyPaintSettingsUi {
   _curveSettingField() {
     const sel = document.getElementById('mypaint-curve-setting');
     const key = sel ? sel.value : '';
+    if (key === 'flow') return FLOW_CURVE;
     return SETTING_FIELDS.find((f) => f.key === key) || SETTING_FIELDS[0] || null;
   }
 
@@ -580,7 +584,7 @@ export class MyPaintSettingsUi {
     const canvas = document.getElementById('mypaint-curve-canvas');
     if (!settingSel || !inputSel || !canvas) return;
     if (!settingSel.options.length) {
-      SETTING_FIELDS.forEach((f) => {
+      [FLOW_CURVE, ...SETTING_FIELDS].forEach((f) => {
         const opt = document.createElement('option');
         opt.value = f.key;
         opt.textContent = f.label;
@@ -687,7 +691,7 @@ export class MyPaintSettingsUi {
     const prev = inputSel.value;
     const curves = (brush && field && brush.settings[field.key]?.curves) || {};
     const common = ['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction', 'tilt_declination', 'custom'];
-    const names = Array.from(new Set([...common, ...Object.keys(curves)]));
+    const names = field?.key === 'flow' ? ['pressure'] : Array.from(new Set([...common, ...Object.keys(curves)]));
     inputSel.innerHTML = '';
     names.forEach((n) => {
       const o = document.createElement('option');

@@ -1,3 +1,4 @@
+import { followStroke } from '../orientation.js';
 import { hexToRgb } from '../colorUtils.js';
 import { GpuWatercolorSolver } from './airWatercolorGpu.js';
 import { FollowStrokeAngleTracker } from './followAngle.js';
@@ -40,7 +41,7 @@ export function syncAirSettingsFromTip(tipSettings) {
   airSettings.gravityDrip = tipSettings.airGravityDrip ?? 0;
   airSettings.waterTension = tipSettings.airWaterTension ?? 55;
   airSettings.tipPour = tipSettings.airTipPour ?? 100;
-  airSettings.followStroke = !!tipSettings.airFollowStroke;
+  airSettings.followStroke = followStroke('air');
   airSettings.tipAngle = tipSettings.airTipAngle ?? 0;
   airSettings.tipHardness = tipSettings.airTipHardness ?? 55;
   airSettings.pressureFlow = tipSettings.airPressureFlow ?? 35;
@@ -145,7 +146,7 @@ function syncAirSettingsFromEngine(engine) {
   if (b.airGravityDrip !== undefined) airSettings.gravityDrip = b.airGravityDrip;
   if (b.airWaterTension !== undefined) airSettings.waterTension = b.airWaterTension;
   if (b.airTipPour !== undefined) airSettings.tipPour = b.airTipPour;
-  if (b.airFollowStroke !== undefined) airSettings.followStroke = !!b.airFollowStroke;
+  airSettings.followStroke = followStroke('air');
   if (b.airTipAngle !== undefined) airSettings.tipAngle = b.airTipAngle;
   if (b.airTipHardness !== undefined) airSettings.tipHardness = b.airTipHardness;
   if (b.airPressureFlow !== undefined) airSettings.pressureFlow = b.airPressureFlow;

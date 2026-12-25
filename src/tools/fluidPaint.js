@@ -1,3 +1,4 @@
+import { followStroke } from '../orientation.js';
 import { TOOLS } from '../constants.js';
 import { hexToRgb, rgbToHsl, hslToRgb, mixRgb255Ryb } from '../colorUtils.js';
 import { srgb01ToLatent, latentToSrgb01 } from '../mixbox.js';
@@ -59,7 +60,7 @@ export function syncFluidSettingsFromTip(tipSettings) {
   fluidSettings.fluidity = tipSettings.fluidity ?? 80;
   fluidSettings.bristles = tipSettings.bristles ?? 10;
   fluidSettings.shading = tipSettings.fluidShading !== undefined ? !!tipSettings.fluidShading : true;
-  fluidSettings.followStroke = !!tipSettings.fluidFollowStroke;
+  fluidSettings.followStroke = followStroke('fluid');
   fluidSettings.tipAngle = tipSettings.fluidTipAngle ?? 0;
   fluidSettings.bristleContrast = tipSettings.fluidBristleContrast ?? 65;
   fluidSettings.bleed = tipSettings.fluidBleed ?? 50;

@@ -11,7 +11,8 @@ const TIP_SETTING_KEYS = [
   'airPressureFlow', 'airUseHeightmap', 'airHeightSource',
   'speedHeight', 'speedWater', 'fluidHeightShield',
   'sumiUseHeightmap', 'sumiHeightSource', 'sumiMaxWater', 'sumiPressureGate',
-  'sumiQuality', 'sumiPauseWhilePainting', 'presetOverrides'
+  'sumiQuality', 'sumiPauseWhilePainting', 'presetOverrides',
+  'tipAngle', 'tipRound', 'pressureFlowInfluence', '_saved'
 ];
 
 const TIP_MAX_HISTORY = 40;
@@ -151,6 +152,8 @@ export class TipManager {
     this.onTipImported = options?.onTipImported || null;
     this.onMyPaintBrushSelected = options?.onMyPaintBrushSelected || null;
     this.onStatus = options?.onStatus || null;
+    this.getToolValues = options?.getToolValues || null;
+    this.applyToolValues = options?.applyToolValues || null;
     this.myPaintStore = new MyPaintBrushStore();
     this._mpCollapsedGroups = new Set();
     this._mpGroupOrder = [];
@@ -285,6 +288,10 @@ export class TipManager {
     t.pressureEnabled = saved.pressureEnabled ?? true;
     t.pressureOpacityInfluence = saved.pressureOpacityInfluence ?? 1.0;
     t.pressureSizeInfluence = saved.pressureSizeInfluence ?? 1.0;
+    t.pressureFlowInfluence = saved.pressureFlowInfluence ?? 0;
+    t.tipAngle = saved.tipAngle ?? 0;
+    t.tipRound = saved.tipRound ?? 1;
+    t._saved = saved._saved;
     t.jitterSize = saved.jitterSize ?? 0;
     t.jitterAngle = saved.jitterAngle ?? 0;
     t.jitterPos = saved.jitterPos ?? 0;
@@ -724,75 +731,57 @@ export class TipManager {
     window.addEventListener('pointercancel', onUp);
   }
 
-  // Tap selects; long press (or right click) opens SAVE / RESET.
-  _bindMyPaintThumb(slot, idx) {
-    let timer = 0, x = 0, y = 0, held = false;
-    const cancel = () => { clearTimeout(timer); timer = 0; };
-    slot.addEventListener('pointerdown', (e) => {
-      held = false;
-      if (e.button !== 0) return;
-      x = e.clientX; y = e.clientY;
-      cancel();
-      timer = setTimeout(() => { held = true; this._openMyPaintThumbMenu(idx, x, y); }, 500);
-    });
-    slot.addEventListener('pointermove', (e) => {
-      if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel();
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => slot.addEventListener(t, cancel));
-    slot.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      cancel();
-      this._openMyPaintThumbMenu(idx, e.clientX, e.clientY);
-    });
-    slot.onclick = () => {
-      if (held) { held = false; return; }
-      this.selectMyPaintBrush(idx);
-    };
-  }
-
-  _openMyPaintThumbMenu(idx, x, y) {
-    const brush = this.myPaintStore.brushes[idx];
-    if (!brush) return;
-    this._closeMyPaintThumbMenu?.();
-    const menu = document.createElement('div');
-    menu.className = 'project-context-menu';
-    const title = document.createElement('div');
-    title.className = 'project-ctx-title';
-    title.textContent = brush.name;
-    menu.appendChild(title);
-    const outside = (e) => { if (!menu.contains(e.target)) close(); };
-    const close = () => {
-      window.removeEventListener('pointerdown', outside, true);
-      menu.remove();
-    };
-    const add = (label, run) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'project-ctx-btn';
-      b.textContent = label;
-      b.onclick = () => { close(); run(); };
-      menu.appendChild(b);
-    };
-    add('SAVE SETTINGS', () => {
+  // S button: remember the current settings as this brush's reset point.
+  saveActiveBrush() {
+    if (this.activeBrushKind === 'mypaint') {
+      const brush = this.getActiveMyPaintBrush();
+      if (!brush) return;
       brush.saved = JSON.parse(JSON.stringify(brush.settings));
       if (brush._live) brush.toolbar = { ...brush._live };
       this.myPaintStore.save();
       this.onStatus?.(`SAVED: ${brush.name}`);
-    });
-    add('RESET BRUSH', () => {
-      if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
-      delete brush._stamp;
-      delete brush._live; // toolbar sliders go back to the saved values
-      this.selectMyPaintBrush(idx);
-      this._renderMyPaintPalette(true);
-      this.onStatus?.(`RESET: ${brush.name}`);
-    });
-    document.body.appendChild(menu);
-    const r = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 8))}px`;
-    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 8))}px`;
-    window.addEventListener('pointerdown', outside, true);
-    this._closeMyPaintThumbMenu = close;
+      return;
+    }
+    const tip = this.getActiveTip();
+    if (!tip?.canvas) return;
+    const settings = this._extractTipSettings(tip);
+    delete settings._saved;
+    tip._saved = { png: tip.canvas.toDataURL('image/png'), settings, tool: this.getToolValues?.() || null };
+    tip._settingsDirty = true;
+    this._scheduleSaveToStorage();
+    this.onStatus?.('BRUSH SAVED');
+  }
+
+  async _restoreSavedTip() {
+    const tip = this.getActiveTip();
+    const saved = tip?._saved;
+    if (!saved) return false;
+    const img = new Image();
+    img.src = saved.png;
+    try { await img.decode(); } catch (_) { return false; }
+    this._pushTipHistorySnapshot(tip, tip.canvas || this.editorCanvas);
+    this._applyDefaultAdvancedSettings(tip, { ...saved.settings, _saved: saved });
+    tip._settingsDirty = true;
+    this.editorCtx.save();
+    this.editorCtx.globalCompositeOperation = 'source-over';
+    this.editorCtx.clearRect(0, 0, 128, 128);
+    this.editorCtx.drawImage(img, 0, 0, 128, 128);
+    this.editorCtx.restore();
+    this._updateFromEditor();
+    if (saved.tool) this.applyToolValues?.(saved.tool);
+    this.onStatus?.('BRUSH RESET');
+    return true;
+  }
+
+  resetMyPaintBrush() {
+    const brush = this.getActiveMyPaintBrush();
+    if (!brush) return;
+    if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
+    delete brush._stamp;
+    delete brush._live;
+    this.selectMyPaintBrush(this.activeMyPaintIndex);
+    this._renderMyPaintPalette(true);
+    this.onStatus?.(`RESET: ${brush.name}`);
   }
 
   _renderMyPaintPalette(forceRedraw = false) {
@@ -905,7 +894,7 @@ export class TipManager {
           slot._drawnCanvas = brush._stamp;
           slot.appendChild(thumb);
         }
-        this._bindMyPaintThumb(slot, idx);
+        slot.onclick = () => this.selectMyPaintBrush(idx);
         innerGrid.appendChild(slot);
       });
       menu.appendChild(innerGrid);
@@ -1307,8 +1296,14 @@ export class TipManager {
       };
     }
 
-    document.getElementById('btn-tip-reset').onclick = () => {
+    document.getElementById('btn-tip-save').onclick = () => this.saveActiveBrush();
+
+    document.getElementById('btn-tip-reset').onclick = async () => {
+      if (this.activeBrushKind === 'mypaint') { this.resetMyPaintBrush(); return; }
       if (this.activeBankIndex < 0) return;
+      if (await this._restoreSavedTip()) return;
+      const shaped = this.getActiveTip();
+      if (shaped) { shaped.tipAngle = 0; shaped.tipRound = 1; shaped._settingsDirty = true; }
       const target = this.getActiveTip();
       if (target) {
         this._pushTipHistorySnapshot(target, target.canvas || this.editorCanvas);

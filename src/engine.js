@@ -1,3 +1,4 @@
+import { installTipShape } from './tipShape.js';
 import { installAuxDrag } from './engine/auxDrag.js';
 import { CHUNK_SIZE as DEFAULT_CHUNK_SIZE, LAYERS_COUNT, TOOLS } from './constants.js';
 import * as liquify from './tools/liquify.js';
@@ -138,6 +139,7 @@ export class Engine {
       jitterHue: 0,
       type: TOOLS.BRUSH 
     };
+    installTipShape(this);
     this._reliefCacheGenId = 0;
 
     this.strokePoints = [];

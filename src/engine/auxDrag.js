@@ -16,6 +16,7 @@ export function installAuxDrag(engine) {
   // Called by the Android shell: the WebView drops this button while hovering.
   window.__bruteNativeButtons = (down) => {
     nativeMiddle = down ? 4 : 0;
+    if (down) window.__brutePenMiddle?.(); // shade a window under the pen
     if (!down && drag && drag.mode === 'pan') finish();
   };
 

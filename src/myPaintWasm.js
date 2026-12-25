@@ -1,3 +1,4 @@
+import { evalCurve } from './myPaintBrushes.js';
 import { backupChunkRect } from './engine/backupPool.js';
 import { logEvent } from './appLogger.js';
 
@@ -22,9 +23,12 @@ let currentBrush = null;
 let currentColor = '#000000';
 let digitalMix = false;
 
-export function setMyPaintMixMode(digital) {
-  if (digitalMix === !!digital) return;
+let tiltAngle = false;
+
+export function setMyPaintMixMode(digital, tilt = false) {
+  if (digitalMix === !!digital && tiltAngle === !!tilt) return;
   digitalMix = !!digital;
+  tiltAngle = !!tilt;
   if (currentBrush) syncMyPaintBrushHandle(currentBrush, currentColor);
 }
 
@@ -115,6 +119,16 @@ export function brushToLibMyPaintJson(brush) {
   // Colour settings "DIGITAL RGB" turns spectral mixing off; "PHYSICAL"
   // leaves the brush's own paint_mode (MyPaint default: 1.0) in charge.
   if (digitalMix) settings.paint_mode = { base_value: 0, inputs: {} };
+  // Dab angle follows the stroke (or pen tilt) unless the brush drives it itself.
+  const angle = settings.elliptical_dab_angle || { base_value: 90, inputs: {} };
+  if (!Object.keys(angle.inputs || {}).length) {
+    settings.elliptical_dab_angle = {
+      base_value: angle.base_value,
+      inputs: tiltAngle
+        ? { tilt_ascension: [[-180, -180], [180, 180]] }
+        : { direction: [[0, 0], [180, 180]] }
+    };
+  }
   return JSON.stringify({ version: 3, settings });
 }
 
@@ -215,10 +229,10 @@ const DAB_FLOATS = 13; // must match BRUTE_DAB_FLOATS in mypaint_glue.c
 
 // Feed one pointer sample; returns copied dab floats:
 // [x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint,flags] * n (linear sRGB colours)
-export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom) {
+export function strokeMyPaintDabs(x, y, pressure, dt, viewzoom, xtilt = 0, ytilt = 0) {
   if (!api || !currentHandle) return null;
   try {
-    const count = api.strokeTo(currentHandle, x, y, pressure, 0, 0, dt, viewzoom);
+    const count = api.strokeTo(currentHandle, x, y, pressure, xtilt, ytilt, dt, viewzoom);
     if (!count) return new Float32Array(0);
     const ptr = api.dabsPtr();
     return wasmModule.HEAPF32.slice(ptr / 4, ptr / 4 + count * DAB_FLOATS);
@@ -600,8 +614,15 @@ export function paintMyPaintStroke(engine, from, to, o) {
     const k = i / steps;
     const dabs = strokeMyPaintDabs(
       from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k,
-      o.fromPressure + (o.pressure - o.fromPressure) * k, o.dt / steps, o.zoom);
-    if (dabs && dabs.length) drawMyPaintDabs(engine, dabs, o);
+      o.fromPressure + (o.pressure - o.fromPressure) * k, o.dt / steps, o.zoom,
+      (o.tilt?.x || 0) / 90, (o.tilt?.y || 0) / 90);
+    // FLOW pressure curve: an offset from full flow (0 = unchanged).
+    let strength = o.strength ?? 1;
+    if (o.flowCurve?.length > 1) {
+      const p = o.fromPressure + (o.pressure - o.fromPressure) * k;
+      strength *= Math.max(0, Math.min(1, 1 + evalCurve(o.flowCurve, p, true)));
+    }
+    if (dabs && dabs.length) drawMyPaintDabs(engine, dabs, { ...o, strength });
   }
 }
 

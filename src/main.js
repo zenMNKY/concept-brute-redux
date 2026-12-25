@@ -1,3 +1,7 @@
+import { setTipShape } from './tipShape.js';
+import { installTipWidget } from './tipWidget.js';
+import { installPanelBehaviour } from './panelBehaviour.js';
+import { useTilt, penTilt } from './orientation.js';
 import { myPaintEngineParams } from './myPaintBrushes.js';
 import { Engine } from './engine.js';
 import { SketchStorage } from './storage.js';
@@ -186,7 +190,10 @@ class App {
             
             if (tool === TOOLS.BRUSH || tool === TOOLS.ERASER || tool === TOOLS.SMUDGE || tool === TOOLS.WIREFRAME || tool === TOOLS.FLUID || tool === TOOLS.AIR || tool === TOOLS.SUMI || tool === TOOLS.DRY) {
                 if (tip && !tip._tipVersion) tip._tipVersion = 1;
+                const active = this.tipManager?.getActiveTip?.();
+                setTipShape(this.engine, active?.tipAngle, active?.tipRound);
                 this.engine.brush.tip = tip;
+                this.tipWidget?.sync();
             }
             
             const tipSettings = this.getCurrentTipSettings();
@@ -236,6 +243,7 @@ class App {
                 const defOpacInfTip = (tool === TOOLS.SMUDGE || tool === TOOLS.WIREFRAME || tool === TOOLS.SUMI || (tool === TOOLS.FLUID && activeFluidModeTip === 'fluid')) ? 0.0 : 1.0;
                 this.engine.brush.pressureOpacityInfluence = tipSettings.pressureOpacityInfluence ?? currentSettings.pressureOpacityInfluence ?? defOpacInfTip;
                 this.engine.brush.pressureSizeInfluence = tipSettings.pressureSizeInfluence ?? currentSettings.pressureSizeInfluence ?? 1.0;
+                this.engine.brush.pressureFlowInfluence = tipSettings.pressureFlowInfluence ?? currentSettings.pressureFlowInfluence ?? 0;
                 this.engine.brush.jitterSize = (tipSettings.jitterSize ?? currentSettings.jitterSize ?? 0) / 100;
                 this.engine.brush.jitterAngle = ((tipSettings.jitterAngle ?? currentSettings.jitterAngle ?? 0) * Math.PI) / 180;
                 this.engine.brush.jitterPos = (tipSettings.jitterPos ?? currentSettings.jitterPos ?? 0) / 100;
@@ -433,6 +441,11 @@ class App {
             this._status?.(`BRUSH DELETED #${idx + 1}`);
         },
         onStatus: (text) => this._status?.(text),
+        getToolValues: () => ({ size: this.engine.brush.size, opacity: this.engine.brush.opacity, flow: this.engine.brush.flow }),
+        applyToolValues: (v) => {
+            ['size', 'opacity', 'flow'].forEach((k) => { if (Number.isFinite(v[k])) this.updateActiveSetting(k, v[k]); });
+            this._putToolbar(v);
+        },
         onMyPaintBrushSelected: (brush, stamp, params, opts = {}) => {
             if (!this.engine || !brush || !stamp) return;
             // Lazily load the real libmypaint engine when available (no-op
@@ -464,7 +477,9 @@ class App {
                 this.myPaintSettings?.syncUI?.();
             }).catch(() => {});
             if (!stamp._tipVersion) stamp._tipVersion = 1;
+            setTipShape(this.engine, 0, 1); // libmypaint shapes its own dabs
             this.engine.brush.tip = stamp;
+            this.tipWidget?.sync();
             if (params) {
                 this._syncMybToolbar(brush);
                 this.engine.brush.spacing = params.spacing;
@@ -746,7 +761,7 @@ class App {
             'size', 'opacity', 'flow', 'speedSize', 'speedOpacity', 'speedValue',
             'speedHue', 'speedHeight', 'speedWater', 'speedMax', 'spacing',
             'pressureEnabled', 'pressureInfluence', 'pressureOpacityInfluence',
-            'pressureSizeInfluence', 'jitterSize', 'jitterAngle', 'jitterPos', 'jitterHue',
+            'pressureSizeInfluence', 'pressureFlowInfluence', 'jitterSize', 'jitterAngle', 'jitterPos', 'jitterHue',
             'brushSharpen'
         ];
         const copyCommon = (src, dst) => {
@@ -966,7 +981,7 @@ class App {
         dryRoot.drySubtools = this._createDefaultDrySubtools();
         const sharedKeys = [
             'speedSize', 'speedOpacity', 'speedValue', 'speedHue', 'speedGrip', 'speedMax',
-            'pressureEnabled', 'pressureInfluence', 'pressureSizeInfluence',
+            'pressureEnabled', 'pressureInfluence', 'pressureSizeInfluence', 'pressureFlowInfluence',
             'sumiFollowStroke', 'sumiTipAngle', 'sumiUseHeightmap', 'sumiHeightSource',
             'dryAutoSharpen', 'activeBankIndex', 'activeGeneratedIndex'
         ];
@@ -2831,6 +2846,8 @@ class App {
       } catch (_) {}
     })();
     setupUI(this);
+    this.tipWidget = installTipWidget(this);
+    installPanelBehaviour();
     initFluidPaint(this);
     initAirPaint(this);
     initSumiPaint(this);
@@ -5075,6 +5092,7 @@ class App {
     const isOilFluid = isFluid && activeFluidMode !== 'fluid';
     const hasAdv = isBrush || isSmudge || isWire || isEraser || isFluid || isAir || isSumiOrDry;
 
+    setDisp('group-pressure-flow', (isBrush || isSmudge || isEraser) ? 'block' : 'none');
     setDisp('height-control', isBrush ? 'block' : 'none');
     setDisp('oiliness-control', isBrush ? 'block' : 'none');
     setDisp('smudge-alpha-control', isSmudge ? 'block' : 'none');
@@ -5267,6 +5285,8 @@ class App {
         const defOpInf = (isSmudge || isWire || isSumi || (isFluid && activeFluidMode === 'fluid')) ? 0.0 : 1.0;
         setValSlider('settings-pressure-opacity-influence', 'pressure-opacity-val', getVal('pressureOpacityInfluence', defOpInf), (v) => v.toFixed(1));
         setValSlider('settings-pressure-size-influence', 'pressure-size-val', getVal('pressureSizeInfluence', 1.0), (v) => v.toFixed(1));
+        setValSlider('settings-pressure-flow-influence', 'pressure-flow-val', getVal('pressureFlowInfluence', 0), (v) => v.toFixed(1));
+        this.engine.brush.pressureFlowInfluence = getVal('pressureFlowInfluence', 0);
         setValSlider('adv-speed-max', 'adv-speed-max-val', getVal('speedMax', 5.0), (v) => v.toFixed(1));
     }
 
@@ -6039,6 +6059,10 @@ class App {
     if (!brush || !this.engine) return;
     const v = this._mybValues(brush);
     Object.assign(this.engine.brush, { size: v.size, opacity: v.opacity, flow: v.flow });
+    this._putToolbar(v);
+  }
+
+  _putToolbar(v) {
     const put = (id, value) => { const n = document.getElementById(id); if (n) n.value = value; };
     const text = (id, value) => { const n = document.getElementById(id); if (n) n.innerText = value; };
     put('brush-size', this._mapSizeToSlider(v.size));
@@ -6574,8 +6598,8 @@ class App {
     try {
       const brush = tm.getActiveMyPaintBrush?.();
       if (!brush || brush.id !== st.brushId) return false;
-      // Colour settings DIGITAL / PHYSICAL, applied between strokes.
-      if (!st.started) setMyPaintMixMode(engine.physicalColorMix === false);
+      // Colour settings DIGITAL / PHYSICAL and Use Tilt apply between strokes.
+      if (!st.started) setMyPaintMixMode(engine.physicalColorMix === false, useTilt());
       // Native brush colour always follows the app colour picker.
       setMyPaintColor(engine.brush.color);
       st.colorHex = engine.brush.color;
@@ -6597,6 +6621,8 @@ class App {
         dt,
         zoom: viewzoom,
         size: toolbar.size,
+        tilt: penTilt,
+        flowCurve: myb?.settings?.flow?.nodes?.pressure || myb?.settings?.flow?.curves?.pressure,
         strength: Math.max(0, Math.min(1, toolbar.opacity * toolbar.flow)),
         pressure,
         fromPressure: start || !Number.isFinite(st.lastPressure) ? pressure : st.lastPressure,

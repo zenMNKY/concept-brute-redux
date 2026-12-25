@@ -1,3 +1,4 @@
+import { stampAngle } from '../orientation.js';
 import { beginStabilizer, stabilizePoint, finishStabilizer } from '../stabilizer.js';
 import { TOOLS } from '../constants.js';
 import { paintWireframeIncrementally, startWireframeStroke, paintWireframeMove, endWireframeStroke, cancelWireframeStroke } from '../tools/wireframe.js';
@@ -145,6 +146,8 @@ export function _startStroke(e) {
   // Before the lazy-mouse branch: lazy strokes need the reset too.
   try { this.app?.beginMyPaintStrokeSegment?.(this); } catch (_) {}
   beginStabilizer(this, e);
+  this._dir = null;
+  this._penPressure = (e?.pointerType === 'pen' && e.pressure > 0) ? e.pressure : 1;
   if (!e?._fromLazyMouse) {
   this.lastMousePos = { x: e.clientX, y: e.clientY };
 
@@ -1247,6 +1250,7 @@ export function _moveStroke(e) {
       color = this._shiftColor(color, hShift, lShift); 
   }
 
+  this._penPressure = e.pointerType === 'pen' ? (this.lastPressure || 1) : 1;
   const tipScript = this.app?.tipScriptEngine;
   if (tipScript && tipScript.isActive()) {
       const moveDtMs = Math.max(1, currentTime - (this.lastTime || currentTime));
@@ -2317,7 +2321,7 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
   const dist = Math.sqrt(dx * dx + dy * dy);
   const tipScript = this.app?.tipScriptEngine;
   const tsActive = Boolean(tipScript && tipScript.isActive());
-  const baseFlow = (this.brush.flow !== undefined) ? this.brush.flow : 0.5;
+  const baseFlow = ((this.brush.flow !== undefined) ? this.brush.flow : 0.5) * pressureFlow(this);
   const flow = tsActive ? Math.max(0.01, Math.min(1.0, baseFlow * tipScript.runtime.flowMult)) : baseFlow;
   
   const tip = this.brush.tip;
@@ -2343,6 +2347,8 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
       currentSpacing = (dist - p) / maxSegStamps;
   }
 
+  const classic = this.brush.type === TOOLS.BRUSH || isEraser || isSmudge;
+  const heading = classic ? stampAngle(this, dx, dy) : (this.rotation || 0);
   const stamps = [];
   const jPos = this.brush.jitterPos || 0;
   const jSize = this.brush.jitterSize || 0;
@@ -2396,9 +2402,9 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
 
       // Angle Jitter
       if (jAngle > 0) {
-          stamp.angle = (this.rotation || 0) + (Math.random() - 0.5) * jAngle * 2;
+          stamp.angle = heading + (Math.random() - 0.5) * jAngle * 2;
       } else {
-          stamp.angle = this.rotation || 0;
+          stamp.angle = heading;
       }
 
       // Hue Jitter
@@ -2535,7 +2541,7 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
 
   if (isSmudge) {
       const brushOpac = (this.brush.opacity !== undefined) ? this.brush.opacity : 1.0;
-      const brushFlow = (this.brush.flow !== undefined) ? this.brush.flow : 1.0;
+      const brushFlow = ((this.brush.flow !== undefined) ? this.brush.flow : 1.0) * pressureFlow(this);
       paintSmudgeOnChunks(this, stamps, affectedChunks, brushFlow, opacity * brushOpac, tip);
       return;
   }
@@ -2977,4 +2983,12 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
           }
       }
   });
+}
+
+// AFFECTED FLOW: how strongly pen pressure scales flow (0 = not at all).
+function pressureFlow(engine) {
+  const inf = engine.brush.pressureFlowInfluence || 0;
+  if (!inf || !engine.brush.pressureEnabled) return 1;
+  const p = Math.max(0.01, Math.min(1, engine._penPressure ?? 1));
+  return Math.max(0.02, inf <= 1 ? (1 - inf) + p * inf : Math.pow(p, inf));
 }
