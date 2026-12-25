@@ -1,3 +1,4 @@
+import { myPaintEngineParams } from './myPaintBrushes.js';
 import { Engine } from './engine.js';
 import { SketchStorage } from './storage.js';
 import { TOOLS, LAYERS_COUNT, SECTOR_SIZE } from './constants.js';
@@ -465,9 +466,7 @@ class App {
             if (!stamp._tipVersion) stamp._tipVersion = 1;
             this.engine.brush.tip = stamp;
             if (params) {
-                this.engine.brush.size = params.size;
-                this.engine.brush.opacity = params.opacity;
-                this.engine.brush.flow = params.flow;
+                this._syncMybToolbar(brush);
                 this.engine.brush.spacing = params.spacing;
                 this.engine.brush.jitterSize = params.jitterSize;
                 this.engine.brush.jitterAngle = 0;
@@ -3862,6 +3861,7 @@ class App {
 
   _onPanZoomStart() {
     if (this._ringRotateActive) return;
+    try { if (localStorage.getItem('brute_hide_rotate_widget') === '1') return; } catch (_) {}
     this._ensureCenterRing().classList.add('show');
     this._scheduleRingHide(5000);
   }
@@ -4488,7 +4488,7 @@ class App {
     
     const settings = (this.activeTool === TOOLS.FLUID) ? this._getFluidSubtoolConfig() : this.brushSettings[this.activeTool];
     const tipSettings = this.getCurrentTipSettings() || settings;
-    const currentSize = tipSettings.size;
+    const currentSize = this._activeMyb() ? this.engine.brush.size : tipSettings.size;
     
     // Low amount precision bias (shortcut keys)
     let effectiveDelta = delta;
@@ -4521,7 +4521,7 @@ class App {
     
     const settings = (this.activeTool === TOOLS.FLUID) ? this._getFluidSubtoolConfig() : this.brushSettings[this.activeTool];
     const tipSettings = this.getCurrentTipSettings() || settings;
-    const pVal = Math.round(tipSettings.opacity * 100);
+    const pVal = Math.round((this._activeMyb() ? this.engine.brush.opacity : tipSettings.opacity) * 100);
     
     // Low amount precision bias: if current value < 20, reduce delta effect
     let effectiveDelta = delta;
@@ -5167,6 +5167,9 @@ class App {
     if (!isSumiOrDry) {
         setValSlider('brush-flow', 'flow-val', tipSettings.flow * 100, (v) => `${Math.round(v)}%`);
     }
+
+    const mybActive = this._activeMyb();
+    if (mybActive) this._syncMybToolbar(mybActive);
 
     // Tool-specific primary controls (skip hidden tools completely)
     if (isLiq) {
@@ -6019,8 +6022,44 @@ class App {
     this.setTool(nextTool);
   }
 
+  // The MyPaint brush the top toolbar is currently driving, if any.
+  _activeMyb() {
+    const tm = this.tipManager;
+    if (!tm || tm.activeBrushKind !== 'mypaint') return null;
+    if (this.activeTool !== TOOLS.BRUSH && this.activeTool !== TOOLS.ERASER) return null;
+    return tm.getActiveMyPaintBrush?.() || null;
+  }
+
+  _mybValues(brush) {
+    return brush._live || brush.toolbar ||
+      { size: Math.round(myPaintEngineParams(brush).size), opacity: 1, flow: 1 };
+  }
+
+  _syncMybToolbar(brush) {
+    if (!brush || !this.engine) return;
+    const v = this._mybValues(brush);
+    Object.assign(this.engine.brush, { size: v.size, opacity: v.opacity, flow: v.flow });
+    const put = (id, value) => { const n = document.getElementById(id); if (n) n.value = value; };
+    const text = (id, value) => { const n = document.getElementById(id); if (n) n.innerText = value; };
+    put('brush-size', this._mapSizeToSlider(v.size));
+    put('touch-brush-size', this._mapSizeToSlider(v.size));
+    text('size-val', Math.round(v.size));
+    text('touch-size-val', Math.round(v.size));
+    put('brush-opacity', Math.round(v.opacity * 100));
+    text('opacity-val', `${Math.round(v.opacity * 100)}%`);
+    put('brush-flow', Math.round(v.flow * 100));
+    text('flow-val', `${Math.round(v.flow * 100)}%`);
+  }
+
   updateActiveSetting(key, val, mappedVal = null, skipSave = false) {
     if (!this.activeTool) return;
+    const myb = this._activeMyb();
+    if (myb && (key === 'size' || key === 'opacity' || key === 'flow')) {
+      // Held on the brush until SAVE SETTINGS; regular tips stay untouched.
+      myb._live = { ...this._mybValues(myb), [key]: val };
+      this.engine.brush[key] = val;
+      return;
+    }
 
     const tipSettings = this.getCurrentTipSettings();
     if (this.activeTool === TOOLS.FLUID) {
@@ -6551,10 +6590,14 @@ class App {
       const viewzoom = Math.max(0.01, engine.zoom || 1);
       const start = !st.started;
       st.started = true;
+      const myb = this.tipManager?.getActiveMyPaintBrush?.();
+      const toolbar = myb ? this._mybValues(myb) : engine.brush;
       paintMyPaintStroke(engine, from || to, to, {
         start,
         dt,
         zoom: viewzoom,
+        size: toolbar.size,
+        strength: Math.max(0, Math.min(1, toolbar.opacity * toolbar.flow)),
         pressure,
         fromPressure: start || !Number.isFinite(st.lastPressure) ? pressure : st.lastPressure,
         erase: toolType === TOOLS.ERASER,

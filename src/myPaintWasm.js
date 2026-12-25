@@ -419,7 +419,7 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
   for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];
     const radius = Math.max(0.1, dabs[d + 2]);
-    const opaque = Math.max(0, Math.min(1, dabs[d + 3]));
+    const opaque = Math.max(0, Math.min(1, dabs[d + 3] * (opts.strength ?? 1)));
     if (opaque <= 0.001 || !Number.isFinite(x + y + radius)) continue;
     const hardness = Math.max(0.0001, Math.min(1, dabs[d + 4]));
     const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
@@ -578,6 +578,12 @@ export function sampleMyPaintColor(engine, x, y, radius) {
 // neither the reset flag nor slow tracking can draw from the last stroke.
 // Smudging brushes are fed in short steps so pickup follows the paint.
 export function paintMyPaintStroke(engine, from, to, o) {
+  // Toolbar SIZE is a diameter; leave the brush's own radius when unchanged.
+  let radiusLog = currentBrush?.settings?.radius_logarithmic?.value;
+  if (!Number.isFinite(radiusLog)) radiusLog = 2;
+  const own = Math.max(2, Math.min(400, 2 * Math.exp(radiusLog)));
+  if (o.size > 0 && Math.abs(o.size - own) > 0.6) radiusLog = Math.log(o.size / 2);
+  if (o.start && currentHandle) api.setBase(currentHandle, 'radius_logarithmic', radiusLog);
   if (o.start) {
     resetMyPaintTiles();
     strokeMyPaintDabs(from.x, from.y, 0, 10, o.zoom);
@@ -587,7 +593,7 @@ export function paintMyPaintStroke(engine, from, to, o) {
   const dist = Math.hypot(to.x - from.x, to.y - from.y);
   let steps = 1;
   if (smudges) {
-    const radius = Math.exp(Number.isFinite(s.radius_logarithmic?.value) ? s.radius_logarithmic.value : 2);
+    const radius = Math.exp(radiusLog);
     steps = Math.max(1, Math.min(32, Math.ceil(dist / Math.max(2, radius * 0.5))));
   }
   for (let i = 1; i <= steps; i++) {

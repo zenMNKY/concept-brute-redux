@@ -1835,6 +1835,15 @@ export function setupUI(app) {
         };
     }
 
+    const hideRing = document.getElementById('chk-hide-rotate-widget');
+    if (hideRing) {
+        try { hideRing.checked = localStorage.getItem('brute_hide_rotate_widget') === '1'; } catch (_) {}
+        hideRing.onchange = () => {
+            try { localStorage.setItem('brute_hide_rotate_widget', hideRing.checked ? '1' : '0'); } catch (_) {}
+            if (hideRing.checked) app._hideCenterRing();
+        };
+    }
+
     const stabSlider = document.getElementById('brush-stabilizer');
     const stabVal = document.getElementById('stabilizer-val');
     if (stabSlider) {

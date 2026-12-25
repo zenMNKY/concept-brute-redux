@@ -136,6 +136,7 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Environment;
+          import android.view.MotionEvent;
           import android.provider.Settings;
           import android.view.View;
           import android.view.Window;
@@ -157,6 +158,29 @@ jobs:
                       return Environment.isExternalStorageManager();
                   }
                   return true;
+              }
+
+              private boolean penPanDown = false;
+
+              // Wacom-style pens report their second button as stylus-secondary
+              // or tertiary, which the WebView does not pass to the page.
+              private boolean forwardPenButtons(View view, MotionEvent event) {
+                  int mask = MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY;
+                  boolean down = (event.getButtonState() & mask) != 0
+                          && event.getActionMasked() != MotionEvent.ACTION_CANCEL;
+                  if (down != penPanDown) {
+                      penPanDown = down;
+                      getBridge().getWebView().evaluateJavascript(
+                              "window.__bruteNativeButtons && window.__bruteNativeButtons(" + down + ")", null);
+                  }
+                  return false;
+              }
+
+              @Override
+              public void load() {
+                  super.load();
+                  getBridge().getWebView().setOnHoverListener(this::forwardPenButtons);
+                  getBridge().getWebView().setOnGenericMotionListener(this::forwardPenButtons);
               }
 
               @Override

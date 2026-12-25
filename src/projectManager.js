@@ -5,6 +5,8 @@ import { Capacitor } from '@capacitor/core';
 import { saveFileToDevice } from './exportManager.js';
 
 function yieldSaveSlice(shouldAbort = null) {
+    // Backgrounded apps get no idle time and may be killed: finish now.
+    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(true);
   return new Promise((resolve) => {
     if (typeof shouldAbort === 'function' && shouldAbort()) {
       resolve(false);
@@ -1941,6 +1943,7 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
 
         // Map and load all chunk images concurrently with high-speed bitmap decoding
         const chunkLoadPromises = [];
+        app._unloadedTiles = new Set();
         const sectorsToMigrate = [];
 
         for (const { sx, sy, sector } of sectors) {
@@ -1977,7 +1980,13 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
                         chunkLoadPromises.push(() => (async () => {
                             if (switchToken !== null && switchToken !== app._switchProjectGeneration) return;
                             try {
-                                const bmp = await decodeChunkData(chunkData);
+                                let bmp = await decodeChunkData(chunkData);
+                                // Decoding can fail under start-up memory pressure: retry.
+                                for (let attempt = 1; !bmp && attempt <= 3; attempt++) {
+                                    await new Promise(r => setTimeout(r, 150 * attempt));
+                                    bmp = await decodeChunkData(chunkData);
+                                }
+                                if (!bmp) throw new Error('decode failed');
                                 if (bmp) {
                                     if (switchToken !== null && switchToken !== app._switchProjectGeneration) {
                                         if (bmp.close) bmp.close();
@@ -1996,6 +2005,8 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
                                 }
                             } catch (err) {
                                 console.warn(`[LOAD] Error decoding chunk ${cx},${cy} layer ${layerId}:`, err);
+                                // Never let a save overwrite a tile that failed to load.
+                                app._unloadedTiles.add(`${projId}|${cx},${cy}|${layerId}`);
                             }
                         })());
                     }
@@ -2014,7 +2025,7 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
         if (chunkLoadPromises.length > 0) {
             await runInBatches(
                 chunkLoadPromises,
-                24,
+                8,
                 (loaded, total) => {
                     if (switchToken !== null && switchToken !== app._switchProjectGeneration) return;
                     const pct = Math.min(100, Math.round((loaded / total) * 100));
@@ -2053,6 +2064,14 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
         if (app.engine.gpuRenderer) {
             app.engine.gpuRenderer.requestRender();
         }
+        if (app._unloadedTiles.size) {
+            app._showToolbarToast?.(`${app._unloadedTiles.size} tile(s) failed to load - saved data kept, reopen the project`);
+        }
+        // Upload once more after start-up: an early GPU upload can silently fail.
+        setTimeout(() => {
+            app.engine.gpuRenderer?.markAllChunksDirty?.();
+            app.engine.gpuRenderer?.requestRender?.();
+        }, 900);
         if (app.engine && app.engine.loadHistoryStackFromStorage) {
             await app.engine.loadHistoryStackFromStorage(projId);
         }
@@ -2530,6 +2549,10 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                     const [cx, cy] = chunkId.split(',').map(Number);
                     const chunkKey = `${l}_${cx}_${cy}`;
 
+                    if (app._unloadedTiles?.has(`${projId}|${chunkId}|${l}`)) {
+                        pendingItems.delete(item);
+                        continue;
+                    }
                     delete sector.chunks[`${cx},${cy}|${l}`];
                     delete sector.chunks[`${l},${cx},${cy}`];
                     delete sector.chunks[`${cx}_${cy}_${l}`];
@@ -2589,6 +2612,10 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                     const [cx, cy] = chunkId.split(',').map(Number);
                     const chunkKey = `${l}_${cx}_${cy}`;
 
+                    if (app._unloadedTiles?.has(`${projId}|${chunkId}|${l}`)) {
+                        pendingItems.delete(item);
+                        continue;
+                    }
                     // Also remove any stale alternate representations of this chunk/layer
                     delete sector.chunks[`${cx},${cy}|${l}`];
                     delete sector.chunks[`${l},${cx},${cy}`];

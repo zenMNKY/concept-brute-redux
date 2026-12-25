@@ -11,6 +11,13 @@ const modeFromButtons = (b) => ((b & 4) ? 'pan' : (b & 2) ? 'zoom' : null);
 
 export function installAuxDrag(engine) {
   let drag = null;
+  let nativeMiddle = 0; // 4 while Android reports the second pen button
+
+  // Called by the Android shell: the WebView drops this button while hovering.
+  window.__bruteNativeButtons = (down) => {
+    nativeMiddle = down ? 4 : 0;
+    if (!down && drag && drag.mode === 'pan') finish();
+  };
 
   const swallow = (e) => {
     e.stopImmediatePropagation();
@@ -68,7 +75,7 @@ export function installAuxDrag(engine) {
         if (ended) finish(); else move(e);
         return;
       }
-      const mode = modeFromButtons(e.buttons);
+      const mode = modeFromButtons(e.buttons | (e.pointerType === 'pen' || e.pointerType === 'mouse' ? nativeMiddle : 0));
       if (!mode) {
         // Button released with the tip still down: ignore until it lifts,
         // so no stray stroke starts.
@@ -87,7 +94,7 @@ export function installAuxDrag(engine) {
     }
 
     if (ended || !onCanvas(e)) return;
-    let mode = modeFromButtons(e.buttons);
+    let mode = modeFromButtons(e.buttons | nativeMiddle);
     let byButtonOnly = false;
     if (!mode && e.type === 'pointerdown' && (e.button === 1 || e.button === 2)) {
       mode = e.button === 1 ? 'pan' : 'zoom';

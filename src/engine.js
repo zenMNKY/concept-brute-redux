@@ -1631,6 +1631,7 @@ export class Engine {
             return;
         }
         this._startStroke(e);
+        if (this.isDrawing) this._updateBrushCursor(e);
     });
 
     installAuxDrag(this); // MMB pan / RMB zoom for mice, pens and tablets
@@ -3993,7 +3994,7 @@ export class Engine {
         }
         return;
     }
-    const isActiveInteraction = this.isDrawing || this.isPanning || this.isZooming || (this.keys['r'] && this.isMouseDown);
+    const isActiveInteraction = this.isDrawing || this.isPanning || this.isZooming || ((this.keys['r'] || this._ringRotateMode) && this.isMouseDown);
     if (!isActiveInteraction) {
         this._activeMoveQueue.length = 0;
         this._latestActiveMoveEvt = null;
@@ -4375,6 +4376,7 @@ export class Engine {
     if (this.isDrawing && this.brush.type !== TOOLS.LIQUIFY) {
         if (this.brushCursor && this.brushCursor.style.display !== 'none') this.brushCursor.style.display = 'none';
         this._hideGpuBrushCursor();
+        this.cursorOverlay?.hide?.();
         return;
     }
 

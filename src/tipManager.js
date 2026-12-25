@@ -432,7 +432,12 @@ export class TipManager {
       const savedCount = (savedIndices && typeof savedIndices === 'object' && Number.isFinite(Number(savedIndices.count)))
         ? Math.floor(Number(savedIndices.count))
         : 0;
-      const targetCount = Math.min(2000, Math.max(this.tips.length, maxMainIdx + 1, savedCount));
+      // A saved count is authoritative: defaults beyond it were deleted.
+      if (savedCount > 0 && savedCount < this.tips.length) {
+        this.tips.length = savedCount;
+        this.defaults.length = Math.min(this.defaults.length, savedCount);
+      }
+      const targetCount = Math.min(2000, savedCount > 0 ? savedCount : Math.max(this.tips.length, maxMainIdx + 1));
       if (targetCount > this.tips.length) this._growDefaultTipsTo(targetCount);
 
       const hasIdbSlots = Object.keys(slots).length > 0;
@@ -770,12 +775,14 @@ export class TipManager {
     };
     add('SAVE SETTINGS', () => {
       brush.saved = JSON.parse(JSON.stringify(brush.settings));
+      if (brush._live) brush.toolbar = { ...brush._live };
       this.myPaintStore.save();
       this.onStatus?.(`SAVED: ${brush.name}`);
     });
     add('RESET BRUSH', () => {
       if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
       delete brush._stamp;
+      delete brush._live; // toolbar sliders go back to the saved values
       this.selectMyPaintBrush(idx);
       this._renderMyPaintPalette(true);
       this.onStatus?.(`RESET: ${brush.name}`);
@@ -864,14 +871,14 @@ export class TipManager {
       const arrowSpan = document.createElement('span');
       arrowSpan.className = 'surface-group-arrow';
       arrowSpan.textContent = collapsed ? '▶' : '▼';
-      header.append(nameSpan, arrowSpan);
+      header.append(arrowSpan, nameSpan);
       header.onclick = () => {
         if (this._mpCollapsedGroups.has(groupName)) this._mpCollapsedGroups.delete(groupName);
         else this._mpCollapsedGroups.add(groupName);
         this._saveMyPaintCollapsedGroups();
         this._renderMyPaintPalette(true);
       };
-      headWrap.append(dragBtn, header);
+      headWrap.append(header, dragBtn);
       section.appendChild(headWrap);
 
       const menu = document.createElement('div');

@@ -359,7 +359,7 @@ export class SwatchesManager {
         this.save(); this.render();
       };
 
-      head.append(drag, nameEl, count, minus, add, collapseBox);
+      head.append(collapseBox, nameEl, count, minus, add, drag);
 
       const grid = document.createElement('div');
       grid.className = 'swatches-grid';
