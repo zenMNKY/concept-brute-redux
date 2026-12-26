@@ -148,6 +148,17 @@ export function brushKey(app) {
   return `tip:${tm.activeBankIndex}:${tm.activeGeneratedIndex}`;
 }
 export const settingsFor = (key) => ({ ...defaults(), ...(saved[key] || {}) });
+// Textures were reordered: order[newIndex] = oldIndex.
+export function remapTipSettings(order) {
+  const next = { ...saved };
+  order.forEach((old, i) => {
+    Object.keys(next).filter((k) => k.startsWith(`tip:${i}:`)).forEach((k) => delete next[k]);
+    Object.keys(saved).filter((k) => k.startsWith(`tip:${old}:`))
+      .forEach((k) => { next[`tip:${i}:${k.split(':')[2]}`] = saved[k]; });
+  });
+  saved = next;
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}
+}
 export function updateSettings(key, patch) {
   saved[key] = { ...settingsFor(key), ...patch };
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // PIGMENT tab beside the brush settings.
-import { brushKey, settingsFor, updateSettings, availability, evalPoints, SENSORS } from './realPaint.js';
+import { brushKey, settingsFor, updateSettings, availability, SENSORS } from './realPaint.js';
+import { createCurve } from './curveWidget.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -42,69 +43,19 @@ export function installRealPaintUi(app) {
     const sensor = el('select', 'rp-sensor');
     SENSORS.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; sensor.appendChild(o); });
     head.append(on, sensor);
-    const cv = el('canvas', 'rp-curve');
-    cv.width = cv.height = 160;
-    box.append(head, cv);
     const get = () => settingsFor(key())[field];
     const patch = (p) => set({ [field]: { ...get(), ...p } });
+    const curve = createCurve(() => get().points, (points) => patch({ points }));
+    box.append(head, curve.canvas);
     on.onclick = () => patch({ on: !get().on });
     sensor.onchange = () => patch({ sensor: sensor.value });
-    const draw = (points) => {
-      const c = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
-      const v = (n, f) => css.getPropertyValue(n).trim() || f;
-      c.fillStyle = v('--win-bg', '#333'); c.fillRect(0, 0, 160, 160);
-      c.strokeStyle = v('--win-border', '#5a5a5a'); c.lineWidth = 1;
-      for (let i = 1; i < 4; i++) { c.strokeRect(i * 40, 0, 0.01, 160); c.strokeRect(0, i * 40, 160, 0.01); }
-      c.strokeStyle = '#0071BD'; c.lineWidth = 3; c.beginPath();
-      for (let i = 0; i <= 80; i++) c[i ? 'lineTo' : 'moveTo'](i * 2, 160 - evalPoints(points, i / 80) * 160);
-      c.stroke();
-      c.fillStyle = '#F15B85';
-      points.forEach((p) => c.fillRect(p[0] * 160 - 5, 160 - p[1] * 160 - 5, 10, 10));
-    };
-    // Drag a point; tap elsewhere to add one; drag a middle point outside to remove it.
-    let drag = null;
-    const at = (e) => {
-      const r = cv.getBoundingClientRect();
-      return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
-    };
-    cv.onpointerdown = (e) => {
-      e.preventDefault();
-      const [x, y] = at(e);
-      const pts = get().points.map((p) => [...p]);
-      let i = pts.findIndex((p) => Math.hypot(p[0] - x, p[1] - y) < 0.12);
-      if (i < 0) {
-        i = pts.findIndex((p) => p[0] > x);
-        if (i < 1) return;
-        pts.splice(i, 0, [x, y]);
-      }
-      drag = { i, pts };
-      cv.setPointerCapture(e.pointerId);
-      draw(pts);
-    };
-    cv.onpointermove = (e) => {
-      if (!drag) return;
-      const [x, y] = at(e), { i, pts } = drag, last = pts.length - 1;
-      drag.remove = i > 0 && i < last && (x < -0.15 || x > 1.15 || y < -0.15 || y > 1.15);
-      pts[i] = [
-        i === 0 || i === last ? pts[i][0] : Math.max(pts[i - 1][0] + 0.01, Math.min(pts[i + 1][0] - 0.01, x)),
-        Math.max(0, Math.min(1, y))
-      ];
-      draw(drag.remove ? pts.filter((_, k) => k !== i) : pts);
-    };
-    cv.onpointerup = cv.onpointercancel = () => {
-      if (!drag) return;
-      const { i, pts, remove } = drag;
-      drag = null;
-      if (remove) pts.splice(i, 1);
-      patch({ points: pts });
-    };
     return {
       box,
       refresh(d) {
         on.classList.toggle('active-btn', d.on);
         sensor.value = d.sensor;
-        sensor.style.display = cv.style.display = d.on ? '' : 'none';
-        if (d.on) draw(d.points);
+        sensor.style.display = curve.canvas.style.display = d.on ? '' : 'none';
+        if (d.on) curve.draw(d.points);
       }
     };
   }

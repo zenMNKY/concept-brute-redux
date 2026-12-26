@@ -1,3 +1,4 @@
+import { mirrorPoint } from './mirror.js';
 import { current, loadColour, makeMixer, inkMix, hexRgb, toLin, toSrgb } from './realPaint.js';
 import { evalCurve } from './myPaintBrushes.js';
 import { backupChunkRect } from './engine/backupPool.js';
@@ -487,6 +488,19 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
   const cs = engine.chunkSize;
   let touched = false;
 
+  const axis = engine._mirrorAxis;
+  if (axis) {
+    const both = new Float32Array(dabs.length * 2);
+    both.set(dabs);
+    both.set(dabs, dabs.length);
+    for (let d = dabs.length; d < both.length; d += DAB_FLOATS) {
+      const q = mirrorPoint(axis, both[d], both[d + 1]);
+      both[d] = q.x;
+      both[d + 1] = q.y;
+      both[d + 8] = (2 * axis.angle * 180) / Math.PI - both[d + 8];
+    }
+    dabs = both;
+  }
   for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];
     const radius = Math.max(0.1, dabs[d + 2]);

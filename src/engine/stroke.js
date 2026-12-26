@@ -2,6 +2,8 @@ import { stampAngle } from '../orientation.js';
 import { beginStabilizer, stabilizePoint, finishStabilizer } from '../stabilizer.js';
 import { TOOLS } from '../constants.js';
 import { paintWireframeIncrementally, startWireframeStroke, paintWireframeMove, endWireframeStroke, cancelWireframeStroke } from '../tools/wireframe.js';
+import { applyGlobalPressure } from '../pressureCurve.js';
+import { captureMirrorAxis, mirroredStamps } from '../mirror.js';
 import { paintRealStamps, strokeStart as realPaintStrokeStart } from '../realPaint.js';
 import { paintSmudgeOnChunks, startSmudgeStroke, endSmudgeStroke, cancelSmudgeStroke } from '../tools/smudge.js';
 import { paintFluidOnChunks, startFluidPaintStroke, endFluidPaintStroke, cancelFluidAfterEffect } from '../tools/fluidPaint.js';
@@ -423,7 +425,7 @@ export function _startStroke(e) {
       // to avoid tiny first-stamp artifacts while still feeling responsive.
       pressure = (e.pressure !== undefined && e.pressure !== 0 && e.pressure !== 0.5) ? e.pressure : 0.15;
       if (!Number.isFinite(pressure) || pressure <= 0) pressure = 0.5;
-      pressure = Math.max(0.01, Math.min(1.0, pressure));
+      pressure = applyGlobalPressure(Math.max(0.01, Math.min(1.0, pressure)), this);
   }
   
   // Size & opacity modulated strictly by pen pressure when enabled (Liquify keeps exact cursor size)
@@ -549,6 +551,7 @@ export function _startStroke(e) {
   );
 
   realPaintStrokeStart(this.app);
+  captureMirrorAxis(this);
 
   if (toolType === TOOLS.SMUDGE) {
       if (this.brush?.smudgeAlpha === false || this.realPaint || !gpuAvailable) {
@@ -797,7 +800,7 @@ export function _moveStroke(e) {
       const world = this._screenToWorld(sx, sy);
       const wx = world.wx;
       const wy = world.wy;
-      const isAltDown = this._isActionKeyHeld('gizmo_scale_nonuniform', e);
+      const isAltDown = this._isActionKeyHeld('gizmo_scale_nonuniform', e) || !!this.transformNonUniform;
       const isShiftDown = this._isActionKeyHeld('gizmo_rotate_snap', e);
 
       if (drag && drag.zone === 'opacity') {
@@ -1167,7 +1170,7 @@ export function _moveStroke(e) {
   if (usePenPressure) {
       pressure = (e.pressure !== undefined && e.pressure > 0) ? e.pressure : (this.lastPressure || 0.25);
       if (!Number.isFinite(pressure) || pressure <= 0) pressure = this.lastPressure || 0.5;
-      pressure = Math.max(0.01, Math.min(1.0, pressure));
+      pressure = applyGlobalPressure(Math.max(0.01, Math.min(1.0, pressure)), this);
   }
 
   const dx = currentPos.x - this.lastPos.x;
@@ -2441,6 +2444,18 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
   if (!Number.isFinite(this.spacingAccumulator)) this.spacingAccumulator = 0;
 
   if (stamps.length === 0) return;
+
+  // Smudge is left alone: its carried paint can't serve two places at once.
+  if (this._mirrorAxis && !isSmudge) {
+      for (const stamp of mirroredStamps(this._mirrorAxis, stamps)) {
+          const pad = (stamp.size / 2) + 15;
+          this.strokeMinX = Math.min(this.strokeMinX, stamp.x - pad);
+          this.strokeMaxX = Math.max(this.strokeMaxX, stamp.x + pad);
+          this.strokeMinY = Math.min(this.strokeMinY, stamp.y - pad);
+          this.strokeMaxY = Math.max(this.strokeMaxY, stamp.y + pad);
+          stamps.push(stamp);
+      }
+  }
 
   if (isEraser) {
       const layerSet = this.layerSettings[this.activeLayer];

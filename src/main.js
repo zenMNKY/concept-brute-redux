@@ -1,6 +1,8 @@
 import { setTipShape } from './tipShape.js';
 import { installTipWidget } from './tipWidget.js';
 import { installRealPaintUi } from './realPaintUi.js';
+import { installPressureSettings } from './pressureCurve.js';
+import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
 import { myPaintEngineParams } from './myPaintBrushes.js';
@@ -2852,6 +2854,15 @@ class App {
     this.tipWidget = installTipWidget(this);
     this.engine.app = this;
     installRealPaintUi(this);
+    installPressureSettings();
+    const mirrorButton = document.getElementById('btn-side-mirror');
+    mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));
+    document.getElementById('btn-side-transform')?.addEventListener('click', () => {
+      const engine = this.engine;
+      if (engine.floatingSelection) engine._applySelection();
+      else if (engine.activeSelectionPath) engine.startTransform();
+      else this._showToolbarToast?.('Select an area first, then tap Transform');
+    });
     installPanelBehaviour();
     initFluidPaint(this);
     initAirPaint(this);
@@ -4119,7 +4130,8 @@ class App {
   }
 
   _updateZoomUI() {
-      document.getElementById('zoom-val').innerText = `${Math.round(this.engine.zoom * 100)}%`;
+      const zoomLabel = document.getElementById('zoom-val'); // not in every layout
+      if (zoomLabel) zoomLabel.innerText = `${Math.round(this.engine.zoom * 100)}%`;
   }
 
   _setupHotkeys() {

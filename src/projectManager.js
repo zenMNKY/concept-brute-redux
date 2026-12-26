@@ -1993,6 +1993,7 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
                                         return;
                                     }
                                     const chunk = app.engine._getChunk(cx, cy);
+                                    console.log(`[TILE] load ${layerId}_${cx}_${cy} ${bmp.width}x${bmp.height} bytes=${chunkData.size || chunkData.length || 0} target=${!!chunk?.ctxs?.[layerId]}`);
                                     if (chunk && chunk.ctxs[layerId]) {
                                         chunk.ctxs[layerId].drawImage(bmp, 0, 0, chunk.width, chunk.height);
                                         if (chunk.isEmpty) chunk.isEmpty[layerId] = false;
@@ -2072,6 +2073,23 @@ export async function loadProject(app, targetProjectId = null, switchToken = nul
             app.engine.gpuRenderer?.markAllChunksDirty?.();
             app.engine.gpuRenderer?.requestRender?.();
         }, 900);
+        // An upload can fail silently at start-up: repeat it, and record what exists.
+        for (const delay of [2500, 6000]) {
+            setTimeout(() => {
+                const engine = app.engine;
+                engine.chunks.forEach((chunk, id) => {
+                    for (let l = 1; l < chunk.canvases.length; l++) {
+                        if (!chunk.canvases[l] || chunk.isEmpty?.[l]) continue;
+                        console.log(`[TILE] check ${delay}ms ${id} L${l} canvas=${chunk.canvases[l].width}px texture=${!!chunk.gpuTextures?.[l]}`);
+                        if (chunk.gpuDirty) chunk.gpuDirty[l] = true;
+                        if (chunk.gpuDirtyRects) chunk.gpuDirtyRects[l] = null;
+                    }
+                });
+                const gl = engine.gpuRenderer?.gl;
+                if (gl) console.log(`[TILE] gl error=${gl.getError()} lost=${gl.isContextLost()}`);
+                engine.gpuRenderer?.requestRender?.();
+            }, delay);
+        }
         if (app.engine && app.engine.loadHistoryStackFromStorage) {
             await app.engine.loadHistoryStackFromStorage(projId);
         }
@@ -2561,14 +2579,12 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                     if (chunk && chunk.canvases && chunk.canvases[l]) {
                         const sourceCanvas = chunk.canvases[l];
                         if (sourceCanvas.width === 0 || sourceCanvas.height === 0) {
-                            delete sector.chunks[chunkKey];
-                            chunk.isEmpty[l] = true;
+                            console.warn(`[TILE] ${chunkKey}: canvas released, stored copy kept`);
                             pendingItems.delete(item);
                             continue;
                         }
-                        const empty = (!force && chunk.isEmpty && chunk.isEmpty[l] === true)
-                            ? true
-                            : isCanvasEmpty(sourceCanvas);
+                        const empty = isCanvasEmpty(sourceCanvas); // the isEmpty flag can be stale
+                        console.log(`[TILE] save ${chunkKey} ${empty ? 'empty, removing' : 'painted'} (flag ${chunk.isEmpty?.[l]})`);
                         chunk.isEmpty[l] = empty;
                         if (empty) {
                             delete sector.chunks[chunkKey];
@@ -2625,15 +2641,13 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                     if (chunk && chunk.canvases && chunk.canvases[l]) {
                         const sourceCanvas = chunk.canvases[l];
                         if (sourceCanvas.width === 0 || sourceCanvas.height === 0) {
-                            delete sector.chunks[chunkKey];
-                            chunk.isEmpty[l] = true;
+                            console.warn(`[TILE] ${chunkKey}: canvas released, stored copy kept`);
                             pendingItems.delete(item);
                             continue;
                         }
 
-                        const empty = (!force && chunk.isEmpty && chunk.isEmpty[l] === true)
-                            ? true
-                            : isCanvasEmpty(sourceCanvas);
+                        const empty = isCanvasEmpty(sourceCanvas); // the isEmpty flag can be stale
+                        console.log(`[TILE] save ${chunkKey} ${empty ? 'empty, removing' : 'painted'} (flag ${chunk.isEmpty?.[l]})`);
                         chunk.isEmpty[l] = empty;
 
                         if (empty) {

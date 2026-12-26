@@ -49,6 +49,12 @@ export function installTipWidget(app) {
 
   let drag = null;
   const draw = (v) => {
+    if (app.tipManager?.isEraser) { // erasing works on the plain tip
+      svg.style.display = preview.style.display = 'none';
+      editor.style.opacity = '1';
+      return;
+    }
+    svg.style.display = '';
     const rad = (v.angle * Math.PI) / 180, R = 42;
     const ax = Math.cos(rad), ay = -Math.sin(rad);
     ring.setAttribute('ry', String(R * v.round));
@@ -99,6 +105,7 @@ export function installTipWidget(app) {
     const v = drag.value;
     if (drag.rotate) {
       v.angle = Math.round((Math.atan2(-y, x) * 180 / Math.PI + 360) % 360);
+      if (v.angle <= 10 || v.angle >= 350) v.angle = 0; // snap
     } else {
       const rad = (v.angle * Math.PI) / 180;
       v.round = Math.max(0.1, Math.min(1, Math.abs(x * Math.sin(rad) + y * Math.cos(rad)) / 42));
@@ -123,13 +130,7 @@ export function installTipWidget(app) {
     n.addEventListener('pointerup', end);
     n.addEventListener('pointercancel', end);
   });
-  // Erasing (E button) edits the unshaped tip, so show it while erasing.
-  editor.addEventListener('pointerdown', () => {
-    if (!app.tipManager?.isEraser) return;
-    preview.style.display = 'none';
-    editor.style.opacity = '1';
-  });
-  window.addEventListener('pointerup', (e) => { if (e.target === editor) draw(read()); });
+  if (app.tipManager) app.tipManager.onEraserToggle = () => draw(read());
 
   const sync = () => { if (!drag) draw(read()); };
   sync();

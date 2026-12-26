@@ -1,3 +1,4 @@
+import { remapTipSettings } from './realPaint.js';
 import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractZipEntries, imageBytesToThumbDataURL } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
@@ -861,7 +862,7 @@ export class TipManager {
       const arrowSpan = document.createElement('span');
       arrowSpan.className = 'surface-group-arrow';
       arrowSpan.textContent = collapsed ? '▶' : '▼';
-      header.append(arrowSpan, nameSpan);
+      header.append(nameSpan, arrowSpan);
       const toggle = () => {
         if (this._mpCollapsedGroups.has(groupName)) this._mpCollapsedGroups.delete(groupName);
         else this._mpCollapsedGroups.add(groupName);
@@ -1447,6 +1448,7 @@ export class TipManager {
 
     document.getElementById('btn-tip-eraser').onclick = () => {
       this.isEraser = !this.isEraser;
+        setTimeout(() => this.onEraserToggle?.(), 0);
       document.getElementById('btn-tip-eraser').classList.toggle('active-btn', this.isEraser);
     };
 
@@ -2009,11 +2011,72 @@ export class TipManager {
           }
           slot.appendChild(thumb);
 
-          slot.onclick = () => this.selectMainTip(i);
+          this._bindTipSlot(slot, i);
           mainGrid.appendChild(slot);
         });
       }
     }
+  }
+
+  // Tap selects; long-press then drag moves the texture.
+  _bindTipSlot(slot, i) {
+    let timer = null, dragging = false, moved = false, x = 0, y = 0, target = null;
+    const clear = () => {
+      clearTimeout(timer);
+      slot.classList.remove('tip-dragging');
+      target?.classList.remove('tip-drop');
+      target = null;
+      dragging = false;
+    };
+    slot.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      clear();
+      moved = false;
+      x = e.clientX; y = e.clientY;
+      timer = setTimeout(() => {
+        dragging = moved = true;
+        slot.classList.add('tip-dragging');
+        try { slot.setPointerCapture(e.pointerId); } catch (_) {}
+      }, 450);
+    });
+    slot.addEventListener('pointermove', (e) => {
+      if (!dragging) {
+        if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(timer); // scrolling
+        return;
+      }
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tip-swatch');
+      target?.classList.remove('tip-drop');
+      target = hit && hit !== slot && hit.parentNode === slot.parentNode ? hit : null;
+      target?.classList.add('tip-drop');
+    });
+    slot.addEventListener('pointerup', () => {
+      const to = dragging && target ? Array.prototype.indexOf.call(slot.parentNode.children, target) : -1;
+      clear();
+      if (to >= 0) this.moveTip(i, to);
+    });
+    slot.addEventListener('pointercancel', clear);
+    slot.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+    slot.addEventListener('contextmenu', (e) => e.preventDefault());
+    slot.onclick = () => {
+      if (moved) { moved = false; return; }
+      this.selectMainTip(i);
+    };
+  }
+
+  moveTip(from, to) {
+    const n = this.tips.length;
+    if (from === to || from < 0 || to < 0 || from >= n || to >= n) return;
+    const order = this.tips.map((_, i) => i);
+    order.splice(to, 0, ...order.splice(from, 1));
+    this.tips = order.map((i) => this.tips[i]);
+    if (this.defaults.length === n) this.defaults = order.map((i) => this.defaults[i]);
+    // Slots are saved by position: rewrite the ones whose texture changed.
+    order.forEach((old, i) => { if (old !== i) this.tips[i]._bitmapDirty = this.tips[i]._settingsDirty = true; });
+    if (this.activeBankIndex >= 0) this.activeBankIndex = order.indexOf(this.activeBankIndex);
+    remapTipSettings(order);
+    this._renderPalette(true);
+    this._saveActiveIndices();
+    this._scheduleSaveToStorage();
   }
 
   _saveActiveIndices() {

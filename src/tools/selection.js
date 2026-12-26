@@ -2980,6 +2980,22 @@ export function updateSelectionPreview(engine) {
         };
         modesContainer.appendChild(stencilBtn);
 
+        const lockBtn = makeToolbarBtn('');
+        const lockIcon = () => {
+            const open = !!engine.transformNonUniform;
+            lockBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="4" y="11" width="16" height="11"/><path d="${open ? 'M8 11V7a4 4 0 0 1 8-1' : 'M8 11V7a4 4 0 0 1 8 0v4'}"/></svg>`;
+            lockBtn.title = open ? 'Non-uniform scaling' : 'Uniform scaling';
+            lockBtn.setAttribute('aria-label', lockBtn.title);
+        };
+        lockIcon();
+        lockBtn.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            engine.transformNonUniform = !engine.transformNonUniform;
+            lockIcon();
+        };
+        modesContainer.appendChild(lockBtn);
+
         const applyBtn = makeToolbarBtn('APPLY');
         applyBtn.onclick = (e) => {
             e.stopPropagation();
