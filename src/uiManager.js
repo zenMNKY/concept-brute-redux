@@ -2657,7 +2657,7 @@ export function setupUI(app) {
     bindAirSourceBtn('adv-air-height-source');
 
     const toggleCanvasPhysicalMix = (checked) => {
-        app.palette.config.canvasMixMode = checked ? 'physical' : 'digital';
+        app.palette.config.canvasMixMode = !checked ? 'digital' : (app.palette.config.canvasMixMode === 'real' ? 'real' : 'physical');
         app.palette.saveConfig();
         app.storage?.saveSetting('palette', app.palette.getSerializedState());
         app.syncCanvasMixMode?.();

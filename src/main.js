@@ -1,5 +1,6 @@
 import { setTipShape } from './tipShape.js';
 import { installTipWidget } from './tipWidget.js';
+import { installRealPaintUi } from './realPaintUi.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
 import { myPaintEngineParams } from './myPaintBrushes.js';
@@ -132,6 +133,7 @@ class App {
     this.palette = new PaletteManager();
     this.palette.setStorage(this.storage, this.currentProjectId);
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
+    this.engine.realPaint = (this.palette.config.canvasMixMode === 'real');
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
     this.bgSwatches = new BgSwatchesUi(this);
@@ -2747,6 +2749,7 @@ class App {
     const isPhys = (this.palette?.config?.canvasMixMode !== 'digital');
     if (this.engine) {
       this.engine.physicalColorMix = isPhys;
+      this.engine.realPaint = this.palette?.config?.canvasMixMode === 'real';
     }
     const chkFluid = document.getElementById('chk-fluid-physical-mix');
     if (chkFluid) chkFluid.checked = isPhys;
@@ -2847,6 +2850,8 @@ class App {
     })();
     setupUI(this);
     this.tipWidget = installTipWidget(this);
+    this.engine.app = this;
+    installRealPaintUi(this);
     installPanelBehaviour();
     initFluidPaint(this);
     initAirPaint(this);

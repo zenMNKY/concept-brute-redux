@@ -621,7 +621,7 @@ export function paintSmudgeOnChunks(engine, stamps, affectedChunks, flow, opacit
 
   const useBrute = (engine._useBruteSmudge !== undefined)
     ? engine._useBruteSmudge
-    : !!(engine.brush && engine.brush.smudgeAlpha === false);
+    : !!(engine.brush && (engine.brush.smudgeAlpha === false || engine.realPaint));
   if (useBrute) {
     if (engine.perfMonitor) {
       engine.perfMonitor.markPhase('smudge_step', { stamps: stamps.length, chunks: affectedChunks ? affectedChunks.size : 1, brute: true });
@@ -911,7 +911,7 @@ export function paintSmudgeOnChunks(engine, stamps, affectedChunks, flow, opacit
  * Samples initial premultiplied RGBA at worldPos without inflating alpha.
  */
 export function startSmudgeStroke(engine, worldPos) {
-  const useBrute = !!(engine && engine.brush && engine.brush.smudgeAlpha === false);
+  const useBrute = !!(engine && engine.brush && (engine.brush.smudgeAlpha === false || engine.realPaint));
   engine._useBruteSmudge = useBrute;
 
   const airbrush = (engine.brush && engine.brush.airbrush) || 0;

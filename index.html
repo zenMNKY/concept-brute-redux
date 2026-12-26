@@ -713,6 +713,11 @@
                 <input type="file" id="tip-file-import" class="hidden" accept="image/*">
              </div>
              <!-- TEXTURE SWATCHES -->
+              <div id="tip-settings-tabs">
+                <button id="tab-tip-settings" type="button" class="mini-btn active-btn">SETTINGS</button>
+                <button id="tab-tip-pigment" type="button" class="mini-btn" title="Real Paint settings">PIGMENT</button>
+              </div>
+              <div id="tip-settings-wrap">
               <div class="brush-settings-container">
                   <div id="height-control" class="brush-setting">
                     <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
@@ -939,6 +944,8 @@
                   </div>
 
                   <button id="btn-advanced-brush" class="brutal-btn full-width" style="margin-top: 2px; font-size: 9px; height: 22px;">ADVANCED</button>
+              </div>
+                <div id="real-paint-pane" class="hidden"></div>
               </div>
              <div id="tip-tabs">
                 <button id="tab-regular-tips" type="button" class="mini-btn active-btn" title="Brute brushes">BRUTE</button>
@@ -2783,6 +2790,7 @@
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px;">
                                 <button class="brutal-btn cs-seg-btn" data-canvas-mix="digital" style="height: 26px; font-size: 8.5px;">DIGITAL RGB</button>
                                 <button class="brutal-btn cs-seg-btn" data-canvas-mix="physical" style="height: 26px; font-size: 8.5px;">PHYSICAL RYB (Y+B=G)</button>
+                                <button class="brutal-btn cs-seg-btn" data-canvas-mix="real" style="height: 26px; font-size: 8.5px; grid-column: 1 / -1;" title="Pigment mixing (Ink Studio model) for brute brush, brute smudge and MyPaint">REAL PAINT</button>
                             </div>
                         </div>
 

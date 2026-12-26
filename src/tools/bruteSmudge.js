@@ -1,4 +1,6 @@
 import { isMobileDevice } from '../colorUtils.js';
+import { depositSmudge } from '../realPaint.js';
+import { gpuSmudge } from '../realPaintGpu.js';
 import { backupChunkRect } from '../engine/backupPool.js';
 import { doesBoxIntersectSelection, applySelectionMaskToCtx, hasActivePaintMask } from './selection.js';
 
@@ -40,6 +42,7 @@ function maskSmudgeCanvasWithTip(smudgeCtx, tip) {
 }
 
 export function paintSmudgeOnChunks(engine, stamps, affectedChunks, flow, opacity, tip) {
+    if (engine.realPaint && gpuSmudge(engine, stamps, flow, opacity, tip)) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const s of stamps) {
         const sR = Math.max(1, s.size * 0.5);
@@ -109,7 +112,11 @@ export function paintSmudgeOnChunks(engine, stamps, affectedChunks, flow, opacit
             );
             const angle = s.angle || 0;
 
-            if (engine.smudgeDirty) {
+            if (engine.smudgeDirty && engine.realPaint) {
+                depositSmudge(engine, sCtx, engine.smudgeCtx, px, py, sSz, angle,
+                    Math.min(1.0, flow * (engine.brush.smudgeFlowBoost ?? 10.0) * effOpac));
+                if (hasSel) applySelectionMaskToCtx(engine, sCtx, minX, minY, 0, 0, w, h, 1, 'destination-in');
+            } else if (engine.smudgeDirty) {
                 sCtx.save();
                 sCtx.translate(px, py);
                 if (angle !== 0) sCtx.rotate(angle);

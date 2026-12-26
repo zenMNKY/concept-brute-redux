@@ -1790,7 +1790,7 @@ function getGpuMainBrushSolver(engine, opts = {}) {
   return gr.mainBrushSolver.ready ? gr.mainBrushSolver : null;
 }
 
-function getEffectiveBrushTipMask(tip, airbrush = 0, sharpen = 0) {
+export function getEffectiveBrushTipMask(tip, airbrush = 0, sharpen = 0) {
   if (!tip || (tip.width || tip.naturalWidth || 0) <= 0) {
     return { canvas: null, key: 'none' };
   }
@@ -1913,7 +1913,7 @@ function resolveBrushTipUploadKey(eff) {
   return `raw_${eff.canvas._mainBrushGpuId}_${eff.canvas._tipVersion || 0}`;
 }
 
-function buildReliefOpts(engine, _dist) {
+export function buildReliefOpts(engine, _dist) {
   const b = engine.brush || {};
   const oil = b.oiliness || 0;
   const height = b.paintHeight || 0;

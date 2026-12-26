@@ -1,3 +1,4 @@
+import { current, loadColour, makeMixer, inkMix, hexRgb, toLin, toSrgb } from './realPaint.js';
 import { evalCurve } from './myPaintBrushes.js';
 import { backupChunkRect } from './engine/backupPool.js';
 import { logEvent } from './appLogger.js';
@@ -362,7 +363,9 @@ const lnB = new Float64Array(10);
 const mixed = new Float64Array(3);
 let memoR = -1, memoG = -1, memoB = -1, memoF = -1;
 
+let ink = null; // Real Paint: { mix, colour } for the dab being drawn
 function spectralSource(r, g, b) {
+  if (ink) return;
   rgbToSpectral(r, g, b, lnA);
   for (let i = 0; i < 10; i++) lnA[i] = Math.log(Math.max(lnA[i], 1e-6));
   memoR = memoF = -1;
@@ -370,6 +373,7 @@ function spectralSource(r, g, b) {
 
 // Mix the current source (weight fa) with straight linear colour r,g,b.
 function spectralMix(r, g, b, fa) {
+  if (ink) { inkDabMix(r, g, b, fa); return; }
   if (r === memoR && g === memoG && b === memoB && fa === memoF) return;
   if (r !== memoR || g !== memoG || b !== memoB) {
     rgbToSpectral(r, g, b, lnB);
@@ -389,6 +393,57 @@ function spectralMix(r, g, b, fa) {
   mixed[2] = Math.max(0, Math.min(1, (z - WGM_EPS) * k));
 }
 
+// Ink Studio mix in place of libmypaint's; keeps linear precision.
+function inkDabMix(r, g, b, fa) {
+  memoR = memoF = -1;
+  const under = [toSrgb(r), toSrgb(g), toSrgb(b)];
+  const out = ink.mix(under, ink.colour, fa);
+  for (let k = 0; k < 3; k++) mixed[k] = toLin(out[k]);
+  // Soft edge fix: no ring darker than the canvas and the dab's centre.
+  if (ink.edge > fa + 1e-4) {
+    const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    const core = ink.mix(under, ink.colour, ink.edge).map(toLin);
+    const allowed = Math.min(lum([r, g, b]), lum(core)) * 0.65, y = lum(mixed);
+    if (y < allowed && y > 1e-6) {
+      for (let k = 0; k < 3; k++) mixed[k] = Math.min(1, mixed[k] * Math.min(4, allowed / y));
+    }
+  }
+}
+
+// Colour under a dab from the stroke's tiles, as straight sRGB (or null).
+function sampleUnder(engine, x, y, radius, layer, scale) {
+  let r = 0, g = 0, b = 0, a = 0;
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const wx = x + i * radius * 0.5, wy = y + j * radius * 0.5;
+      const cx = engine.isStatic ? 0 : Math.floor(wx / engine.chunkSize);
+      const cy = engine.isStatic ? 0 : Math.floor(wy / engine.chunkSize);
+      const chunk = engine._getChunk(cx, cy);
+      if (!chunk) continue;
+      const o = chunkOrigin(engine, { cx, cy });
+      const px = Math.floor((wx - o.x) * scale), py = Math.floor((wy - o.y) * scale);
+      const t = getTile(`${cx},${cy}`, chunk, layer, Math.floor(px / TILE), Math.floor(py / TILE));
+      if (!t || px < t.x || py < t.y || px >= t.x + t.w || py >= t.y + t.h) continue;
+      const n = ((py - t.y) * t.w + (px - t.x)) * 4;
+      r += t.f[n]; g += t.f[n + 1]; b += t.f[n + 2]; a += t.f[n + 3];
+    }
+  }
+  return a > 0.01 ? [toSrgb(r / a), toSrgb(g / a), toSrgb(b / a)] : null;
+}
+
+// Settings, dirty brush and colour rate for one MyPaint dab; returns its colour.
+function prepareInk(engine, x, y, radius, layer, scale, colour) {
+  const p = current(engine.app, x, y);
+  let c = colour.map(toSrgb);
+  const brush = engine.app?.tipManager?.getActiveMyPaintBrush?.();
+  if (p.colourRate > 0 && brush?.settings?.smudge) c = inkMix(c, hexRgb(engine.brush.color), p.colourRate, p.strength);
+  const under = p.amount > 0 ? sampleUnder(engine, x, y, radius, layer, scale) : null;
+  // MyPaint dabs are dense, so each one picks up a smaller share.
+  c = loadColour(c, under, p, 0.25);
+  ink = { mix: makeMixer(p), colour: c, full: 0, edge: 0 };
+  return c.map(toLin);
+}
+
 // Pigment version of the normal/eraser dab on a premultiplied pixel.
 function paintNormal(f, i, opa, eraser, cr, cg, cb) {
   const a = f[i + 3], ob = 1 - opa, oa = opa * eraser;
@@ -405,6 +460,7 @@ function paintNormal(f, i, opa, eraser, cr, cg, cb) {
   let g = af * (oa * cg + ob * f[i + 1]);
   let b = af * (oa * cb + ob * f[i + 2]);
   if (sf > 0) {
+    if (ink) ink.edge = (ink.full / (ink.full + (1 - ink.full) * a)) * eraser;
     spectralMix(f[i] / a, f[i + 1] / a, f[i + 2] / a, (opa / (opa + ob * a)) * eraser);
     r += sf * mixed[0] * out; g += sf * mixed[1] * out; b += sf * mixed[2] * out;
   }
@@ -416,6 +472,7 @@ function paintLocked(f, i, opa) {
   const a = f[i + 3];
   if (a <= 0) return;
   const top = opa * a, ob = 1 - opa;
+  if (ink) ink.edge = 0;
   spectralMix(f[i] / a, f[i + 1] / a, f[i + 2] / a, top / (top + ob * a));
   f[i] = mixed[0] * a; f[i + 1] = mixed[1] * a; f[i + 2] = mixed[2] * a;
 }
@@ -436,11 +493,14 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     const opaque = Math.max(0, Math.min(1, dabs[d + 3] * (opts.strength ?? 1)));
     if (opaque <= 0.001 || !Number.isFinite(x + y + radius)) continue;
     const hardness = Math.max(0.0001, Math.min(1, dabs[d + 4]));
-    const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
+    let cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
+    ink = null;
+    if (engine.realPaint && !opts.erase) [cr, cg, cb] = prepareInk(engine, x, y, radius, layer, scale, [cr, cg, cb]);
     const rad = (dabs[d + 8] * Math.PI) / 180;
     const aspect = Math.max(1, dabs[d + 9] || 1);
     const eraser = opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));
-    const paint = Math.max(0, Math.min(1, dabs[d + 11] || 0));
+    if (ink) ink.full = opaque;
+    const paint = ink ? 1 : Math.max(0, Math.min(1, dabs[d + 11] || 0));
     const flags = dabs[d + 12];
     const colorize = opts.erase ? 0 : Math.floor(flags / 2) / 255;
     let lock = flags - 2 * Math.floor(flags / 2);
