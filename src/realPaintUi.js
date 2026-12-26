@@ -95,6 +95,8 @@ export function installRealPaintUi(app) {
   toggle('depositLoaded', 'DEPOSIT LOADED');
   slider('colourRate', 'COLOUR RATE');
 
+  pane.prepend(el('div', 'rp-label', 'SLIDERS ARE OFF FOR NOW'));
+
   function sync() {
     if (pane.classList.contains('hidden')) return;
     const s = settingsFor(key()), ok = availability(app);

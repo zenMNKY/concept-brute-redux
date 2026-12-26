@@ -51,6 +51,8 @@ function kmRefl(K, S) {
  * Uses rational Kubelka-Munk optical concentration mapping in linear light and exact
  * neutral symmetry (r == g == b -> (minC, (1-minC)/3, (1-minC)/3, (1-minC)/3)).
  */
+import { GLSL_INK_MIX, inkMix, isRealMix } from './inkMix.js';
+
 export function srgb01ToPigmentWeights(r, g, b, out = _latMix, off = 0) {
   const lr = srgbToLin01(r);
   const lg = srgbToLin01(g);
@@ -152,6 +154,11 @@ export function mixboxLerp01(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) 
     out[off] = r2 < 0 ? 0 : (r2 > 1 ? 1 : r2);
     out[off + 1] = g2 < 0 ? 0 : (g2 > 1 ? 1 : g2);
     out[off + 2] = b2 < 0 ? 0 : (b2 > 1 ? 1 : b2);
+    return out;
+  }
+  if (isRealMix()) {
+    const c = inkMix([r1, g1, b1], [r2, g2, b2], t);
+    out[off] = c[0]; out[off + 1] = c[1]; out[off + 2] = c[2];
     return out;
   }
   srgb01ToLatent(r1, g1, b1, _latA, 0);
@@ -306,10 +313,12 @@ vec3 mixboxFromAccum(vec4 wSum, vec3 rSum, float invW) {
   return mixboxLinToSrgb(mixboxEvalKMLin(wSum * invW) + rSum * invW);
 }
 
+${GLSL_INK_MIX}
 vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
   float tc = clamp(t, 0.0, 1.0);
   if (tc <= 0.0001) return clamp(colA, 0.0, 1.0);
   if (tc >= 0.9999) return clamp(colB, 0.0, 1.0);
+  if (u_realMix == 1) return inkLerp(colA, colB, tc);
   vec3 diffAB = colA - colB;
   if (dot(diffAB, diffAB) <= 0.000004) return clamp(mix(colA, colB, tc), 0.0, 1.0);
   MixboxLatent a = mixboxToLatent(colA);

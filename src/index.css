@@ -2311,7 +2311,7 @@ input[type="range"] {
     flex-shrink: 0;
 }
 #panel-color-content { overflow-y: auto; overflow-x: hidden; min-height: 0; }
-#texture-settings {
+#texture-settings, #filter-settings {
     position: absolute;
     bottom: 100%;
     left: -2px;
@@ -6842,7 +6842,7 @@ textarea::-moz-selection,
     border-color: var(--win-border);
 }
 
-:where(.ui-panel:not([id^="modal-"])) :is(.color-slider-pack.compact, #texture-settings) {
+:where(.ui-panel:not([id^="modal-"])) :is(.color-slider-pack.compact, #texture-settings, #filter-settings) {
     background-color: var(--win-bg);
     color: var(--win-fg);
     border-color: var(--win-border);
@@ -7207,7 +7207,7 @@ select {
     color: var(--win-fg);
     border-color: var(--win-border);
 }
-#texture-settings {
+#texture-settings, #filter-settings {
     background-color: var(--win-bg);
     color: var(--win-fg);
     border-color: var(--win-border);
@@ -7943,7 +7943,7 @@ select {
 .topbar-wrap:has(> .hidden) .topbar-scroll-track { display: none !important; }
 
 /* Texture (dots) popup: grey theme, attached to the BOTTOM of the Colour window */
-#texture-settings {
+#texture-settings, #filter-settings {
     top: 100%;
     bottom: auto;
     margin-top: 6px;
@@ -8669,3 +8669,11 @@ select {
 .tip-swatch.tip-drop { outline: 3px solid #F15B85; outline-offset: -3px; }
 .mypaint-group-head .surface-group-toggle { justify-content: space-between; text-align: left; }
 #real-paint-pane .rp-off { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
+
+/* Filters drawer (same spot and size as the texture drawer) */
+#filter-settings.hidden { display: none; }
+#filter-settings .flt-tabs, #filter-settings .flt-actions { display: flex; gap: 3px; }
+#filter-settings .flt-tabs { margin-bottom: 8px; }
+#filter-settings .flt-tabs button, #filter-settings .flt-actions button { flex: 1; min-width: 0; font-size: 8px; font-weight: bold; padding: 1px 0; height: 18px; }
+#filter-settings .flt-label { display: flex; justify-content: space-between; font-size: 8px; font-weight: 900; margin-bottom: 2px; }
+#filter-settings input[type=range] { width: 100%; margin-bottom: 6px; height: 12px; cursor: pointer; touch-action: none; }

@@ -29,7 +29,8 @@ export function installPanelBehaviour() {
     return item ? item.panel : null;
   };
   window.addEventListener('pointerdown', (e) => {
-    const panel = e.button === 1 && handleAt(e.target);
+    const nib = e.pointerType === 'pen' && e.button === 2 && window.Capacitor?.getPlatform?.() === 'android';
+    const panel = (e.button === 1 || nib) && handleAt(e.target);
     if (!panel) return;
     e.preventDefault();
     e.stopImmediatePropagation();

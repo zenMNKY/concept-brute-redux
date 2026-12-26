@@ -1,4 +1,5 @@
 import { installTipShape } from './tipShape.js';
+import { selectLayerContent } from './selectLayer.js';
 import { installAuxDrag } from './engine/auxDrag.js';
 import { CHUNK_SIZE as DEFAULT_CHUNK_SIZE, LAYERS_COUNT, TOOLS } from './constants.js';
 import * as liquify from './tools/liquify.js';
@@ -3521,7 +3522,8 @@ export class Engine {
   }
 
   startTransform() {
-      if (!this.activeSelectionPath) return;
+      if (this.floatingSelection) return;
+      if (!this.activeSelectionPath && !selectLayerContent(this)) return;
       this._status('TRANSFORMING');
       this.gpuRenderer?.sumiSolver?.onSelectionWillChange?.(this);
       
@@ -5275,7 +5277,13 @@ export class Engine {
   }
 
   _applySelection() {
-    return applySelection(this);
+    const result = applySelection(this);
+    // A selection made only to move the whole layer goes away with the transform.
+    if (this._wholeLayerSelection && !this.floatingSelection) {
+      this._wholeLayerSelection = false;
+      this.clearSelection();
+    }
+    return result;
   }
 
   _handlePickerMove(e) {

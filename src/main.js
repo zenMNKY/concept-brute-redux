@@ -1,7 +1,9 @@
 import { setTipShape } from './tipShape.js';
 import { installTipWidget } from './tipWidget.js';
 import { installRealPaintUi } from './realPaintUi.js';
+import { setRealMix } from './inkMix.js';
 import { installPressureSettings } from './pressureCurve.js';
+import { installFilters } from './filters.js';
 import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
@@ -136,6 +138,7 @@ class App {
     this.palette.setStorage(this.storage, this.currentProjectId);
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
     this.engine.realPaint = (this.palette.config.canvasMixMode === 'real');
+    setRealMix(this.engine.realPaint);
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
     this.bgSwatches = new BgSwatchesUi(this);
@@ -2752,6 +2755,7 @@ class App {
     if (this.engine) {
       this.engine.physicalColorMix = isPhys;
       this.engine.realPaint = this.palette?.config?.canvasMixMode === 'real';
+      setRealMix(this.engine.realPaint);
     }
     const chkFluid = document.getElementById('chk-fluid-physical-mix');
     if (chkFluid) chkFluid.checked = isPhys;
@@ -2855,13 +2859,13 @@ class App {
     this.engine.app = this;
     installRealPaintUi(this);
     installPressureSettings();
+    this.filters = installFilters(this);
     const mirrorButton = document.getElementById('btn-side-mirror');
     mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));
     document.getElementById('btn-side-transform')?.addEventListener('click', () => {
       const engine = this.engine;
       if (engine.floatingSelection) engine._applySelection();
-      else if (engine.activeSelectionPath) engine.startTransform();
-      else this._showToolbarToast?.('Select an area first, then tap Transform');
+      else engine.startTransform(); // no selection: the whole layer
     });
     installPanelBehaviour();
     initFluidPaint(this);

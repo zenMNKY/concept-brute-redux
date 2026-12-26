@@ -160,18 +160,20 @@ jobs:
                   return true;
               }
 
-              private boolean penPanDown = false;
+              private int penButtons = 0;
 
-              // Wacom-style pens report their second button as stylus-secondary
-              // or tertiary, which the WebView does not pass to the page.
+              // The WebView drops or swaps a pen's barrel buttons, so the raw
+              // Android button state goes to the page (see engine/auxDrag.js).
               private boolean forwardPenButtons(View view, MotionEvent event) {
-                  int mask = MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_STYLUS_SECONDARY;
-                  boolean down = (event.getButtonState() & mask) != 0
-                          && event.getActionMasked() != MotionEvent.ACTION_CANCEL;
-                  if (down != penPanDown) {
-                      penPanDown = down;
+                  int tool = event.getToolType(0);
+                  if (tool != MotionEvent.TOOL_TYPE_STYLUS && tool != MotionEvent.TOOL_TYPE_ERASER) return false;
+                  int mask = MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY
+                          | MotionEvent.BUTTON_STYLUS_PRIMARY | MotionEvent.BUTTON_STYLUS_SECONDARY;
+                  int state = event.getActionMasked() == MotionEvent.ACTION_CANCEL ? 0 : event.getButtonState() & mask;
+                  if (state != penButtons) {
+                      penButtons = state;
                       getBridge().getWebView().evaluateJavascript(
-                              "window.__bruteNativeButtons && window.__bruteNativeButtons(" + down + ")", null);
+                              "window.__bruteNativeButtons && window.__bruteNativeButtons(" + state + ")", null);
                   }
                   return false;
               }
@@ -181,6 +183,7 @@ jobs:
                   super.load();
                   getBridge().getWebView().setOnHoverListener(this::forwardPenButtons);
                   getBridge().getWebView().setOnGenericMotionListener(this::forwardPenButtons);
+                  getBridge().getWebView().setOnTouchListener(this::forwardPenButtons);
               }
 
               @Override

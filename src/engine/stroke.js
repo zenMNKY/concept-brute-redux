@@ -4,7 +4,6 @@ import { TOOLS } from '../constants.js';
 import { paintWireframeIncrementally, startWireframeStroke, paintWireframeMove, endWireframeStroke, cancelWireframeStroke } from '../tools/wireframe.js';
 import { applyGlobalPressure } from '../pressureCurve.js';
 import { captureMirrorAxis, mirroredStamps } from '../mirror.js';
-import { paintRealStamps, strokeStart as realPaintStrokeStart } from '../realPaint.js';
 import { paintSmudgeOnChunks, startSmudgeStroke, endSmudgeStroke, cancelSmudgeStroke } from '../tools/smudge.js';
 import { paintFluidOnChunks, startFluidPaintStroke, endFluidPaintStroke, cancelFluidAfterEffect } from '../tools/fluidPaint.js';
 import { oilSettings, startOilPaintStroke, paintOilOnChunks, endOilPaintStroke, cancelOilPaintStroke } from '../tools/oilPaint.js';
@@ -23,8 +22,6 @@ import {
 import {
   startMainBrushStroke,
   paintMainBrushOnChunks,
-  getEffectiveBrushTipMask,
-  buildReliefOpts,
   endMainBrushStroke,
   cancelMainBrushStroke,
   beginMainBrushBatch,
@@ -550,11 +547,11 @@ export function _startStroke(e) {
       !this.gpuRenderer.gl.isContextLost()
   );
 
-  realPaintStrokeStart(this.app);
+  this.app?.filters?.cancel();
   captureMirrorAxis(this);
 
   if (toolType === TOOLS.SMUDGE) {
-      if (this.brush?.smudgeAlpha === false || this.realPaint || !gpuAvailable) {
+      if (this.brush?.smudgeAlpha === false || !gpuAvailable) {
           flushCommitQueueIfPending();
       }
       startSmudgeStroke(this, worldPos);
@@ -635,7 +632,7 @@ export function _startStroke(e) {
           }
       }
   } else if (toolType === TOOLS.BRUSH) {
-      if (this.realPaint || !startMainBrushStroke(this)) {
+      if (!startMainBrushStroke(this)) {
           if (this.activeLayer !== 0) {
               flushCommitQueueIfPending();
           }
@@ -1532,7 +1529,7 @@ export function flushStrokeMoveBatch(engine, queue) {
 
   const maxEvents = 24;
   const step = Math.max(1, Math.ceil(queue.length / maxEvents));
-  const batchMain = (bType === TOOLS.BRUSH && engine.useGpuMainBrush && !engine.realPaint);
+  const batchMain = (bType === TOOLS.BRUSH && engine.useGpuMainBrush);
   const batchEraser = (bType === TOOLS.ERASER && engine.useGpuEraser);
   if (batchMain) beginMainBrushBatch(engine);
   if (batchEraser) beginEraserBatch(engine);
@@ -2258,7 +2255,7 @@ export function _paintCurveOnChunks(
   };
 
   const batchEraser = (this.brush.type === TOOLS.ERASER && this.useGpuEraser);
-  const batchMainBrush = (this.brush.type === TOOLS.BRUSH && this.useGpuMainBrush && !this.realPaint);
+  const batchMainBrush = (this.brush.type === TOOLS.BRUSH && this.useGpuMainBrush);
   if (batchEraser) {
       beginEraserBatch(this);
   }
@@ -2473,12 +2470,6 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
               return;
           }
       }
-  }
-
-  if (this.realPaint && this.brush.type === TOOLS.BRUSH) {
-      const eff = getEffectiveBrushTipMask(tip, airbrush, this.brush.brushSharpen || 0);
-      paintRealStamps(this, stamps, flow, eff.canvas || tip, buildReliefOpts(this, dist));
-      return;
   }
 
   if (this.brush.type === TOOLS.BRUSH && this.useGpuMainBrush) {

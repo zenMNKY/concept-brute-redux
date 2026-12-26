@@ -4390,11 +4390,7 @@ export function initSelectionPanel(app) {
     const btnTransform = document.getElementById('btn-sel-transform');
     if (btnTransform) {
         btnTransform.onclick = () => {
-            if (app.engine?.activeSelectionPath) {
-                app.engine.startTransform();
-            } else {
-                app._status('CREATE A SELECTION FIRST');
-            }
+            app.engine?.startTransform(); // no selection: the whole layer
         };
     }
 

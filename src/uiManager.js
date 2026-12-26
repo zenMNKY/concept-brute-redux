@@ -2217,12 +2217,7 @@ export function setupUI(app) {
     if (btnTouchTransform) {
         btnTouchTransform.onclick = () => {
             if (app.engine) {
-                if (app.engine.activeSelectionPath) {
-                    app.engine.startTransform();
-                } else if (!app.engine.floatingSelection) {
-                    app._status('SELECT WITH LASSO FIRST');
-                    setTimeout(() => app._status(app.activeTool), 1500);
-                }
+                app.engine.startTransform(); // no selection: the whole layer
             }
         };
     }
