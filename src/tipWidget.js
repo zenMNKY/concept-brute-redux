@@ -1,5 +1,5 @@
 // Photoshop-style angle / roundness control drawn over the brush tip preview.
-// Green dot rotates; either blue dot squeezes. Works for both brush kinds.
+// Red dot rotates; either blue dot squeezes. Works for both brush kinds.
 import { setTipShape, shapedTip } from './tipShape.js';
 import { getMyPaintSetting } from './myPaintBrushes.js';
 
@@ -12,6 +12,7 @@ export function installTipWidget(app) {
   if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
 
   const preview = document.createElement('canvas');
+  preview.id = 'tip-editor-preview'; // shares the theme filter with the editor canvas
   preview.width = preview.height = 128;
   preview.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:4;';
   const svg = document.createElementNS(NS, 'svg');
@@ -29,7 +30,7 @@ export function installTipWidget(app) {
   const ring = make('ellipse', { cx: 50, cy: 50, rx: 42, ry: 42, ...line, 'stroke-width': 0.9 });
   const label = make('text', { x: 97, y: 9, 'text-anchor': 'end', 'font-size': 7, 'font-weight': 700, fill: '#8a8a8a' });
   const dot = (fill) => make('circle', { r: 4, fill, stroke: '#fff', 'stroke-width': 1.4, style: 'pointer-events:all;cursor:grab;touch-action:none' });
-  const green = dot('#4cd94c'), blueA = dot('#0a7cff'), blueB = dot('#0a7cff');
+  const rotator = dot('#F15B85'), blueA = dot('#0071BD'), blueB = dot('#0071BD');
   box.append(preview, svg);
 
   const activeMyb = () => {
@@ -53,7 +54,7 @@ export function installTipWidget(app) {
     ring.setAttribute('ry', String(R * v.round));
     ring.setAttribute('transform', `rotate(${-v.angle} 50 50)`);
     const put = (n, x, y) => { n.setAttribute('cx', x); n.setAttribute('cy', y); };
-    put(green, 50 + ax * R, 50 + ay * R);
+    put(rotator, 50 + ax * R, 50 + ay * R);
     put(blueA, 50 - ay * R * v.round, 50 + ax * R * v.round);
     put(blueB, 50 + ay * R * v.round, 50 - ax * R * v.round);
     label.textContent = `${Math.round(v.angle)}°`;
@@ -105,11 +106,11 @@ export function installTipWidget(app) {
     draw(v);
     apply(v, false);
   };
-  [green, blueA, blueB].forEach((n) => {
+  [rotator, blueA, blueB].forEach((n) => {
     n.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      drag = { id: e.pointerId, rotate: n === green, value: read() };
+      drag = { id: e.pointerId, rotate: n === rotator, value: read() };
       try { n.setPointerCapture(e.pointerId); } catch (_) {}
     });
     n.addEventListener('pointermove', (e) => { if (drag?.id === e.pointerId) move(e); });
@@ -122,8 +123,12 @@ export function installTipWidget(app) {
     n.addEventListener('pointerup', end);
     n.addEventListener('pointercancel', end);
   });
-  // Painting on the preview edits the unshaped tip, so show it while editing.
-  editor.addEventListener('pointerdown', () => { preview.style.display = 'none'; editor.style.opacity = '1'; });
+  // Erasing (E button) edits the unshaped tip, so show it while erasing.
+  editor.addEventListener('pointerdown', () => {
+    if (!app.tipManager?.isEraser) return;
+    preview.style.display = 'none';
+    editor.style.opacity = '1';
+  });
   window.addEventListener('pointerup', (e) => { if (e.target === editor) draw(read()); });
 
   const sync = () => { if (!drag) draw(read()); };

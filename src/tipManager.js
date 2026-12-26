@@ -857,17 +857,31 @@ export class TipManager {
       header.className = 'surface-group-toggle mypaint-group-toggle';
       const nameSpan = document.createElement('span');
       nameSpan.textContent = groupName;
+      nameSpan.title = 'Double-tap to rename';
       const arrowSpan = document.createElement('span');
       arrowSpan.className = 'surface-group-arrow';
       arrowSpan.textContent = collapsed ? '▶' : '▼';
       header.append(arrowSpan, nameSpan);
-      header.onclick = () => {
+      const toggle = () => {
         if (this._mpCollapsedGroups.has(groupName)) this._mpCollapsedGroups.delete(groupName);
         else this._mpCollapsedGroups.add(groupName);
         this._saveMyPaintCollapsedGroups();
         this._renderMyPaintPalette(true);
       };
-      headWrap.append(header, dragBtn);
+      let tapTimer = null;
+      header.onclick = (e) => {
+        if (this._mpSelected?.size) { this._moveSelectedMyPaint(groupName); return; }
+        if (e.target !== nameSpan) { toggle(); return; }
+        // A single tap on the name toggles too, after waiting for a second tap.
+        if (tapTimer) {
+          clearTimeout(tapTimer);
+          tapTimer = null;
+          this._renameMyPaintGroup(groupName, header);
+          return;
+        }
+        tapTimer = setTimeout(() => { tapTimer = null; toggle(); }, 260);
+      };
+      headWrap.append(dragBtn, header);
       section.appendChild(headWrap);
 
       const menu = document.createElement('div');
@@ -894,12 +908,124 @@ export class TipManager {
           slot._drawnCanvas = brush._stamp;
           slot.appendChild(thumb);
         }
-        slot.onclick = () => this.selectMyPaintBrush(idx);
+        this._bindMyPaintSlot(slot, brush, idx);
         innerGrid.appendChild(slot);
       });
       menu.appendChild(innerGrid);
       section.appendChild(menu);
       grid.appendChild(section);
+    });
+    this._syncMyPaintSelection();
+  }
+
+  // Tap selects the brush; long-press starts multi-select for moving.
+  _bindMyPaintSlot(slot, brush, idx) {
+    slot.dataset.mybId = brush.id;
+    let timer = null, held = false, x = 0, y = 0;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    slot.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      cancel();
+      held = false;
+      x = e.clientX; y = e.clientY;
+      timer = setTimeout(() => {
+        held = true;
+        (this._mpSelected ||= new Set()).add(brush.id);
+        this._syncMyPaintSelection();
+      }, 500);
+    });
+    slot.addEventListener('pointermove', (e) => {
+      if (Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel(); // scrolling
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => slot.addEventListener(n, cancel));
+    slot.addEventListener('contextmenu', (e) => e.preventDefault());
+    slot.onclick = () => {
+      if (held) { held = false; return; }
+      const sel = this._mpSelected;
+      if (!sel?.size) { this.selectMyPaintBrush(idx); return; }
+      if (sel.has(brush.id)) sel.delete(brush.id);
+      else sel.add(brush.id);
+      this._syncMyPaintSelection();
+    };
+  }
+
+  _syncMyPaintSelection() {
+    const grid = document.getElementById('tip-main-slots');
+    if (!grid) return;
+    const sel = this._mpSelected || new Set();
+    grid.querySelectorAll('.tip-swatch[data-myb-id]').forEach((slot) => {
+      slot.classList.toggle('mp-selected', sel.has(slot.dataset.mybId));
+    });
+    let bar = grid.querySelector('.mypaint-move-bar');
+    if (!sel.size) { bar?.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'mypaint-move-bar';
+      const text = document.createElement('span');
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'mini-btn';
+      cancel.textContent = 'CANCEL';
+      cancel.onclick = () => { this._mpSelected.clear(); this._syncMyPaintSelection(); };
+      bar.append(text, cancel);
+      grid.prepend(bar);
+    }
+    bar.firstChild.textContent = `${sel.size} SELECTED · TAP A GROUP NAME`;
+  }
+
+  _moveSelectedMyPaint(groupName) {
+    let moved = 0;
+    this.myPaintStore.brushes.forEach((b) => {
+      if (!this._mpSelected.has(b.id) || (b.group || 'DEFAULT') === groupName) return;
+      b.group = groupName;
+      moved++;
+    });
+    this._mpSelected.clear();
+    this.myPaintStore.save();
+    this._renderMyPaintPalette(true);
+    this._syncMyPaintSelection();
+    if (moved) this.onStatus?.(`MOVED ${moved} TO ${groupName}`);
+  }
+
+  _renameMyPaintGroup(oldName, header) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'mypaint-rename-input';
+    input.value = oldName;
+    input.maxLength = 24;
+    header.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const commit = (keep) => {
+      if (done) return;
+      done = true;
+      const name = input.value.trim().toUpperCase();
+      const brushes = this.myPaintStore.brushes;
+      const taken = brushes.some((b) => (b.group || 'DEFAULT') === name);
+      if (keep && name && name !== oldName && !taken) {
+        // Keep the group's place in the list and its folded state.
+        const shown = Array.from(document.querySelectorAll('#tip-main-slots .mypaint-group-section'))
+          .map((sec) => sec.dataset.group);
+        this._mpGroupOrder = shown.map((g) => (g === oldName ? name : g));
+        try { localStorage.setItem('brute_mypaint_group_order', JSON.stringify(this._mpGroupOrder)); } catch (_) {}
+        brushes.forEach((b) => { if ((b.group || 'DEFAULT') === oldName) b.group = name; });
+        if (this._mpCollapsedGroups.delete(oldName)) this._mpCollapsedGroups.add(name);
+        this._saveMyPaintCollapsedGroups();
+        this.myPaintStore.save();
+      } else if (keep && taken && name !== oldName) {
+        this.onStatus?.('THAT GROUP NAME IS ALREADY USED');
+      }
+      // The signature is unchanged on cancel, so force a rebuild.
+      const grid = document.getElementById('tip-main-slots');
+      if (grid) grid.dataset.mpSig = '';
+      this._renderMyPaintPalette(true);
+    };
+    input.addEventListener('blur', () => commit(true));
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // typing must not trigger app shortcuts
+      if (e.key === 'Enter') commit(true);
+      else if (e.key === 'Escape') commit(false);
     });
   }
 
@@ -1172,6 +1298,7 @@ export class TipManager {
 
     const updateCrosshair = (e, clampInside = false) => {
       if (!editorCrosshair) return;
+      if (!this.isEraser) { hideCrosshair(); return; }
       const rect = this._editorRect || this.editorCanvas.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       let lx = e.clientX - rect.left;
@@ -1208,6 +1335,7 @@ export class TipManager {
     const startDraw = (e) => {
       if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
+      if (!this.isEraser) return; // strokes never paint over the stamp
       try {
         this.editorCanvas.setPointerCapture(e.pointerId);
       } catch (_) {}
@@ -1838,6 +1966,7 @@ export class TipManager {
       this._renderMyPaintPalette(forceRedraw);
       return;
     }
+    this._mpSelected?.clear();
     const mainGrid = document.getElementById('tip-main-slots');
     if (mainGrid) {
       const existingMain = mainGrid.querySelectorAll('.tip-swatch');

@@ -344,6 +344,36 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 }
 .mypaint-group-section { margin-bottom: 6px; }
 
+/* Long-press selection: move .myb brushes between groups */
+.mypaint-group-section .tip-swatch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mypaint-group-section .tip-swatch.mp-selected { outline: 3px solid #0071BD; outline-offset: -3px; opacity: 0.7; }
+.mypaint-move-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 4px;
+    margin-bottom: 4px;
+    font-size: 8px;
+    font-weight: 900;
+    background: #0071BD;
+    color: #ffffff;
+}
+.mypaint-rename-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    background: var(--win-bg);
+    color: var(--win-fg);
+    border: 2px solid #0071BD;
+}
+
 #tip-tabs {
     display: flex;
     gap: 4px;
@@ -6888,7 +6918,7 @@ textarea::-moz-selection,
 }
 
 /* Invert black brush stamps / bristle previews so they read on the dark surface */
-:where(.ui-panel:not([id^="modal-"])) :where(#tip-editor-canvas, .tip-swatch canvas,
+:where(.ui-panel:not([id^="modal-"])) :where(#tip-editor-canvas, #tip-editor-preview, .tip-swatch canvas,
     #oil-bristle-preview, #sumi-bristle-preview) {
     filter: invert(1);
 }
@@ -7762,7 +7792,7 @@ select {
 }
 
 /* Tip/stencil preview canvases read better inverted on the dark surface */
-:where(#tip-editor-canvas, .tip-swatch canvas, #oil-bristle-preview, #sumi-bristle-preview,
+:where(#tip-editor-canvas, #tip-editor-preview, .tip-swatch canvas, #oil-bristle-preview, #sumi-bristle-preview,
     .tb-slot-card canvas, .tb-gif-strip canvas) {
     filter: invert(1);
 }

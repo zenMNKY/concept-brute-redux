@@ -347,7 +347,7 @@ export class SwatchesManager {
         this.save(); this.render();
       };
 
-      // Collapse toggle: boxed (#0071BD), sits where the old delete button was
+      // Collapse toggle: boxed (#0071BD), at the right end
       const collapseBox = document.createElement('button');
       collapseBox.className = 'swatch-gbtn swatch-collapse-box';
       collapseBox.type = 'button';
@@ -359,7 +359,7 @@ export class SwatchesManager {
         this.save(); this.render();
       };
 
-      head.append(collapseBox, nameEl, count, minus, add, drag);
+      head.append(drag, nameEl, count, minus, add, collapseBox);
 
       const grid = document.createElement('div');
       grid.className = 'swatches-grid';

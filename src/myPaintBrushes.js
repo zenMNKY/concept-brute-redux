@@ -594,6 +594,9 @@ export class MyPaintSettingsUi {
     canvas.width = 256;
     canvas.height = 256;
     Object.assign(canvas.style, { width: '100%', height: 'auto', aspectRatio: '1 / 1', touchAction: 'none' });
+    // Repaint the graph when the theme changes.
+    new MutationObserver(() => this._drawCurveEditor())
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     settingSel.onchange = () => this._refreshCurveEditor();
     inputSel.onchange = () => this._refreshCurveEditor();
     ['mypaint-curve-add', 'mypaint-curve-del'].forEach((id) => {
@@ -708,11 +711,18 @@ export class MyPaintSettingsUi {
     const ctx = canvas?.getContext('2d');
     if (!ctx) return;
     const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = '#ffffff';
+    const css = getComputedStyle(document.documentElement);
+    const themed = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const bg = themed('--win-bg', '#333333');
+    const grid = themed('--win-border', '#5a5a5a');
+    const axis = themed('--win-fg-dim', '#a1a1aa');
+    const edge = themed('--win-fg', '#e8e8e8');
+    canvas.style.background = bg;
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     ctx.lineWidth = 1;
     for (let i = 0; i <= 8; i++) {
-      ctx.strokeStyle = i === 4 ? '#8a8a8a' : '#d4d4d4';
+      ctx.strokeStyle = i === 4 ? axis : grid;
       const x = Math.min(W - 0.5, Math.round((W / 8) * i) + 0.5);
       const y = Math.min(H - 0.5, Math.round((H / 8) * i) + 0.5);
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
@@ -735,7 +745,7 @@ export class MyPaintSettingsUi {
     ctx.stroke();
     nodes.forEach((p) => {
       ctx.fillStyle = '#F15B85';
-      ctx.strokeStyle = '#000000';
+      ctx.strokeStyle = edge;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.rect(X(p[0]) - 6, Y(p[1]) - 6, 12, 12);
