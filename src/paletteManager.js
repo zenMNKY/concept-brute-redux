@@ -1589,6 +1589,8 @@ export class PaletteStudio {
             panelColor.style.width = `min(${w}px, 92vw)`;
             const texDrawer = document.getElementById('texture-settings');
             if (texDrawer) texDrawer.style.width = `min(${w}px, 92vw)`;
+            const fltDrawer = document.getElementById('filter-settings');
+            if (fltDrawer) fltDrawer.style.width = `min(${w}px, 92vw)`;
         }
 
         const shape = 'sv-square'; // cube picker only (square/triangle selection removed)

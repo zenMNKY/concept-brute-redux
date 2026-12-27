@@ -279,10 +279,10 @@ function drawPaintLayer(app, ctx, layerIndex) {
   ctx.restore();
 }
 
-export function compositeDocumentToCanvas(app, { alpha = false, maxDim = 5000 } = {}) {
+export function compositeDocumentToCanvas(app, { alpha = false, maxDim = 5000, bounds = null } = {}) {
   const eng = app.engine;
   if (eng?.flushPendingGpuCommits) eng.flushPendingGpuCommits();
-  const b = computeDocumentBounds(app);
+  const b = bounds || computeDocumentBounds(app);
   const scale = Math.min(1, maxDim / Math.max(b.w, b.h));
   const outW = Math.max(1, Math.round(b.w * scale));
   const outH = Math.max(1, Math.round(b.h * scale));
@@ -326,7 +326,7 @@ function renderSingleLayerCanvas(app, layerIndex, bounds, scale) {
 // ---------------------------------------------------------------- quick export
 export async function quickExport(app) {
   const isPng = getExportFormat() !== 'jpeg';
-  const canvas = compositeDocumentToCanvas(app, { alpha: isPng, maxDim: 5000 });
+  const canvas = compositeDocumentToCanvas(app, { alpha: isPng, maxDim: 5000, bounds: app.cropFrame?.bounds() });
   const mime = isPng ? 'image/png' : 'image/jpeg';
   const dataBase64 = isPng
     ? dataUrlBase64(canvas.toDataURL('image/png'))

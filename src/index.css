@@ -8664,3 +8664,20 @@ select {
 #filter-settings .flt-tabs button, #filter-settings .flt-actions button { flex: 1; min-width: 0; font-size: 8px; font-weight: bold; padding: 1px 0; height: 18px; }
 #filter-settings .flt-label { display: flex; justify-content: space-between; font-size: 8px; font-weight: 900; margin-bottom: 2px; }
 #filter-settings input[type=range] { width: 100%; margin-bottom: 6px; height: 12px; cursor: pointer; touch-action: none; }
+
+/* Export crop frame */
+#crop-frame-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; overflow: hidden; }
+#crop-frame-overlay .crop-dim { fill: none; fill-rule: evenodd; }
+#crop-frame-overlay .crop-hole, #crop-frame-overlay .crop-handle { display: none; }
+#crop-frame-overlay.editing .crop-dim { fill: rgba(0, 0, 0, 0.55); pointer-events: visiblePainted; cursor: move; touch-action: none; }
+#crop-frame-overlay.editing .crop-hole { display: inline; fill: transparent; pointer-events: all; touch-action: none; }
+#crop-frame-overlay.editing .crop-handle { display: inline; fill: #ffffff; stroke: #0071BD; stroke-width: 3; pointer-events: all; touch-action: none; }
+#crop-frame-overlay .crop-outline { fill: none; stroke: #0071BD; stroke-width: 2; stroke-dasharray: 8 6; }
+#crop-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; padding: 4px; background: var(--win-bg); color: var(--win-fg); border: 2px solid var(--win-border); pointer-events: auto; z-index: 116; }
+#crop-bar button { font-size: 9px; font-weight: 900; height: 22px; padding: 2px 6px; }
+#crop-bar span { font-size: 9px; font-weight: 900; padding: 0 4px; }
+
+/* Transform bar wraps instead of running off a narrow screen */
+#selection-mode-toolbar { width: max-content; }
+#selection-modes-container { flex-wrap: wrap; justify-content: center; }
+#filter-settings { max-height: 60vh; overflow-y: auto; }

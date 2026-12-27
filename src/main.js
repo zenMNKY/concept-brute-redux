@@ -3,6 +3,7 @@ import { installTipWidget } from './tipWidget.js';
 import { installPressureSettings } from './pressureCurve.js';
 import { installPenButtonSettings } from './penButtons.js';
 import { installFilters } from './filters.js';
+import { installCropFrame } from './cropFrame.js';
 import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
@@ -2857,12 +2858,20 @@ class App {
     installPressureSettings();
     installPenButtonSettings();
     this.filters = installFilters(this);
+    this.cropFrame = installCropFrame(this);
     const mirrorButton = document.getElementById('btn-side-mirror');
     mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));
     document.getElementById('btn-side-transform')?.addEventListener('click', () => {
       const engine = this.engine;
-      if (engine.floatingSelection) engine._applySelection();
-      else engine.startTransform(); // no selection: the whole layer
+      if (engine.floatingSelection) {
+        this.finishTransform();
+        // Go back to the tool used before, which closes the Selection window.
+        const back = this._toolBeforeTransform;
+        if (this.activeTool === TOOLS.LASSO) this.setTool(back && back !== TOOLS.LASSO ? back : TOOLS.BRUSH);
+      } else {
+        this._toolBeforeTransform = this.activeTool;
+        engine.startTransform(); // no selection: the whole layer
+      }
     });
     installPanelBehaviour();
     initFluidPaint(this);
@@ -2877,6 +2886,14 @@ class App {
     this.syncCanvasMixMode();
     this._renderColorHistory();
     this._observeWindowStates();
+  }
+
+  finishTransform() {
+    if (!this.engine?.floatingSelection) return;
+    this.engine._applySelection();
+    document.getElementById('selection-mode-toolbar')?.remove();
+    this.toggleSelectionStencilPanel(false); // the Selection window goes too
+    this.engine.refresh();
   }
 
   quickExport() {
@@ -6206,6 +6223,8 @@ class App {
   }
 
   setTool(tool, force = false, opts = {}) {
+    // Picking a tool finishes a transform, which also closes its bar.
+    if (!force && tool !== TOOLS.LASSO && tool !== TOOLS.PICKER) this.finishTransform();
     if (this.activeTool === tool && !force) {
       this._syncExclusiveToolSubPanels(tool);
       if (typeof opts.onLoaded === 'function') opts.onLoaded();

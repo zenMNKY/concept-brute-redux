@@ -6,20 +6,24 @@ import { hasActivePaintMask, applySelectionMaskToCtx } from './tools/selection.j
 const FILTERS = {
   blur: { label: 'BLUR', sliders: [['radius', 'RADIUS', 0, 100, 0, 'px']] },
   sharp: { label: 'SHARP', sliders: [['amount', 'AMOUNT', 0, 300, 0, '%'], ['radius', 'RADIUS', 1, 50, 2, 'px'], ['threshold', 'THRESHOLD', 0, 100, 0, '']] },
-  level: { label: 'LEVEL', sliders: [['brightness', 'BRIGHTNESS', -150, 150, 0, ''], ['contrast', 'CONTRAST', -50, 100, 0, '']] },
+  level: { label: 'LEVEL', sliders: [['inBlack', 'INPUT BLACK', 0, 253, 0, ''], ['gamma', 'MIDTONES (GAMMA ×100)', 10, 300, 100, ''], ['inWhite', 'INPUT WHITE', 2, 255, 255, ''],
+    ['outBlack', 'OUTPUT BLACK', 0, 255, 0, ''], ['outWhite', 'OUTPUT WHITE', 0, 255, 255, ''], ['brightness', 'BRIGHTNESS', -150, 150, 0, ''], ['contrast', 'CONTRAST', -50, 100, 0, '']] },
   hsv: { label: 'HSV', sliders: [['hue', 'HUE', -180, 180, 0, '°'], ['sat', 'SATURATION', -100, 100, 0, ''], ['val', 'VALUE', -100, 100, 0, ''], ['temp', 'TEMP', -100, 100, 0, ''], ['tint', 'TINT', -100, 100, 0, '']] }
 };
 const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
 const isNeutral = (id, v) => (id === 'blur' ? v.radius <= 0 : id === 'sharp' ? v.amount <= 0
-  : FILTERS[id].sliders.every(([k]) => v[k] === 0));
+  : FILTERS[id].sliders.every(([k, , , , def]) => v[k] === def));
 
-// "Modern" Brightness/Contrast: a curve that keeps pure black and white fixed.
+// Levels first, then "modern" Brightness/Contrast (keeps black and white fixed).
 function levelLut(v) {
   const lut = new Uint8ClampedArray(256);
   const gamma = Math.pow(2, -v.brightness / 100), k = 1 + v.contrast / 100;
   for (let i = 0; i < 256; i++) {
-    let x = Math.pow(i / 255, gamma);
+    const span = Math.max(2, v.inWhite - v.inBlack);
+    const inX = Math.min(1, Math.max(0, (i - v.inBlack) / span));
+    const levelled = (v.outBlack + Math.pow(inX, 100 / v.gamma) * (v.outWhite - v.outBlack)) / 255;
+    let x = Math.pow(levelled, gamma);
     x = x < 0.5 ? 0.5 * Math.pow(2 * x, k) : 1 - 0.5 * Math.pow(2 * (1 - x), k);
     lut[i] = Math.round(x * 255);
   }
@@ -72,8 +76,8 @@ export function installFilters(app) {
   drawer.id = 'filter-settings';
   drawer.className = 'hidden';
   drawer.innerHTML = '<div class="flt-tabs"></div><div class="flt-sliders"></div><div class="flt-actions">'
-    + '<button type="button" class="mini-btn" data-act="apply">APPLY</button>'
-    + '<button type="button" class="mini-btn" data-act="cancel">CANCEL</button></div>';
+    + '<button type="button" class="mini-btn" data-act="cancel">RESET</button>'
+    + '<button type="button" class="mini-btn" data-act="apply">APPLY</button></div>';
   textureDrawer.after(drawer);
 
   let active = 'blur', values = {}, session = null, timer = null, hidTexture = false;
@@ -310,6 +314,8 @@ export function installFilters(app) {
       // Both drawers share one spot; the texture mode itself stays on.
       hidTexture = !textureDrawer.classList.contains('hidden');
       textureDrawer.classList.add('hidden');
+      drawer.style.width = textureDrawer.style.width;
+      drawer.style.padding = textureDrawer.style.padding;
       select(active);
     } else {
       cancel();
