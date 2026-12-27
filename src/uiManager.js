@@ -1,6 +1,6 @@
 import { airSettings } from './tools/airPaint.js';
 import { fluidSettings } from './tools/fluidPaint.js';
-import { getAutoClose, setAutoClose } from './panelBehaviour.js';
+
 import { useTilt, setUseTilt, followStroke, FOLLOW_CHECKBOXES } from './orientation.js';
 import { getStabilizer, setStabilizer } from './stabilizer.js';
 import { TOOLS, LAYERS_COUNT } from './constants.js';
@@ -1854,11 +1854,7 @@ export function setupUI(app) {
         document.getElementById('pressure-flow-val').innerText = val.toFixed(1);
         app.updateActiveSetting('pressureFlowInfluence', val);
     };
-    const autoClose = document.getElementById('chk-auto-close-panels');
-    if (autoClose) {
-        autoClose.checked = getAutoClose();
-        autoClose.onchange = () => setAutoClose(autoClose.checked);
-    }
+
     const tiltBox = document.getElementById('chk-use-tilt');
     if (tiltBox) {
         const tools = { oil: oilSettings, fluid: fluidSettings, air: airSettings, sumi: sumiSettings, dry: drySettings };

@@ -1,5 +1,5 @@
-// Side-toolbar windows: middle-click the title bar to shade / unshade, and
-// optionally close a window shortly after the pointer leaves it.
+// Side-toolbar windows: middle-click the title bar (or a round window icon)
+// to shade / unshade.
 const PANELS = [
   ['btn-settings', 'panel-settings'],
   ['btn-toggle-ref-window', 'panel-images'],
@@ -8,16 +8,14 @@ const PANELS = [
   ['btn-toggle-swatches', 'panel-swatches'],
   ['btn-toggle-color-window', 'panel-color']
 ];
-const KEY = 'brute_auto_close_panels';
 import { buttonMask } from './penButtons.js';
-export const getAutoClose = () => { try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; } };
-export const setAutoClose = (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (_) {} };
 
-export function installPanelBehaviour() {
+export function installPanelBehaviour(app) {
   const items = PANELS.map(([b, p]) => ({
-    btn: document.getElementById(b), panel: document.getElementById(p), armed: false, used: false, timer: 0
+    btn: document.getElementById(b), panel: document.getElementById(p)
   })).filter((i) => i.btn && i.panel);
   let hover = { x: -1, y: -1 };
+  window.addEventListener('pointermove', (e) => { hover = { x: e.clientX, y: e.clientY }; }, true);
 
   let lastShade = 0;
   const shade = (panel) => {
@@ -28,8 +26,9 @@ export function installPanelBehaviour() {
     const b = panel.querySelector('.panel-minimize-btn');
     if (b) { b.innerText = min ? '+' : '_'; b.title = min ? 'Expand window' : 'Minimize window'; }
   };
+  if (app) app.shadePanel = shade;
   const handleAt = (el) => {
-    const h = el?.closest?.('.panel-handle');
+    const h = el?.closest?.('.panel-handle, .panel-dot');
     const item = h && items.find((i) => i.panel.contains(h));
     return item ? item.panel : null;
   };
@@ -51,42 +50,4 @@ export function installPanelBehaviour() {
     if (panel) shade(panel);
   };
 
-  const cancel = (i) => { clearTimeout(i.timer); i.timer = 0; };
-  const busy = (i) => {
-    const a = document.activeElement;
-    return a && i.panel.contains(a) && a.matches('select, textarea, input[type="text"], input[type="number"], input[type="color"]');
-  };
-  const schedule = (i) => {
-    if (i.timer) return;
-    i.timer = setTimeout(() => {
-      i.timer = 0;
-      if (!getAutoClose() || busy(i)) return;
-      i.armed = i.used = false;
-      i.panel.classList.add('hidden');
-      i.btn.classList.remove('active-tool');
-    }, 900);
-  };
-  // Only windows opened from their toolbar button, and then visited, close.
-  items.forEach((i) => i.btn.addEventListener('click', () => {
-    cancel(i);
-    setTimeout(() => { i.armed = !i.panel.classList.contains('hidden'); i.used = false; }, 0);
-  }));
-
-  const watch = (e, pressed) => {
-    hover = { x: e.clientX, y: e.clientY };
-    if (!getAutoClose()) return;
-    for (const i of items) {
-      if (!i.armed || i.panel.classList.contains('hidden')) continue;
-      const r = i.panel.getBoundingClientRect();
-      const inside = i.panel.contains(e.target) || (e.clientX >= r.left - 20 && e.clientX <= r.right + 20 &&
-        e.clientY >= r.top - 20 && e.clientY <= r.bottom + 20);
-      // Pop-ups and child windows count as still using the panel.
-      const popup = !inside && e.target?.closest?.('.ui-panel, .project-context-menu, [id^="modal-"]');
-      if (inside) { i.used = true; cancel(i); }
-      else if (popup) cancel(i);
-      else if (i.used && (pressed || !e.buttons)) schedule(i);
-    }
-  };
-  window.addEventListener('pointermove', (e) => watch(e, false), true);
-  window.addEventListener('pointerdown', (e) => watch(e, true), true);
 }

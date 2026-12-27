@@ -1,3 +1,4 @@
+import { isColorTip } from './colorTip.js';
 import { installTipShape } from './tipShape.js';
 import { selectLayerContent } from './selectLayer.js';
 import { installAuxDrag } from './engine/auxDrag.js';
@@ -5946,9 +5947,11 @@ export class Engine {
             tctx.filter = `contrast(${contrast}%)`;
         }
         tctx.drawImage(this.brush.tip, (s-dSize)/2, (s-dSize)/2, dSize, dSize);
-        tctx.globalCompositeOperation = 'source-in';
-        tctx.fillStyle = color; 
-        tctx.fillRect(0,0,s,s);
+        if (!isColorTip(this.brush.tip)) {
+            tctx.globalCompositeOperation = 'source-in';
+            tctx.fillStyle = color; 
+            tctx.fillRect(0,0,s,s);
+        }
     }
     
     const tipVer = this.brush.tip._tipVersion || 0;

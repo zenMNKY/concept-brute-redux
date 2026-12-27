@@ -11,6 +11,7 @@
  *   tile sub-rects to Canvas2D on endStroke() with backupChunkLayer undo fidelity.
  */
 
+import { isColorTip } from '../colorTip.js';
 import { backupChunkRect } from '../engine/backupPool.js';
 import { collectChunkKeysForWorldRect } from '../engine/gpuCommitQueue.js';
 import { hasActivePaintMask, getActivePaintMaskBounds } from './selection.js';
@@ -114,6 +115,7 @@ uniform sampler2D u_tip;
 uniform sampler2D u_shadowTex;
 uniform sampler2D u_highlightTex;
 uniform int u_mode;        // 0 = rect chisel, 1 = tip texture, 3 = relief shadow/highlight
+uniform int u_colorTip;
 uniform int u_hasSelMask;
 uniform sampler2D u_selMask;
 uniform vec4 u_selMaskRect;
@@ -145,10 +147,12 @@ void main() {
     return;
   }
 
-  float maskA = (u_mode == 1) ? texture(u_tip, v_uv).a : 1.0;
-  float a = clamp(maskA * v_gain * selA, 0.0, 1.0);
+  vec4 tipTexel = (u_mode == 1) ? texture(u_tip, v_uv) : vec4(1.0);
+  float a = clamp(tipTexel.a * v_gain * selA, 0.0, 1.0);
   if (a <= 0.001) discard;
-  outColor = vec4(v_color.rgb * a, a);
+  // A coloured stamp paints its own colours (the texture is premultiplied).
+  vec3 rgb = (u_colorTip == 1 && u_mode == 1) ? tipTexel.rgb / max(tipTexel.a, 0.001) : v_color.rgb;
+  outColor = vec4(rgb * a, a);
 }
 `;
 
@@ -326,7 +330,7 @@ export class GpuMainBrushSolver {
         label: 'MainBrush:stamp',
         uniforms: [
           'u_dstRect', 'u_useUniformInst', 'u_inst0', 'u_inst1', 'u_inst2',
-          'u_tip', 'u_shadowTex', 'u_highlightTex', 'u_mode',
+          'u_tip', 'u_shadowTex', 'u_highlightTex', 'u_mode', 'u_colorTip',
           'u_hasSelMask', 'u_selMask', 'u_selMaskRect',
           'u_reliefWeight', 'u_reliefIsHighlight'
         ]
@@ -612,6 +616,7 @@ export class GpuMainBrushSolver {
       gl.bindTexture(gl.TEXTURE_2D, this.tipTex);
       gl.uniform1i(this.stampLocs.u_tip, 0);
       gl.uniform1i(this.stampLocs.u_mode, 1);
+      gl.uniform1i(this.stampLocs.u_colorTip, this._colorTip ? 1 : 0);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.tipTex);
       gl.uniform1i(this.stampLocs.u_selMask, 1);
@@ -793,6 +798,7 @@ export class GpuMainBrushSolver {
 
     this._uploadedTipKey = tipKey;
     this._uploadedTipCanvas = tipCanvasOrImg;
+    this._colorTip = isColorTip(tipCanvasOrImg);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.tipTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -1200,6 +1206,7 @@ export class GpuMainBrushSolver {
       gl.bindTexture(gl.TEXTURE_2D, this.tipTex);
       gl.uniform1i(this.stampLocs.u_tip, 0);
       gl.uniform1i(this.stampLocs.u_mode, mode);
+      gl.uniform1i(this.stampLocs.u_colorTip, this._colorTip ? 1 : 0);
       gl.uniform1f(this.stampLocs.u_reliefWeight, 1.0);
       gl.uniform1i(this.stampLocs.u_reliefIsHighlight, 0);
 
@@ -1312,6 +1319,7 @@ export class GpuMainBrushSolver {
           gl.uniform4f(this.stampLocs.u_inst2, data[base + 8], data[base + 9], data[base + 10], data[base + 11]);
 
           gl.uniform1i(this.stampLocs.u_mode, mode);
+          gl.uniform1i(this.stampLocs.u_colorTip, this._colorTip ? 1 : 0);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
 
@@ -1791,6 +1799,7 @@ function getGpuMainBrushSolver(engine, opts = {}) {
 }
 
 function getEffectiveBrushTipMask(tip, airbrush = 0, sharpen = 0) {
+  if (isColorTip(tip)) { airbrush = 0; sharpen = 0; }
   if (!tip || (tip.width || tip.naturalWidth || 0) <= 0) {
     return { canvas: null, key: 'none' };
   }

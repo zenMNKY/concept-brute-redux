@@ -1,3 +1,4 @@
+import { isColorTip, cutBackground } from './colorTip.js';
 import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractZipEntries, imageBytesToThumbDataURL } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
@@ -82,6 +83,17 @@ export function buildTipCanvasFromSource(src, mode = 'auto') {
     }
 
     const useSourceAlpha = transparentCount > innerTotal * 0.02;
+    // A colourful picture keeps its colours as a coloured stamp.
+    outCtx.putImageData(imgData, 0, 0);
+    if (isColorTip(out)) {
+      if (!useSourceAlpha) {
+        cutBackground(imgData);
+        outCtx.putImageData(imgData, 0, 0);
+      }
+      out._colorCheck = null;
+      return out;
+    }
+    out._colorCheck = null;
     let darkBg = false;
     if (!useSourceAlpha) {
       let edgeLumSum = 0;
@@ -1961,6 +1973,7 @@ export class TipManager {
   }
 
   _renderPalette(forceRedraw = false) {
+    queueMicrotask(() => this._markColorTips());
     if (!this._isUiReady) return;
     this._syncTabButtons();
     if (this.brushTab === 'mypaint') {
@@ -2075,6 +2088,17 @@ export class TipManager {
     this._renderPalette(true);
     this._saveActiveIndices();
     this._scheduleSaveToStorage();
+  }
+
+  _markColorTips() {
+    const slots = document.querySelectorAll('#tip-main-slots .tip-swatch:not([data-myb-id])');
+    slots.forEach((slot, i) => {
+      const on = isColorTip(this.tips[i]?.canvas);
+      slot.querySelectorAll('canvas').forEach((c) => c.classList.toggle('color-tip', on));
+    });
+    const current = isColorTip(this.tips[this.activeBankIndex]?.canvas);
+    document.getElementById('tip-editor-canvas')?.classList.toggle('color-tip', current);
+    document.getElementById('tip-editor-preview')?.classList.toggle('color-tip', current);
   }
 
   _saveActiveIndices() {

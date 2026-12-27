@@ -2,6 +2,7 @@ import { stampAngle } from '../orientation.js';
 import { beginStabilizer, stabilizePoint, finishStabilizer } from '../stabilizer.js';
 import { TOOLS } from '../constants.js';
 import { paintWireframeIncrementally, startWireframeStroke, paintWireframeMove, endWireframeStroke, cancelWireframeStroke } from '../tools/wireframe.js';
+import { penInfluence } from '../penToggles.js';
 import { applyGlobalPressure } from '../pressureCurve.js';
 import { captureMirrorAxis, mirroredStamps } from '../mirror.js';
 import { paintSmudgeOnChunks, startSmudgeStroke, endSmudgeStroke, cancelSmudgeStroke } from '../tools/smudge.js';
@@ -432,8 +433,8 @@ export function _startStroke(e) {
       const isOilSub = (this.brush.type === TOOLS.FLUID && oilSettings.mode && oilSettings.mode !== 'fluid');
       const sizeInf = (this.brush.type === TOOLS.LIQUIFY)
           ? 0.0
-          : (this.brush.pressureSizeInfluence !== undefined ? this.brush.pressureSizeInfluence : (this.brush.pressureInfluence ?? 1.0));
-      const opacInf = this.brush.pressureOpacityInfluence !== undefined ? this.brush.pressureOpacityInfluence : (this.brush.pressureInfluence ?? 1.0);
+          : penInfluence(this, 'size');
+      const opacInf = penInfluence(this, 'opacity');
       const sizeFactor = sizeInf <= 1.0
           ? ((1 - sizeInf) + pressure * sizeInf)
           : Math.pow(pressure, sizeInf);
@@ -1218,7 +1219,7 @@ export function _moveStroke(e) {
   let dynamicSize = this.brush.size * sizeMod;
   
   if (!isLiquify && this.brush.pressureEnabled && e.pointerType === 'pen') {
-      const inf = this.brush.pressureSizeInfluence !== undefined ? this.brush.pressureSizeInfluence : (this.brush.pressureInfluence ?? 1.0);
+      const inf = penInfluence(this, 'size');
       const sizeFactor = inf <= 1.0
           ? ((1 - inf) + this.lastPressure * inf)
           : Math.pow(this.lastPressure, inf);
@@ -1239,7 +1240,7 @@ export function _moveStroke(e) {
   
   const isOilToolSub = (this.brush.type === TOOLS.FLUID && oilSettings.mode && oilSettings.mode !== 'fluid');
   if (this.brush.pressureEnabled && e.pointerType === 'pen' && !isOilToolSub) {
-      const inf = this.brush.pressureOpacityInfluence !== undefined ? this.brush.pressureOpacityInfluence : (this.brush.pressureInfluence ?? 1.0);
+      const inf = penInfluence(this, 'opacity');
       const opacFactor = inf <= 1.0
           ? ((1 - inf) + this.lastPressure * inf)
           : Math.pow(this.lastPressure, inf);
@@ -3004,7 +3005,7 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
 
 // AFFECTED FLOW: how strongly pen pressure scales flow (0 = not at all).
 function pressureFlow(engine) {
-  const inf = engine.brush.pressureFlowInfluence || 0;
+  const inf = penInfluence(engine, 'flow');
   if (!inf || !engine.brush.pressureEnabled) return 1;
   const p = Math.max(0.01, Math.min(1, engine._penPressure ?? 1));
   return Math.max(0.02, inf <= 1 ? (1 - inf) + p * inf : Math.pow(p, inf));

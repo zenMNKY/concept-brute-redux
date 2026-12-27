@@ -1,4 +1,5 @@
 import { mirrorPoint } from './mirror.js';
+import { mybWithToggles } from './penToggles.js';
 import { evalCurve } from './myPaintBrushes.js';
 import { backupChunkRect } from './engine/backupPool.js';
 import { logEvent } from './appLogger.js';
@@ -164,6 +165,7 @@ function simpleHash(str) {
 
 function buildHandleSync(brush, colorHex) {
   if (!api || !brush) return null;
+  brush = mybWithToggles(brush);
   const key = `${brush.id}|${simpleHash(brushToLibMyPaintJson(brush))}|${colorHex || ''}`;
   if (currentHandle && currentKey === key) return currentHandle;
   if (currentHandle) { try { api.brushFree(currentHandle); } catch (_) {} currentHandle = null; }

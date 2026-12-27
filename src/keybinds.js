@@ -147,6 +147,7 @@ export const DEFAULT_KEYBIND_ACTIONS = [
   { id: 'file_save', category: 'edit_file', label: 'Save Project', note: 'Force save current project to IndexedDB', scope: 'global_press', type: 'press', defaults: [b('s', { ctrl: true }), null] },
   { id: 'file_export', category: 'edit_file', label: 'Export Image', note: 'Open PNG Export modal / region selector', scope: 'global_press', type: 'press', defaults: [b('s', { ctrl: true, shift: true }), null] },
   { id: 'quick_export', category: 'edit_file', label: 'Quick Export', note: 'Export the whole canvas as PNG / JPEG / PSD (per Settings format)', scope: 'global_press', type: 'press', defaults: [b('e', { ctrl: true, shift: true }), null] },
+  { id: 'toggle_crop_frame', category: 'edit_file', label: 'Crop Frame', note: 'Show / hide the Quick Export crop frame', scope: 'global_press', type: 'press', defaults: [b('f', { shift: true }), null] },
   { id: 'cancel_close', category: 'edit_file', label: 'Cancel / Close Modals', note: 'Clear selection, cancel tip capture, close dialogs', scope: 'global_press', type: 'press', defaults: [b('escape'), null] },
 
   // 7. INTERFACE WINDOWS (vertical side toolbar, right edge)

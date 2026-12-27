@@ -39,8 +39,39 @@ export function installCropFrame(app) {
   };
   const openBtn = button('CROP FRAME', () => { load(); if (editing) done(); else edit(); }, 'layer-drawer-toggle-btn ref-bw-btn');
   openBtn.title = 'Choose the region Quick Export saves';
-  const eyeBtn = button('HIDE FRAME', () => { if (!state) return; state.show = !state.show; save(); update(); }, 'layer-drawer-toggle-btn ref-bw-btn');
-  row.append(openBtn, eyeBtn);
+  row.append(openBtn);
+  // ON/OFF row like the camera one, then the frame colour.
+  const switchRow = document.createElement('div');
+  switchRow.className = 'ref-camera-slot crop-slot';
+  switchRow.title = 'Show the crop frame (Shift+F)';
+  switchRow.innerHTML = '<span class="ref-camera-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2v16h16M2 6h16v16"/></svg><span>FRAME</span></span>';
+  const eyeBtn = button('OFF', () => toggle(), 'gi-toggle-btn ref-camera-toggle-btn');
+  switchRow.appendChild(eyeBtn);
+  const colours = document.createElement('div');
+  colours.className = 'crop-colours';
+  const swatches = ['#F15B85', '#0071BD'].map((c) => {
+    const b = button('', () => { colour = c; try { localStorage.setItem('brute_crop_colour', c); } catch (_) {} paint(); }, 'crop-colour');
+    b.style.background = c;
+    b.title = c === '#F15B85' ? 'Red frame' : 'Blue frame';
+    b.setAttribute('aria-label', b.title);
+    colours.appendChild(b);
+    return b;
+  });
+  row.after(switchRow, colours);
+  let colour = '#0071BD';
+  try { colour = localStorage.getItem('brute_crop_colour') || colour; } catch (_) {}
+  function paint() {
+    document.documentElement.style.setProperty('--crop-colour', colour);
+    swatches.forEach((b, i) => b.classList.toggle('picked', ['#F15B85', '#0071BD'][i] === colour));
+  }
+  function toggle() {
+    load();
+    if (!state) { preset(window.screen.width / window.screen.height); state.show = true; }
+    else state.show = !state.show;
+    save();
+    update();
+  }
+  paint();
 
   const world = (e) => {
     const r = engine().getContainerRect();
@@ -106,6 +137,8 @@ export function installCropFrame(app) {
   }
 
   function preset(ratio) {
+    build();
+    buildBar();
     const e = engine(), r = e.getContainerRect();
     let w, h;
     if (!ratio) { // the device screen, pixel for pixel
@@ -176,8 +209,10 @@ export function installCropFrame(app) {
   function update() {
     const visible = !!state && (editing || state.show);
     openBtn.classList.toggle('active-btn', editing);
-    eyeBtn.style.display = state ? '' : 'none';
-    eyeBtn.textContent = state?.show ? 'HIDE FRAME' : 'SHOW FRAME';
+    const on = !!state?.show;
+    eyeBtn.textContent = on ? 'ON' : 'OFF';
+    eyeBtn.classList.toggle('active', on);
+    eyeBtn.setAttribute('aria-pressed', String(on));
     if (bar) bar.style.display = editing ? 'flex' : 'none';
     cancelAnimationFrame(raf);
     if (!visible) { if (svg) svg.style.display = 'none'; return; }
@@ -200,6 +235,7 @@ export function installCropFrame(app) {
   row.addEventListener('pointerenter', load);
 
   return {
+    toggle,
     // Region for Quick Export, or null for the whole document.
     bounds() {
       load();

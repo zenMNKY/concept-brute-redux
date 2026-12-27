@@ -8681,3 +8681,41 @@ select {
 #selection-mode-toolbar { width: max-content; }
 #selection-modes-container { flex-wrap: wrap; justify-content: center; }
 #filter-settings { max-height: 60vh; overflow-y: auto; }
+
+/* Pen pressure buttons beside SIZE / OPACITY / FLOW */
+.slider-header .pen-toggle { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 14px; padding: 0; margin: 0 2px 0 auto; background: transparent; color: var(--win-fg-dim, #a1a1aa); border: 1px solid var(--win-border, #5a5a5a); cursor: pointer; }
+.slider-header .pen-toggle.on { background: #0071BD; border-color: #0071BD; color: #ffffff; }
+.slider-header .pen-toggle:disabled { opacity: 0.3; cursor: default; }
+
+/* Coloured stamps keep their colours in the dark themes */
+canvas.color-tip { filter: none !important; }
+
+/* Brushes / Layers / Colour / Reference shade to round icons */
+.panel-dot { display: none; }
+#panel-brush-tips.iconable.panel-minimized:not(.hidden),
+#panel-layers.iconable.panel-minimized:not(.hidden),
+#panel-color.iconable.panel-minimized:not(.hidden),
+#panel-images.iconable.panel-minimized:not(.hidden) {
+    display: flex !important; width: 42px !important; height: 42px !important; min-width: 0 !important; min-height: 0 !important;
+    max-width: 42px !important; max-height: 42px !important; padding: 0 !important; overflow: hidden !important;
+    border-radius: 50% !important; border: 2px solid var(--win-border, #5a5a5a) !important; resize: none !important;
+}
+.ui-panel.iconable.panel-minimized > :not(.panel-dot) { display: none !important; }
+.ui-panel.iconable.panel-minimized > .panel-dot {
+    display: flex !important; flex: 1; align-items: center; justify-content: center; border-radius: 50%;
+    background: var(--win-bg, #333333); color: var(--win-fg, #e8e8e8); font-size: 17px; font-weight: 900;
+    cursor: pointer; touch-action: none; user-select: none;
+}
+.iconable > .panel-handle { touch-action: none; }
+
+/* Save and Settings stand out on the side toolbar */
+#btn-save.tool-btn { border: 2px solid #0071BD !important; }
+#btn-settings.tool-btn { border: 2px solid #F15B85 !important; }
+
+/* Crop frame row, colours and a slightly see-through frame */
+.crop-slot { margin-top: 3px; }
+.crop-colours { display: flex; gap: 4px; margin: 3px 0; }
+.crop-colours .crop-colour { flex: 1; height: 14px; padding: 0; border: 2px solid var(--win-border, #5a5a5a); cursor: pointer; }
+.crop-colours .crop-colour.picked { border-color: var(--win-fg, #ffffff); }
+#crop-frame-overlay .crop-outline { stroke: var(--crop-colour, #0071BD); stroke-opacity: 0.6; }
+#crop-frame-overlay.editing .crop-handle { stroke: var(--crop-colour, #0071BD); fill-opacity: 0.7; stroke-opacity: 0.8; }

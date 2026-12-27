@@ -4,6 +4,8 @@ import { installPressureSettings } from './pressureCurve.js';
 import { installPenButtonSettings } from './penButtons.js';
 import { installFilters } from './filters.js';
 import { installCropFrame } from './cropFrame.js';
+import { installPenToggles, mybFlowCurve } from './penToggles.js';
+import { installWindowIcons } from './windowIcons.js';
 import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
@@ -2859,6 +2861,8 @@ class App {
     installPenButtonSettings();
     this.filters = installFilters(this);
     this.cropFrame = installCropFrame(this);
+    installPenToggles(this);
+    installWindowIcons(this);
     const mirrorButton = document.getElementById('btn-side-mirror');
     mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));
     document.getElementById('btn-side-transform')?.addEventListener('click', () => {
@@ -2873,7 +2877,7 @@ class App {
         engine.startTransform(); // no selection: the whole layer
       }
     });
-    installPanelBehaviour();
+    installPanelBehaviour(this);
     initFluidPaint(this);
     initAirPaint(this);
     initSumiPaint(this);
@@ -4388,6 +4392,13 @@ class App {
       }
 
       // 3c. Quick export (PNG / JPEG / PSD per Settings)
+      if (hit('toggle_crop_frame')) {
+        if (e.repeat) return;
+        e.preventDefault();
+        this.cropFrame?.toggle();
+        return;
+      }
+
       if (hit('quick_export')) {
         if (e.repeat) return;
         e.preventDefault();
@@ -6659,7 +6670,7 @@ class App {
         zoom: viewzoom,
         size: toolbar.size,
         tilt: penTilt,
-        flowCurve: myb?.settings?.flow?.nodes?.pressure || myb?.settings?.flow?.curves?.pressure,
+        flowCurve: mybFlowCurve(myb, myb?.settings?.flow?.nodes?.pressure || myb?.settings?.flow?.curves?.pressure),
         strength: Math.max(0, Math.min(1, toolbar.opacity * toolbar.flow)),
         pressure,
         fromPressure: start || !Number.isFinite(st.lastPressure) ? pressure : st.lastPressure,
