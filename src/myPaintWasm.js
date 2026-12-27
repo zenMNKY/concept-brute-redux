@@ -1,5 +1,4 @@
 import { mirrorPoint } from './mirror.js';
-import { inkMixFast, setRealMix, toLin, toSrgb } from './inkMix.js';
 import { evalCurve } from './myPaintBrushes.js';
 import { backupChunkRect } from './engine/backupPool.js';
 import { logEvent } from './appLogger.js';
@@ -364,9 +363,7 @@ const lnB = new Float64Array(10);
 const mixed = new Float64Array(3);
 let memoR = -1, memoG = -1, memoB = -1, memoF = -1;
 
-let ink = null; // Real Paint: the dab's colour, sRGB then linear
 function spectralSource(r, g, b) {
-  if (ink) return;
   rgbToSpectral(r, g, b, lnA);
   for (let i = 0; i < 10; i++) lnA[i] = Math.log(Math.max(lnA[i], 1e-6));
   memoR = memoF = -1;
@@ -374,7 +371,6 @@ function spectralSource(r, g, b) {
 
 // Mix the current source (weight fa) with straight linear colour r,g,b.
 function spectralMix(r, g, b, fa) {
-  if (ink) { inkDabMix(r, g, b, fa); return; }
   if (r === memoR && g === memoG && b === memoB && fa === memoF) return;
   if (r !== memoR || g !== memoG || b !== memoB) {
     rgbToSpectral(r, g, b, lnB);
@@ -392,14 +388,6 @@ function spectralMix(r, g, b, fa) {
   mixed[0] = Math.max(0, Math.min(1, (x - WGM_EPS) * k));
   mixed[1] = Math.max(0, Math.min(1, (y - WGM_EPS) * k));
   mixed[2] = Math.max(0, Math.min(1, (z - WGM_EPS) * k));
-}
-
-// Real Paint: Ink Studio's mix in place of libmypaint's, same weights.
-function inkDabMix(r, g, b, fa) {
-  memoR = memoF = -1;
-  if (fa >= 0.999) { mixed[0] = ink[3]; mixed[1] = ink[4]; mixed[2] = ink[5]; return; }
-  const c = inkMixFast([toSrgb(r), toSrgb(g), toSrgb(b)], ink, fa);
-  mixed[0] = toLin(c[0]); mixed[1] = toLin(c[1]); mixed[2] = toLin(c[2]);
 }
 
 // Pigment version of the normal/eraser dab on a premultiplied pixel.
@@ -463,7 +451,6 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     if (opaque <= 0.001 || !Number.isFinite(x + y + radius)) continue;
     const hardness = Math.max(0.0001, Math.min(1, dabs[d + 4]));
     const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
-    ink = engine.realPaint && !opts.erase ? [toSrgb(cr), toSrgb(cg), toSrgb(cb), cr, cg, cb] : null;
     const rad = (dabs[d + 8] * Math.PI) / 180;
     const aspect = Math.max(1, dabs[d + 9] || 1);
     const eraser = opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));

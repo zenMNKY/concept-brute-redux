@@ -1,8 +1,7 @@
 import { setTipShape } from './tipShape.js';
 import { installTipWidget } from './tipWidget.js';
-import { installRealPaintUi } from './realPaintUi.js';
-import { setRealMix } from './inkMix.js';
 import { installPressureSettings } from './pressureCurve.js';
+import { installPenButtonSettings } from './penButtons.js';
 import { installFilters } from './filters.js';
 import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
@@ -136,9 +135,8 @@ class App {
     this.engine.storage = this.storage;
     this.palette = new PaletteManager();
     this.palette.setStorage(this.storage, this.currentProjectId);
+    if (this.palette.config.canvasMixMode === 'real') this.palette.config.canvasMixMode = 'physical';
     this.engine.physicalColorMix = (this.palette.config.canvasMixMode !== 'digital');
-    this.engine.realPaint = (this.palette.config.canvasMixMode === 'real');
-    setRealMix(this.engine.realPaint);
     this.paletteStudio = new PaletteStudio(this);
     this.swatches = new SwatchesManager(this);
     this.bgSwatches = new BgSwatchesUi(this);
@@ -2751,11 +2749,11 @@ class App {
   }
 
   syncCanvasMixMode() {
+    // Settings saved by the removed Real Paint mode count as Physical.
+    if (this.palette?.config?.canvasMixMode === 'real') this.palette.config.canvasMixMode = 'physical';
     const isPhys = (this.palette?.config?.canvasMixMode !== 'digital');
     if (this.engine) {
       this.engine.physicalColorMix = isPhys;
-      this.engine.realPaint = this.palette?.config?.canvasMixMode === 'real';
-      setRealMix(this.engine.realPaint);
     }
     const chkFluid = document.getElementById('chk-fluid-physical-mix');
     if (chkFluid) chkFluid.checked = isPhys;
@@ -2856,9 +2854,8 @@ class App {
     })();
     setupUI(this);
     this.tipWidget = installTipWidget(this);
-    this.engine.app = this;
-    installRealPaintUi(this);
     installPressureSettings();
+    installPenButtonSettings();
     this.filters = installFilters(this);
     const mirrorButton = document.getElementById('btn-side-mirror');
     mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));

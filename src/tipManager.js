@@ -1,4 +1,3 @@
-import { remapTipSettings } from './realPaint.js';
 import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractZipEntries, imageBytesToThumbDataURL } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
   'paintHeight', 'oiliness', 'airbrush', 'spacing',
@@ -2073,7 +2072,6 @@ export class TipManager {
     // Slots are saved by position: rewrite the ones whose texture changed.
     order.forEach((old, i) => { if (old !== i) this.tips[i]._bitmapDirty = this.tips[i]._settingsDirty = true; });
     if (this.activeBankIndex >= 0) this.activeBankIndex = order.indexOf(this.activeBankIndex);
-    remapTipSettings(order);
     this._renderPalette(true);
     this._saveActiveIndices();
     this._scheduleSaveToStorage();

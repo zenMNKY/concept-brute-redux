@@ -1,6 +1,5 @@
 // Global pen pressure curve: brute tools always, MyPaint only when switched on.
-import { evalPoints } from './realPaint.js';
-import { createCurve } from './curveWidget.js';
+import { createCurve, evalPoints } from './curveWidget.js';
 
 const KEY = 'brute_global_pressure_v1';
 const linear = () => [[0, 0], [1, 1]];

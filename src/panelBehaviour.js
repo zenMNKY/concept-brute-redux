@@ -9,6 +9,7 @@ const PANELS = [
   ['btn-toggle-color-window', 'panel-color']
 ];
 const KEY = 'brute_auto_close_panels';
+import { buttonMask } from './penButtons.js';
 export const getAutoClose = () => { try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; } };
 export const setAutoClose = (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (_) {} };
 
@@ -18,7 +19,11 @@ export function installPanelBehaviour() {
   })).filter((i) => i.btn && i.panel);
   let hover = { x: -1, y: -1 };
 
+  let lastShade = 0;
   const shade = (panel) => {
+    // One press can arrive both from Android and as a pointer event.
+    if (performance.now() - lastShade < 350) return;
+    lastShade = performance.now();
     const min = panel.classList.toggle('panel-minimized');
     const b = panel.querySelector('.panel-minimize-btn');
     if (b) { b.innerText = min ? '+' : '_'; b.title = min ? 'Expand window' : 'Minimize window'; }
@@ -29,7 +34,8 @@ export function installPanelBehaviour() {
     return item ? item.panel : null;
   };
   window.addEventListener('pointerdown', (e) => {
-    const nib = e.pointerType === 'pen' && e.button === 2 && window.Capacitor?.getPlatform?.() === 'android';
+    const nib = e.pointerType === 'pen' && e.button === 2 && buttonMask(1) === 4
+      && window.Capacitor?.getPlatform?.() === 'android';
     const panel = (e.button === 1 || nib) && handleAt(e.target);
     if (!panel) return;
     e.preventDefault();

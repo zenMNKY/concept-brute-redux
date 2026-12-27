@@ -8649,18 +8649,6 @@ select {
     background: #0071BD;
 }
 
-/* Brush settings / Real Paint tabs */
-#tip-settings-tabs { display: flex; gap: 4px; padding: 4px 4px 0; flex: none; }
-#tip-settings-tabs button { flex: 1; font-size: 8px; }
-#tip-settings-wrap { position: relative; flex: none; }
-#real-paint-pane { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 4px; touch-action: pan-y; }
-#real-paint-pane.hidden { display: none; }
-#real-paint-pane .rp-row { margin-bottom: 5px; }
-#real-paint-pane .rp-label { display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; }
-#real-paint-pane .rp-seg, #real-paint-pane .rp-dyn-head { display: flex; gap: 2px; margin-top: 2px; }
-#real-paint-pane .rp-seg button { flex: 1; }
-#real-paint-pane .rp-toggle { display: flex; justify-content: space-between; align-items: center; }
-#real-paint-pane .rp-sensor { flex: 1; min-width: 0; font-size: 9px; }
 .mini-curve { display: block; width: 100%; max-width: 200px; margin-inline: auto; aspect-ratio: 1 / 1; touch-action: none; margin-top: 3px; border: 1px solid var(--win-border); }
 .gp-row { display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; margin: 4px 0; }
 #mirror-axis-line { position: absolute; left: 50%; top: 0; height: 100%; width: 0; border-left: 1px dashed #0071BD; pointer-events: none; z-index: 20; }
@@ -8668,7 +8656,6 @@ select {
 .tip-swatch.tip-dragging { opacity: 0.45; outline: 3px solid #0071BD; outline-offset: -3px; }
 .tip-swatch.tip-drop { outline: 3px solid #F15B85; outline-offset: -3px; }
 .mypaint-group-head .surface-group-toggle { justify-content: space-between; text-align: left; }
-#real-paint-pane .rp-off { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
 
 /* Filters drawer (same spot and size as the texture drawer) */
 #filter-settings.hidden { display: none; }

@@ -4,18 +4,17 @@
 // barrel button while hovering or with the tip already down, which never
 // produces a fresh pointerdown.
 import { TOOLS } from '../constants.js';
+import { buttonMask, nativeMask } from '../penButtons.js';
 
 const UI = '.ui-panel, .tool-btn, .brutal-btn, button, input, select, textarea, #top-bar, #top-bar-ref, #side-toolbar, #selection-mode-toolbar';
 
 const modeFromButtons = (b) => ((b & 4) ? 'pan' : (b & 2) ? 'zoom' : null);
 
-// Android button state -> web mask. The button by the nib (stylus primary) acts
-// as middle (4), the upper one (stylus secondary) as right (2).
-const nativeMask = (s) => ((s & (32 | 4)) ? 4 : (s & (64 | 2)) ? 2 : 0);
-// On Android the WebView reports the nib button as "right", so a pen's own
-// button bits there always mean the nib button.
+// Which button does what is chosen in Settings (see penButtons.js).
 const onAndroid = () => window.Capacitor?.getPlatform?.() === 'android';
-const penMask = (e, mask) => (e.pointerType === 'pen' && onAndroid() && (mask & 6) ? 4 : mask);
+// On Android the WebView reports the first pen button (by the nib) as "right",
+// so a pen's own button bits there always mean that button.
+const penMask = (e, mask) => (e.pointerType === 'pen' && onAndroid() && (mask & 6) ? buttonMask(1) : mask);
 
 export function installAuxDrag(engine) {
   let drag = null;
@@ -108,7 +107,9 @@ export function installAuxDrag(engine) {
     let mode = modeFromButtons((e.pointerType === 'pen' && nativeHeld) || penMask(e, e.buttons));
     let byButtonOnly = false;
     if (!mode && e.type === 'pointerdown' && (e.button === 1 || e.button === 2)) {
-      mode = e.button === 1 || (e.pointerType === 'pen' && onAndroid()) ? 'pan' : 'zoom';
+      mode = e.pointerType === 'pen' && onAndroid()
+        ? modeFromButtons(buttonMask(1))
+        : e.button === 1 ? 'pan' : 'zoom';
       byButtonOnly = true;
     }
     if (!mode) return;
