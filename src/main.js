@@ -2870,7 +2870,7 @@ class App {
     this.cropFrame = installCropFrame(this);
     installPenToggles(this);
     installWindowIcons(this);
-    installMixPresets();
+    installMixPresets(this);
     installTailFade();
     installToolbarSliders();
     const mirrorButton = document.getElementById('btn-side-mirror');
