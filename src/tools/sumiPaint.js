@@ -39,11 +39,12 @@ export const sumiSettings = {
   splitDry: 48,          // 0..100
   depleteSpan: 550,      // 150..2400 px
   glue: 42,              // 0..100
-  warmth: 12,            // -100..100 (cool pine soot <-> warm lampblack)
+  warmth: 0,             // -100..100 (cool pine soot <-> warm lampblack, bypassed in RGB mode)
+  colorMode: 'rgb',      // 'rgb' (calibrated palette K/M) | 'km' (classic soot K/M)
   evaporation: 28,       // 0..100
   capillarity: 62,       // 0..100
   backrun: 68,           // 0..100
-  turbulence: 0,         // 0..100 (water curl turbulence)
+  turbulence: 15,        // 0..100 (water curl turbulence)
   sootSnag: 55,          // 0..100
   depleteEnabled: true,
   splitEnabled: true,
@@ -140,6 +141,7 @@ function getEffectiveSumiParams(s = sumiSettings, effWaterOverride = null, effIn
     ...s,
     ink: Math.max(0, Math.min(150, inkVal)),
     water: effWater,
+    colorMode: s.colorMode === 'km' ? 'km' : 'rgb',
     brushWaterHold: Math.max(0.05, Math.min(1.0, brushWaterHold ?? 1.0)),
     bleed: getActiveSumiBleed(s),
     maxWater: getActiveSumiMaxWater(s),
@@ -162,8 +164,27 @@ function getPressureInkMod(engine, pressure, e) {
   return Math.max(0.02, Math.min(1.5, mod));
 }
 
-export function syncSumiSettingsFromTip(tipSettings) {
+export function syncSumiSettingsFromTip(tipSettings, engine = null) {
   if (!tipSettings) return;
+  const prevColorMode = sumiSettings.colorMode === 'km' ? 'km' : 'rgb';
+  const nextColorMode = tipSettings.sumiColorMode === 'km' ? 'km' : 'rgb';
+  if (engine && prevColorMode !== nextColorMode) {
+    const gr = engine.gpuRenderer;
+    const solver = gr?.sumiSolver;
+    const hasState = !!(
+      engine.isDrawing ||
+      solver?.active ||
+      (solver?.passiveTiles && solver.passiveTiles.size > 0) ||
+      solver?.hasPendingSyncs?.() ||
+      gr?._pendingSumiPores
+    );
+    if (hasState) {
+      if (engine.isDrawing && typeof engine._endStroke === 'function') {
+        try { engine._endStroke(); } catch (_) { engine.isDrawing = false; }
+      }
+      clearSumiPores(engine);
+    }
+  }
   sumiSettings.mode = tipSettings.sumiMode || sumiSettings.mode || 'draw';
   sumiSettings.ink = tipSettings.sumiInk ?? 78;
   sumiSettings.inkAffection = tipSettings.sumiInkAffection ?? 35;
@@ -183,11 +204,12 @@ export function syncSumiSettingsFromTip(tipSettings) {
   sumiSettings.splitDry = tipSettings.sumiSplit ?? 48;
   sumiSettings.depleteSpan = tipSettings.sumiSpan ?? 550;
   sumiSettings.glue = tipSettings.sumiGlue ?? 42;
-  sumiSettings.warmth = tipSettings.sumiWarmth ?? 12;
+  sumiSettings.warmth = tipSettings.sumiWarmth ?? 0;
+  sumiSettings.colorMode = nextColorMode;
   sumiSettings.evaporation = tipSettings.sumiEvaporation ?? 28;
   sumiSettings.capillarity = tipSettings.sumiCapillarity ?? 62;
   sumiSettings.backrun = tipSettings.sumiBackrun ?? 68;
-  sumiSettings.turbulence = tipSettings.sumiTurbulence ?? 0;
+  sumiSettings.turbulence = tipSettings.sumiTurbulence ?? 15;
   sumiSettings.sootSnag = tipSettings.sumiSootSnag ?? 55;
   sumiSettings.depleteEnabled = tipSettings.sumiDeplete !== undefined ? !!tipSettings.sumiDeplete : true;
   sumiSettings.splitEnabled = tipSettings.sumiSplitEnabled !== undefined ? !!tipSettings.sumiSplitEnabled : true;
@@ -554,6 +576,40 @@ class AlphaBristleBrush {
     const pFlowInf = Math.max(0, Math.min(1, sumiSettings.pressureFlow / 100));
     const flowGain = (1.0 - pFlowInf) + pClamped * pFlowInf;
 
+    const segments = outSegments || [];
+    const segStart = segments.length;
+    const safeMinR = Math.max(0.45, minTuftR || 0.62);
+
+    if (modeInt === 1) {
+      const splay = 1.0 + splayP * (1.0 - stiffness * 0.55) * 0.25;
+      const rPMod = (1.0 - gateInf) + gateInf * (0.76 + pClamped * 0.32);
+      const rPx = Math.max(safeMinR, contactRadiusPx * splay * rPMod * 1.05);
+      const pressureGate = (1.0 - gateInf) + gateInf * Math.min(1.0, pClamped * 1.45);
+      const wWash = ((sumiSettings.waterWash ?? sumiSettings.water ?? 75) / 100) * 1.85 * waterMult + addWaterNorm * 1.35;
+      const waterW = Math.max(0, Math.min(4, 2.55 * wWash * pressureGate * flowGain * stepWeight * smallWaterHold));
+      const contactW = Math.max(0, Math.min(4, 2.2 * pressureGate * flowGain * stepWeight));
+      const x1 = toX;
+      const y1 = toY;
+      const x0 = bridgeCapsule ? fromX : x1;
+      const y0 = bridgeCapsule ? fromY : y1;
+      let seg = this._segPool[poolOffset];
+      if (!seg) {
+        seg = { x0, y0, x1, y1, r: rPx, inkW: 0, waterW, contactW };
+        this._segPool[poolOffset] = seg;
+      } else {
+        seg.x0 = x0;
+        seg.y0 = y0;
+        seg.x1 = x1;
+        seg.y1 = y1;
+        seg.r = rPx;
+        seg.inkW = 0;
+        seg.waterW = waterW;
+        seg.contactW = contactW;
+      }
+      segments.push(seg);
+      return segments;
+    }
+
     const count = this.tufts.length;
     const densityNorm = Math.min(
       1.25,
@@ -562,13 +618,10 @@ class AlphaBristleBrush {
         (28 / Math.max(12, count)) * Math.min(1.10, Math.max(0.84, Math.pow(40 / Math.max(14, effectiveSizePx), 0.06)))
       )
     );
-    const segments = outSegments || [];
-    const segStart = segments.length;
     const idealRadii = new Float32Array(count);
     let anyClamped = false;
     let inkSum = 0;
     let waterSum = 0;
-    const safeMinR = Math.max(0.45, minTuftR || 0.62);
 
     for (let i = 0; i < count; i++) {
       const b = this.tufts[i];
@@ -741,15 +794,55 @@ export function updateSumiActiveSolversUI(engine = null) {
   _cachedSolversEl.innerText = String(count);
 }
 
-function hexToPigmentK(hex) {
+function _solveRgbKmUnit(targetChannel) {
+  const tc = Math.max(0, Math.min(1, targetChannel));
+  if (tc >= 0.998) return 0.0;
+  const effTgt = Math.max(0.0018, tc);
+  const scale = 2.24 * 1.781;
+  let lo = 0.0;
+  let hi = 1.0;
+  for (let i = 0; i < 28; i++) {
+    const mid = (lo + hi) * 0.5;
+    const k = mid * scale;
+    let r = 1.0;
+    if (k >= 0.0001) {
+      const s = Math.max(0.0004, k * 0.0025);
+      const a = 1.0 + k / s;
+      const b = Math.sqrt(Math.max(a * a - 1.0, 0.00001));
+      const bS = Math.min(b * s, 20.0);
+      const e = Math.exp(-2.0 * bS);
+      const bc = b * ((1.0 + e) / Math.max(1.0 - e, 0.00001));
+      const num = 1.0 - (a - bc);
+      const den = a - 1.0 + bc;
+      r = Math.max(0.0, Math.min(1.0, num / Math.max(den, 0.0001)));
+    }
+    if (r > effTgt) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(0.0, Math.min(1.0, (lo + hi) * 0.5));
+}
+
+function hexToPigmentK(hex, warmthPct = sumiSettings.warmth ?? 0, colorMode = sumiSettings.colorMode) {
   const rgb = hexToRgb(hex || '#141414');
+  if (colorMode !== 'km') {
+    // Calibrated RGB-to-K/M solver: converges full ink stack to exact palette RGB while keeping K/M translucent layering; warmth is bypassed
+    return [
+      _solveRgbKmUnit(rgb.r / 255),
+      _solveRgbKmUnit(rgb.g / 255),
+      _solveRgbKmUnit(rgb.b / 255)
+    ];
+  }
   const linR = Math.pow(Math.max(0, rgb.r / 255), 2.2);
   const linG = Math.pow(Math.max(0, rgb.g / 255), 2.2);
   const linB = Math.pow(Math.max(0, rgb.b / 255), 2.2);
+  const w = Math.max(-1, Math.min(1, (warmthPct ?? 0) / 100));
+  const sr = w >= 0 ? -0.08 * w : 0.10 * (-w);
+  const sg = w >= 0 ? -0.02 * w : 0.02 * (-w);
+  const sb = w >= 0 ? 0.11 * w : -0.08 * (-w);
   return [
-    Math.max(0.03, Math.min(0.98, 1.0 - linR)),
-    Math.max(0.03, Math.min(0.98, 1.0 - linG)),
-    Math.max(0.03, Math.min(0.98, 1.0 - linB))
+    Math.max(0.02, Math.min(1.0, Math.max(0.03, Math.min(0.98, 1.0 - linR)) + sr * 0.35)),
+    Math.max(0.02, Math.min(1.0, Math.max(0.03, Math.min(0.98, 1.0 - linG)) + sg * 0.35)),
+    Math.max(0.02, Math.min(1.0, Math.max(0.03, Math.min(0.98, 1.0 - linB)) + sb * 0.35))
   ];
 }
 
@@ -1068,12 +1161,12 @@ function ensureLiveSimLoop(engine) {
         idleTick = (idleTick + 1) & 1;
         if (!isIdleDecay || idleTick === 0) {
           const stepped = solver.stepSimulation(engine, isIdleDecay ? 0.024 : 0.016, false, {}, true);
-          if (stepped !== false) {
+          if (stepped !== false && solver.simActiveFrames > 0) {
             solver.simActiveFrames--;
           }
           updateSumiActiveSolversUI(engine);
         }
-        if (!engine.isDrawing) {
+        if (!engine.isDrawing && solver.simActiveFrames > 0) {
           dripCounter = (dripCounter + 1) & 7;
           if (dripCounter === 0 && (!solver.getInFlightSyncCount || solver.getInFlightSyncCount() < 2) && solver.syncSettledTilesAsync) {
             solver.syncSettledTilesAsync(engine, 2);
@@ -1082,17 +1175,24 @@ function ensureLiveSimLoop(engine) {
       }
     } else if (!engine.isDrawing) {
       if (!isSaving) {
-        if (solver.hasActiveWetTiles && solver.hasActiveWetTiles()) {
-          solver.stepSimulation(engine, 0.024, true, {}, true);
+        if (solver._needsDryOnClose || (solver.hasActiveWetTiles && solver.hasActiveWetTiles())) {
+          if (solver.dryAllActiveTilesNow) {
+            solver.dryAllActiveTilesNow(engine);
+          } else if (solver.hasActiveWetTiles && solver.hasActiveWetTiles()) {
+            solver.stepSimulation(engine, 0.024, true, {}, true);
+          }
         }
         updateSumiActiveSolversUI(engine);
         if (solver.hasCpuDirtyTiles()) {
           solver.syncTilesToCanvas2D(engine, undefined, null, true);
         }
       }
-      if (isSaving || (solver.hasActiveWetTiles && solver.hasActiveWetTiles()) || (solver.hasPendingSyncs && solver.hasPendingSyncs())) {
+      if (isSaving || (solver.hasActiveWetTiles && solver.hasActiveWetTiles()) || solver.hasCpuDirtyTiles() || (solver.hasPendingSyncs && solver.hasPendingSyncs())) {
         _simRafId = requestAnimationFrame(stepTick);
       } else {
+        if (solver.active) {
+          solver.commitToChunks(engine, undefined, true, true);
+        }
         _clearSumiSimPhase(engine);
         updateSumiActiveSolversUI(engine);
         triggerFollowUpSaveIfNeeded();
@@ -1100,7 +1200,7 @@ function ensureLiveSimLoop(engine) {
       return;
     }
 
-    if (solver.active && (engine.isDrawing || solver.simActiveFrames > 0 || isSaving)) {
+    if (solver.active && (engine.isDrawing || solver.simActiveFrames > 0 || solver._needsDryOnClose || (solver.hasActiveWetTiles && solver.hasActiveWetTiles()) || isSaving)) {
       _simRafId = requestAnimationFrame(stepTick);
     } else if (solver.active && !engine.isDrawing && (solver.hasCpuDirtyTiles() || (solver.hasPendingSyncs && solver.hasPendingSyncs()))) {
       if (solver.hasCpuDirtyTiles()) {
@@ -1109,11 +1209,17 @@ function ensureLiveSimLoop(engine) {
       if (solver.hasPendingSyncs && solver.hasPendingSyncs()) {
         _simRafId = requestAnimationFrame(stepTick);
       } else {
+        if (solver.active) {
+          solver.commitToChunks(engine, undefined, true, true);
+        }
         _clearSumiSimPhase(engine);
         updateSumiActiveSolversUI(engine);
         triggerFollowUpSaveIfNeeded();
       }
     } else {
+      if (solver.active && !engine.isDrawing) {
+        solver.commitToChunks(engine, undefined, true, true);
+      }
       _clearSumiSimPhase(engine);
       updateSumiActiveSolversUI(engine);
       triggerFollowUpSaveIfNeeded();
@@ -1151,7 +1257,7 @@ export function activateSumiPaint(app) {
   if (app && app.getCurrentTipSettings) {
     const ts = app.getCurrentTipSettings();
     if (ts) {
-      syncSumiSettingsFromTip(ts);
+      syncSumiSettingsFromTip(ts, app.engine || null);
     }
   }
   _lastKnownTip = app?.engine?.brush?.tip || null;
@@ -1312,7 +1418,7 @@ export function startSumiPaintStroke(engine, worldPos, e = null) {
   });
   if (_sumiPerf) _sumiPerf.tuftMs += performance.now() - _t0;
 
-  const pigmentK = hexToPigmentK(worldPos.color || engine.brush.color);
+  const pigmentK = hexToPigmentK(worldPos.color || engine.brush.color, sumiSettings.warmth ?? 0, sumiSettings.colorMode);
   solver.stampAndStep(
     engine,
     segments,
@@ -1344,10 +1450,10 @@ function _emitQuadraticCurveBatch(engine, solver, pStart, pCtrl, pEnd, modeInt, 
   const baseWaterPct = modeInt === 1
     ? (sumiSettings.waterWash ?? sumiSettings.water ?? 75)
     : (modeInt === 4 ? (sumiSettings.eraserWater ?? 25) : (sumiSettings.water ?? 65));
-  const pigmentK = hexToPigmentK(color || engine.brush.color);
+  const pigmentK = hexToPigmentK(color || engine.brush.color, sumiSettings.warmth ?? 0, sumiSettings.colorMode);
   const minTuftR = Math.max(0.58, 0.62 * (solver.texelWorld || 1.0));
 
-  const tuftsPerStep = Math.max(8, _brush.tufts.length);
+  const tuftsPerStep = modeInt === 1 ? 1 : Math.max(8, _brush.tufts.length);
   const maxStepsPerDispatch = Math.max(8, Math.floor(3800 / tuftsPerStep));
 
   const batchSegs = [];
@@ -1580,15 +1686,18 @@ export function endSumiPaintStroke(engine, e = null) {
   if (!engine) return;
   if (solver && solver.active) {
     if (sumiSettings.mode === 'dry') {
-      solver.simActiveFrames = 0;
-      if (solver.hasCpuDirtyTiles() || (solver.hasPendingSyncs && solver.hasPendingSyncs())) {
+      if (!solver.hasActiveWetTiles || !solver.hasActiveWetTiles()) {
+        solver.simActiveFrames = 0;
+      }
+      if ((solver.simActiveFrames > 0 && solver.hasActiveWetTiles && solver.hasActiveWetTiles()) || solver.hasCpuDirtyTiles() || (solver.hasPendingSyncs && solver.hasPendingSyncs())) {
         ensureLiveSimLoop(engine);
       } else {
         _clearSumiSimPhase(engine);
       }
     } else {
       const evapPct = sumiSettings.evaporation ?? 28;
-      solver.simActiveFrames = evapPct < 2 ? 320 : 480;
+      const tickCap = evapPct < 2 ? 320 : 480;
+      solver.simActiveFrames = Math.max(solver.simActiveFrames || 0, tickCap);
       ensureLiveSimLoop(engine);
     }
   }

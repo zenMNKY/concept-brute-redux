@@ -291,7 +291,7 @@ class App {
                 if (tool === TOOLS.SUMI) {
                     const activeSumiMode = this._getSumiSubtoolMode();
                     tipSettings.sumiMode = activeSumiMode;
-                    syncSumiSettingsFromTip(tipSettings);
+                    syncSumiSettingsFromTip(tipSettings, this.engine);
                     syncSumiTip(this.engine);
                     updateSumiSubtoolUI(activeSumiMode);
                 }
@@ -720,6 +720,7 @@ class App {
         oilAutoReload: true,
         oilSpatulaHold: 0,
         oilSpatulaPush: 10,
+        oilSpatulaSpread: 0,
         oilDeplete: true,
         oilImpasto: valid === 'blender' ? 0 : 75,
         oilViscosity: valid === 'blender' ? 65 : 70,
@@ -1149,11 +1150,12 @@ class App {
         sumiSplit: 48,
         sumiSpan: 550,
         sumiGlue: 42,
-        sumiWarmth: 12,
+        sumiWarmth: 0,
+        sumiColorMode: 'rgb',
         sumiEvaporation: 28,
         sumiCapillarity: 62,
         sumiBackrun: 68,
-        sumiTurbulence: 0,
+        sumiTurbulence: 15,
         sumiSootSnag: 55,
         sumiDeplete: true,
         sumiSplitEnabled: true,
@@ -1208,7 +1210,7 @@ class App {
         'sumiInk', 'sumiInkAffection', 'sumiWater', 'sumiWaterWash', 'sumiEraserInk', 'sumiEraserWater',
         'sumiEraserMaxWater', 'sumiEraserSpan', 'sumiEraserBristles', 'sumiEraserSplit',
         'sumiBleed', 'sumiBleedWater', 'sumiBleedEraser', 'sumiBristles', 'sumiStiffness',
-        'sumiSplit', 'sumiSpan', 'sumiGlue', 'sumiWarmth', 'sumiEvaporation', 'sumiCapillarity',
+        'sumiSplit', 'sumiSpan', 'sumiGlue', 'sumiWarmth', 'sumiColorMode', 'sumiEvaporation', 'sumiCapillarity',
         'sumiBackrun', 'sumiTurbulence', 'sumiSootSnag', 'sumiDeplete', 'sumiSplitEnabled',
         'sumiTilt', 'sumiAutoReDip', 'sumiFollowStroke', 'sumiTipAngle', 'sumiPressureFlow',
         'sumiPressureGate', 'sumiMaxWater', 'sumiUseHeightmap', 'sumiHeightSource',
@@ -1338,11 +1340,12 @@ class App {
             sumiSplit: 48,
             sumiSpan: 550,
             sumiGlue: 42,
-            sumiWarmth: 12,
+            sumiWarmth: 0,
+            sumiColorMode: 'rgb',
             sumiEvaporation: 28,
             sumiCapillarity: 62,
             sumiBackrun: 68,
-            sumiTurbulence: 0,
+            sumiTurbulence: 15,
             sumiSootSnag: 55,
             sumiDeplete: true,
             sumiSplitEnabled: true,
@@ -1439,11 +1442,12 @@ class App {
     map[TOOLS.SUMI].sumiSplit = 48;
     map[TOOLS.SUMI].sumiSpan = 550;
     map[TOOLS.SUMI].sumiGlue = 42;
-    map[TOOLS.SUMI].sumiWarmth = 12;
+    map[TOOLS.SUMI].sumiWarmth = 0;
+    map[TOOLS.SUMI].sumiColorMode = 'rgb';
     map[TOOLS.SUMI].sumiEvaporation = 28;
     map[TOOLS.SUMI].sumiCapillarity = 62;
     map[TOOLS.SUMI].sumiBackrun = 68;
-    map[TOOLS.SUMI].sumiTurbulence = 0;
+    map[TOOLS.SUMI].sumiTurbulence = 15;
     map[TOOLS.SUMI].sumiSootSnag = 55;
     map[TOOLS.SUMI].sumiDeplete = true;
     map[TOOLS.SUMI].sumiSplitEnabled = true;
@@ -3571,6 +3575,29 @@ class App {
                         migrated._sumiQualDefaultV1 = true;
                         changed = true;
                     }
+                    if (tool === TOOLS.SUMI && !migrated._sumiTurb15CalibratedV1) {
+                        const patchTurb15 = (obj) => {
+                            if (!obj || typeof obj !== 'object') return;
+                            if (obj.sumiTurbulence === undefined || obj.sumiTurbulence === 0) {
+                                obj.sumiTurbulence = 15;
+                            }
+                        };
+                        patchTurb15(migrated);
+                        if (migrated.tips) {
+                            Object.keys(migrated.tips).forEach(tid => patchTurb15(migrated.tips[tid]));
+                        }
+                        if (migrated.sumiSubtools && typeof migrated.sumiSubtools === 'object') {
+                            Object.keys(migrated.sumiSubtools).forEach(m => {
+                                const sub = migrated.sumiSubtools[m];
+                                patchTurb15(sub);
+                                if (sub && sub.tips) {
+                                    Object.keys(sub.tips).forEach(tid => patchTurb15(sub.tips[tid]));
+                                }
+                            });
+                        }
+                        migrated._sumiTurb15CalibratedV1 = true;
+                        changed = true;
+                    }
                     if ((tool === TOOLS.SUMI || tool === TOOLS.DRY) && 'sumiDryMediaMode' in migrated) {
                         delete migrated.sumiDryMediaMode;
                         changed = true;
@@ -5134,7 +5161,7 @@ class App {
     if (isDryMedia) {
         syncDrySettingsFromTip(tipSettings, true);
     } else if (isSumi) {
-        syncSumiSettingsFromTip(tipSettings);
+        syncSumiSettingsFromTip(tipSettings, this.engine);
     }
     if (isFluid) {
         syncOilSettingsFromTip(tipSettings);
@@ -5511,6 +5538,12 @@ class App {
         const holdVal = Math.max(0, Math.min(10, Math.round(getVal('oilSpatulaHold', 0))));
         setValSlider('slider-oil-spatula-hold', 'val-oil-spatula-hold', holdVal, (v) => (v <= 0 ? 'AUTO CLEAN' : `${Math.round(v)}x`));
         syncFluidUiSlider('slider-oil-spatula-push', 'val-oil-spatula-push', 'oilSpatulaPush', 10);
+        syncFluidUiSlider('slider-oil-spatula-spread', 'val-oil-spatula-spread', 'oilSpatulaSpread', 0);
+        const spreadBarEl = el('slider-oil-spatula-spread');
+        if (spreadBarEl) {
+            const spV = Math.max(0, Math.min(100, Math.round(getVal('oilSpatulaSpread', 0))));
+            spreadBarEl.style.setProperty('--fill', `${spV}%`);
+        }
 
         const chkOilStack = el('chk-oil-stack');
         if (chkOilStack) chkOilStack.checked = getVal('oilStackHeight', true);
@@ -5555,11 +5588,22 @@ class App {
         syncSumiSlider('slider-sumi-bleed', 'val-sumi-bleed', bleedKey, bleedFallback, '%');
         syncSumiSlider('adv-sumi-stiffness', 'adv-sumi-stiffness-val', 'sumiStiffness', 60, '%');
         syncSumiSlider('adv-sumi-glue', 'adv-sumi-glue-val', 'sumiGlue', 42, '%');
-        syncSumiSlider('adv-sumi-warmth', 'adv-sumi-warmth-val', 'sumiWarmth', 12, '');
+        syncSumiSlider('adv-sumi-warmth', 'adv-sumi-warmth-val', 'sumiWarmth', 0, '');
+        const sumiColorMode = getVal('sumiColorMode', 'rgb') === 'km' ? 'km' : 'rgb';
+        const btnKm = el('btn-sumi-color-km');
+        const btnRgb = el('btn-sumi-color-rgb');
+        if (btnKm) btnKm.classList.toggle('active-btn', sumiColorMode === 'km');
+        if (btnRgb) btnRgb.classList.toggle('active-btn', sumiColorMode === 'rgb');
+        const warmthGroup = el('adv-sumi-warmth-group');
+        const warmthInput = el('adv-sumi-warmth');
+        const warmthValEl = el('adv-sumi-warmth-val');
+        if (warmthGroup) warmthGroup.style.opacity = sumiColorMode === 'rgb' ? '0.4' : '1';
+        if (warmthInput) warmthInput.disabled = sumiColorMode === 'rgb';
+        if (warmthValEl && sumiColorMode === 'rgb') warmthValEl.innerText = 'OFF (RGB)';
         syncSumiSlider('adv-sumi-evaporation', 'adv-sumi-evaporation-val', 'sumiEvaporation', 28, '%');
         syncSumiSlider('adv-sumi-capillarity', 'adv-sumi-capillarity-val', 'sumiCapillarity', 62, '%');
         syncSumiSlider('adv-sumi-backrun', 'adv-sumi-backrun-val', 'sumiBackrun', 68, '%');
-        syncSumiSlider('adv-sumi-turbulence', 'adv-sumi-turbulence-val', 'sumiTurbulence', 0, '%');
+        syncSumiSlider('adv-sumi-turbulence', 'adv-sumi-turbulence-val', 'sumiTurbulence', 15, '%');
         syncSumiSlider('adv-sumi-soot-snag', 'adv-sumi-soot-snag-val', 'sumiSootSnag', 55, '%');
         syncSumiSlider('adv-sumi-tip-angle', 'adv-sumi-tip-angle-val', 'sumiTipAngle', 0, '°');
         syncSumiSlider('adv-sumi-pressure-flow', 'adv-sumi-pressure-flow-val', 'sumiPressureFlow', 35, '%');
@@ -5755,6 +5799,7 @@ class App {
             oilAutoReload: settings.oilAutoReload ?? true,
             oilSpatulaHold: settings.oilSpatulaHold ?? 0,
             oilSpatulaPush: settings.oilSpatulaPush ?? 10,
+            oilSpatulaSpread: settings.oilSpatulaSpread ?? 0,
             oilDeplete: settings.oilDeplete ?? true,
             oilImpasto: settings.oilImpasto ?? (activeFluidMode === 'blender' ? 0 : 75),
             oilViscosity: settings.oilViscosity ?? (activeFluidMode === 'blender' ? 65 : 70),
@@ -5786,11 +5831,12 @@ class App {
             sumiSplit: settings.sumiSplit ?? 48,
             sumiSpan: settings.sumiSpan ?? 550,
             sumiGlue: settings.sumiGlue ?? 42,
-            sumiWarmth: settings.sumiWarmth ?? 12,
+            sumiWarmth: settings.sumiWarmth ?? 0,
+            sumiColorMode: settings.sumiColorMode === 'km' ? 'km' : 'rgb',
             sumiEvaporation: settings.sumiEvaporation ?? 28,
             sumiCapillarity: settings.sumiCapillarity ?? 62,
             sumiBackrun: settings.sumiBackrun ?? 68,
-            sumiTurbulence: settings.sumiTurbulence ?? 0,
+            sumiTurbulence: settings.sumiTurbulence ?? 15,
             sumiSootSnag: settings.sumiSootSnag ?? 55,
             sumiDeplete: settings.sumiDeplete ?? true,
             sumiSplitEnabled: settings.sumiSplitEnabled ?? true,
@@ -6058,7 +6104,7 @@ class App {
         const tipSettings = this.getCurrentTipSettings();
         if (tipSettings) {
           tipSettings.sumiMode = valid;
-          syncSumiSettingsFromTip(tipSettings);
+          syncSumiSettingsFromTip(tipSettings, this.engine);
         }
         if (this.engine) syncSumiTip(this.engine);
         updateSumiSubtoolUI(valid);
@@ -6155,6 +6201,24 @@ class App {
     } else if (this.activeTool === TOOLS.SUMI) {
         if (key === 'sumiMode') {
             this.brushSettings[TOOLS.SUMI].sumiMode = val;
+        } else if (key === 'sumiColorMode') {
+            const cm = val === 'km' ? 'km' : 'rgb';
+            const sumiRoot = this.brushSettings[TOOLS.SUMI];
+            if (sumiRoot) {
+                sumiRoot.sumiColorMode = cm;
+                if (sumiRoot.sumiSubtools) {
+                    SUMI_SUBTOOLS.forEach((m) => {
+                        const sc = sumiRoot.sumiSubtools[m];
+                        if (!sc) return;
+                        sc.sumiColorMode = cm;
+                        if (sc.tips) {
+                            Object.values(sc.tips).forEach((tp) => {
+                                if (tp && typeof tp === 'object') tp.sumiColorMode = cm;
+                            });
+                        }
+                    });
+                }
+            }
         } else {
             const subCfg = this._getSumiSubtoolConfig();
             if (subCfg) {
@@ -6904,7 +6968,7 @@ class App {
         syncAirSettingsFromTip(tipSettings);
     }
     if (this.activeTool === TOOLS.SUMI && tipSettings) {
-        syncSumiSettingsFromTip(tipSettings);
+        syncSumiSettingsFromTip(tipSettings, this.engine);
         syncSumiTip(this.engine);
     }
     if (this.activeTool === TOOLS.DRY && tipSettings) {

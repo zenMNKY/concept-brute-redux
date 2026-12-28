@@ -28,7 +28,8 @@ import {
   computeFloatingSelectionWorldBounds,
   getFloatingSelectionVizKey,
   buildSelectionOutlinePath2DFromCache,
-  buildFloatingSelectionOutlinePath2D
+  buildFloatingSelectionOutlinePath2D,
+  buildBinarySelectionMaskCanvas
 } from './tools/selection.js';
 import { paintSmudgeOnChunks, flushSmudgeCaches } from './tools/smudge.js';
 import { airSettings, flushAirCaches } from './tools/airPaint.js';
@@ -2269,6 +2270,14 @@ export class Engine {
       if (this.chunks.has(id)) {
           const chunk = this.chunks.get(id);
           if (chunk.isEmpty) chunk.isEmpty[layer] = isEmpty;
+          if (!chunk._knownNonEmpty) chunk._knownNonEmpty = new Array(LAYERS_COUNT).fill(false);
+          if (!chunk._needsEmptyCheck) chunk._needsEmptyCheck = new Array(LAYERS_COUNT).fill(false);
+          if (isEmpty) {
+              chunk._knownNonEmpty[layer] = false;
+              chunk._needsEmptyCheck[layer] = false;
+          } else {
+              chunk._needsEmptyCheck[layer] = true;
+          }
           if (!chunk.gpuDirtyRects) chunk.gpuDirtyRects = new Array(LAYERS_COUNT).fill(null);
           if (chunk.gpuDirty && (!keepGpuClean || !chunk.gpuTextures || !chunk.gpuTextures[layer])) {
               const wasAlreadyDirty = !!chunk.gpuDirty[layer];
@@ -3276,16 +3285,11 @@ export class Engine {
           }
       }
 
-      // Build smooth anti-aliased selection mask
-      const maskCanvas = document.createElement('canvas');
-      maskCanvas.width = width;
-      maskCanvas.height = height;
-      const maskCtx = maskCanvas.getContext('2d');
-      this.drawSelectionMask(maskCtx, this.activeSelectionPath, fMinX, fMinY);
+      // Build exact binary selection mask matching paint masks and marching ants
+      const maskCanvas = buildBinarySelectionMaskCanvas(this, fMinX, fMinY, width, height, 1);
 
       sCtx.save();
-      sCtx.imageSmoothingEnabled = true;
-      sCtx.imageSmoothingQuality = 'high';
+      sCtx.imageSmoothingEnabled = false;
       sCtx.globalCompositeOperation = 'destination-in';
       sCtx.drawImage(maskCanvas, 0, 0);
       sCtx.restore();
@@ -3309,8 +3313,7 @@ export class Engine {
 
                   const ctx = chunk.ctxs[this.activeLayer];
                   ctx.save();
-                  ctx.imageSmoothingEnabled = true;
-                  ctx.imageSmoothingQuality = 'high';
+                  ctx.imageSmoothingEnabled = false;
                   ctx.globalCompositeOperation = 'destination-out';
                   ctx.drawImage(maskCanvas, fMinX - lx, fMinY - ly);
                   ctx.restore();

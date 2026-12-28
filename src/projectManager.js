@@ -3,6 +3,7 @@ import { isCanvasEmpty, isMobileDevice } from './colorUtils.js';
 import { SURFACE_PRESETS } from './engine/canvasSurfaceGpu.js';
 import { Capacitor } from '@capacitor/core';
 import { saveFileToDevice } from './exportManager.js';
+import { encodeCanvasInWorker } from './engine/saveEncodeWorker.js';
 
 function yieldSaveSlice(shouldAbort = null) {
     // Backgrounded apps get no idle time and may be killed: finish now.
@@ -2476,15 +2477,18 @@ export async function saveProject(app, force = false, targetProjectId = null) {
         }
 
         // When force is true (e.g. project switch or FORCE SAVE NOW),
-        // mark ALL resident non-empty chunks and layers dirty so nothing in memory is ever skipped or dropped!
+        // queue resident chunks using fast metadata flags instead of main-thread getImageData() scans.
+        // Ambiguous chunks are checked for emptiness off the main thread inside the encode Worker.
         if (force) {
             engine.chunks.forEach((chunk, chunkId) => {
                 for (let l = 1; l < LAYERS_COUNT; l++) {
                     const canv = chunk.canvases[l];
-                    if (canv && !isCanvasEmpty(canv)) {
-                        if (chunk.isEmpty) chunk.isEmpty[l] = false;
-                        engine.dirtyChunks.add(`${chunkId}|${l}`);
-                    }
+                    if (!canv || canv.width === 0 || canv.height === 0) continue;
+                    const needsCheck = !!(chunk._needsEmptyCheck && chunk._needsEmptyCheck[l]);
+                    const gpuDirty = !!(chunk.gpuDirty && chunk.gpuDirty[l]);
+                    const isKnownEmpty = !!(chunk.isEmpty && chunk.isEmpty[l] === true) && !needsCheck && !gpuDirty;
+                    if (isKnownEmpty) continue;
+                    engine.dirtyChunks.add(`${chunkId}|${l}`);
                 }
             });
         }
@@ -2583,21 +2587,44 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                             pendingItems.delete(item);
                             continue;
                         }
-                        const empty = isCanvasEmpty(sourceCanvas); // the isEmpty flag can be stale
-                        console.log(`[TILE] save ${chunkKey} ${empty ? 'empty, removing' : 'painted'} (flag ${chunk.isEmpty?.[l]})`);
-                        chunk.isEmpty[l] = empty;
-                        if (empty) {
-                            delete sector.chunks[chunkKey];
-                            pendingItems.delete(item);
-                        } else if (app.storage.isFallback) {
+                        const needsCheck = !!(chunk._needsEmptyCheck && chunk._needsEmptyCheck[l]);
+                        const knownNonEmpty = !needsCheck && chunk._knownNonEmpty && chunk._knownNonEmpty[l] === true;
+                        console.log(`[TILE] save ${chunkKey} flag=${chunk.isEmpty?.[l]} known=${!!knownNonEmpty}`);
+                        if (app.storage.isFallback) {
                             sectorTasks.push((async () => {
-                                sector.chunks[chunkKey] = await canvasToDataURLAsync(sourceCanvas, 'image/png');
+                                const empty = knownNonEmpty ? false : isCanvasEmpty(sourceCanvas);
+                                chunk.isEmpty[l] = empty;
+                                if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !empty;
+                                if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                                if (empty) delete sector.chunks[chunkKey];
+                                else sector.chunks[chunkKey] = await canvasToDataURLAsync(sourceCanvas, 'image/png');
                                 pendingItems.delete(item);
                             })());
                         } else {
                             sectorTasks.push((async () => {
-                                const blob = await canvasToBlobAsync(sourceCanvas, 'image/webp', 0.95);
-                                sector.chunks[chunkKey] = blob || (await canvasToDataURLAsync(sourceCanvas, 'image/png'));
+                                const workerRes = await encodeCanvasInWorker(sourceCanvas, {
+                                    type: 'image/webp',
+                                    quality: 0.95,
+                                    checkEmpty: !knownNonEmpty
+                                });
+                                if (workerRes) {
+                                    chunk.isEmpty[l] = workerRes.empty;
+                                    if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !workerRes.empty;
+                                    if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                                    if (workerRes.empty) delete sector.chunks[chunkKey];
+                                    else sector.chunks[chunkKey] = workerRes.blob;
+                                } else {
+                                    const empty = knownNonEmpty ? false : isCanvasEmpty(sourceCanvas);
+                                    chunk.isEmpty[l] = empty;
+                                    if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !empty;
+                                    if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                                    if (empty) {
+                                        delete sector.chunks[chunkKey];
+                                    } else {
+                                        const blob = await canvasToBlobAsync(sourceCanvas, 'image/webp', 0.95);
+                                        sector.chunks[chunkKey] = blob || (await canvasToDataURLAsync(sourceCanvas, 'image/png'));
+                                    }
+                                }
                                 pendingItems.delete(item);
                             })());
                         }
@@ -2646,18 +2673,41 @@ export async function saveProject(app, force = false, targetProjectId = null) {
                             continue;
                         }
 
-                        const empty = isCanvasEmpty(sourceCanvas); // the isEmpty flag can be stale
-                        console.log(`[TILE] save ${chunkKey} ${empty ? 'empty, removing' : 'painted'} (flag ${chunk.isEmpty?.[l]})`);
-                        chunk.isEmpty[l] = empty;
-
-                        if (empty) {
-                            delete sector.chunks[chunkKey];
-                        } else if (app.storage.isFallback) {
-                            sector.chunks[chunkKey] = await canvasToDataURLAsync(sourceCanvas, 'image/png');
+                        const needsCheck = !!(chunk._needsEmptyCheck && chunk._needsEmptyCheck[l]);
+                        const knownNonEmpty = !needsCheck && chunk._knownNonEmpty && chunk._knownNonEmpty[l] === true;
+                        console.log(`[TILE] save ${chunkKey} flag=${chunk.isEmpty?.[l]} known=${!!knownNonEmpty}`);
+                        if (app.storage.isFallback) {
+                            const empty = knownNonEmpty ? false : isCanvasEmpty(sourceCanvas);
+                            chunk.isEmpty[l] = empty;
+                            if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !empty;
+                            if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                            if (empty) delete sector.chunks[chunkKey];
+                            else sector.chunks[chunkKey] = await canvasToDataURLAsync(sourceCanvas, 'image/png');
                         } else {
-                            // High-speed binary Blob storage in IndexedDB (zero base64 conversion overhead!)
-                            const blob = await canvasToBlobAsync(sourceCanvas, 'image/webp', 0.95);
-                            sector.chunks[chunkKey] = blob || (await canvasToDataURLAsync(sourceCanvas, 'image/png'));
+                            // High-speed off-main-thread WebP encoding + alpha check (zero getImageData stall!)
+                            const workerRes = await encodeCanvasInWorker(sourceCanvas, {
+                                type: 'image/webp',
+                                quality: 0.95,
+                                checkEmpty: !knownNonEmpty
+                            });
+                            if (workerRes) {
+                                chunk.isEmpty[l] = workerRes.empty;
+                                if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !workerRes.empty;
+                                if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                                if (workerRes.empty) delete sector.chunks[chunkKey];
+                                else sector.chunks[chunkKey] = workerRes.blob;
+                            } else {
+                                const empty = knownNonEmpty ? false : isCanvasEmpty(sourceCanvas);
+                                chunk.isEmpty[l] = empty;
+                                if (chunk._knownNonEmpty) chunk._knownNonEmpty[l] = !empty;
+                                if (chunk._needsEmptyCheck) chunk._needsEmptyCheck[l] = false;
+                                if (empty) {
+                                    delete sector.chunks[chunkKey];
+                                } else {
+                                    const blob = await canvasToBlobAsync(sourceCanvas, 'image/webp', 0.95);
+                                    sector.chunks[chunkKey] = blob || (await canvasToDataURLAsync(sourceCanvas, 'image/png'));
+                                }
+                            }
                         }
                     }
                     pendingItems.delete(item);
