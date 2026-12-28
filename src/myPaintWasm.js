@@ -1,3 +1,4 @@
+import { mixTuned, tuneMix } from './mixTune.js';
 import { mirrorPoint } from './mirror.js';
 import { mybWithToggles } from './penToggles.js';
 import { evalCurve } from './myPaintBrushes.js';
@@ -365,14 +366,28 @@ const lnB = new Float64Array(10);
 const mixed = new Float64Array(3);
 let memoR = -1, memoG = -1, memoB = -1, memoF = -1;
 
+const source = [0, 0, 0]; // sRGB of the paint, for the mix presets
 function spectralSource(r, g, b) {
+  source[0] = toSrgb1(r); source[1] = toSrgb1(g); source[2] = toSrgb1(b);
   rgbToSpectral(r, g, b, lnA);
   for (let i = 0; i < 10; i++) lnA[i] = Math.log(Math.max(lnA[i], 1e-6));
   memoR = memoF = -1;
 }
 
+const toSrgb1 = (v) => (v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * Math.pow(Math.min(1, v), 1 / 2.4) - 0.055);
+const toLin1 = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+
 // Mix the current source (weight fa) with straight linear colour r,g,b.
 function spectralMix(r, g, b, fa) {
+  if (!mixTuned() || fa <= 0.001 || fa >= 0.999) { spectralMixRaw(r, g, b, fa); return; }
+  memoR = memoF = -1;
+  spectralMixRaw(r, g, b, fa);
+  const out = tuneMix([toSrgb1(mixed[0]), toSrgb1(mixed[1]), toSrgb1(mixed[2])], [toSrgb1(r), toSrgb1(g), toSrgb1(b)], source, fa);
+  mixed[0] = toLin1(out[0]); mixed[1] = toLin1(out[1]); mixed[2] = toLin1(out[2]);
+  memoR = memoF = -1;
+}
+
+function spectralMixRaw(r, g, b, fa) {
   if (r === memoR && g === memoG && b === memoB && fa === memoF) return;
   if (r !== memoR || g !== memoG || b !== memoB) {
     rgbToSpectral(r, g, b, lnB);
@@ -445,6 +460,11 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
       both[d + 8] = (2 * axis.angle * 180) / Math.PI - both[d + 8];
     }
     dabs = both;
+  }
+  const taper = engine._taperNow ?? 1;
+  if (taper < 1) {
+    dabs = dabs.slice();
+    for (let d = 0; d < dabs.length; d += DAB_FLOATS) { dabs[d + 2] *= taper; dabs[d + 4] *= Math.sqrt(taper); }
   }
   for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];

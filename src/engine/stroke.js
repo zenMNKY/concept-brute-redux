@@ -1,3 +1,4 @@
+import { taperReset, taperSegment, taperFinish } from '../strokeTaper.js';
 import { stampAngle } from '../orientation.js';
 import { beginStabilizer, stabilizePoint, finishStabilizer } from '../stabilizer.js';
 import { TOOLS } from '../constants.js';
@@ -550,6 +551,7 @@ export function _startStroke(e) {
 
   this.app?.filters?.cancel();
   captureMirrorAxis(this);
+  taperReset(this);
 
   if (toolType === TOOLS.SMUDGE) {
       if (this.brush?.smudgeAlpha === false || !gpuAvailable) {
@@ -1662,6 +1664,8 @@ export function _endStroke(e = null) {
       return;
   }
 
+  if (this.isDrawing) taperFinish(this); // thin end, before the stroke closes
+
   const wasDrawing = !!this.isDrawing;
   const endPointerType = rawCursorEvt?.pointerType || e?.pointerType || this._activeStrokePointerType;
 
@@ -2303,6 +2307,11 @@ export function _paintOnChunks(from, to, size, opacity, color, endSize = size, e
   if (this.activeLayer === 0) return;
   // MyPaint brushes with the libmypaint WASM engine ready paint through
   // the real libmypaint dynamics instead of stamp-along-path.
+  const [taperA, taperB] = taperSegment(this, from, to);
+  if (taperA < 1 || taperB < 1) {
+    size *= taperA; endSize *= taperB;
+    opacity *= Math.sqrt(taperA); endOpacity *= Math.sqrt(taperB);
+  }
   try {
     if (this.app?.paintMyPaintSegment?.(this, from, to)) return;
   } catch (_) {}

@@ -51,6 +51,8 @@ function kmRefl(K, S) {
  * Uses rational Kubelka-Munk optical concentration mapping in linear light and exact
  * neutral symmetry (r == g == b -> (minC, (1-minC)/3, (1-minC)/3, (1-minC)/3)).
  */
+import { GLSL_MIX_TUNE, mixTuned, tuneMix } from './mixTune.js';
+
 export function srgb01ToPigmentWeights(r, g, b, out = _latMix, off = 0) {
   const lr = srgbToLin01(r);
   const lg = srgbToLin01(g);
@@ -160,7 +162,12 @@ export function mixboxLerp01(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) 
   for (let i = 0; i < 7; i++) {
     _latMix[i] = _latA[i] * inv + _latB[i] * t;
   }
-  return latentToSrgb01(_latMix, 0, out, off);
+  latentToSrgb01(_latMix, 0, out, off);
+  if (mixTuned()) {
+    const rgb = tuneMix([out[off], out[off + 1], out[off + 2]], [r1, g1, b1], [r2, g2, b2], t);
+    out[off] = rgb[0]; out[off + 1] = rgb[1]; out[off + 2] = rgb[2];
+  }
+  return out;
 }
 
 export function mixboxLerp255(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) {
@@ -306,7 +313,8 @@ vec3 mixboxFromAccum(vec4 wSum, vec3 rSum, float invW) {
   return mixboxLinToSrgb(mixboxEvalKMLin(wSum * invW) + rSum * invW);
 }
 
-vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
+${GLSL_MIX_TUNE}
+vec3 mixboxLerpRaw(vec3 colA, vec3 colB, float t) {
   float tc = clamp(t, 0.0, 1.0);
   if (tc <= 0.0001) return clamp(colA, 0.0, 1.0);
   if (tc >= 0.9999) return clamp(colB, 0.0, 1.0);
@@ -315,6 +323,11 @@ vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
   MixboxLatent a = mixboxToLatent(colA);
   MixboxLatent b = mixboxToLatent(colB);
   return mixboxLinToSrgb(mixboxEvalKMLin(mix(a.w, b.w, tc)) + mix(a.r, b.r, tc));
+}
+vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
+  vec3 o = mixboxLerpRaw(colA, colB, t);
+  if (t <= 0.0001 || t >= 0.9999) return o;
+  return mixTune(o, clamp(colA, 0.0, 1.0), clamp(colB, 0.0, 1.0), t);
 }
 
 // Legacy 3D fallback helpers (kept smooth & Mixbox-backed, zero 2.4x spikes)

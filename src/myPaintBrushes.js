@@ -332,6 +332,7 @@ export function myPaintEngineParams(brush) {
 // ---------------------------------------------------------- settings popup
 // All libmypaint 1.6.1 settings (from vendored brushsettings.json), except
 // color_h/s/v which are driven live by the app colour picker (by design).
+const HIDDEN_FIELDS = new Set(['paint_mode', 'posterize', 'posterize_num']);
 const SETTING_FIELDS = [
   { key: 'opaque', label: 'OPACITY', min: 0.0, max: 2.0, step: 0.01, def: 1.0 },
   { key: 'opaque_multiply', label: 'OPACITY MULTIPLY', min: 0.0, max: 2.0, step: 0.01, def: 0.0 },
@@ -478,6 +479,7 @@ export class MyPaintSettingsUi {
       });
 
       SETTING_FIELDS.forEach((field) => {
+        if (HIDDEN_FIELDS.has(field.key)) return;
         const row = document.createElement('div');
         row.className = 'settings-group';
         row.style.marginBottom = '6px';
@@ -816,6 +818,7 @@ export class MyPaintSettingsUi {
     }
     if (!brush) return;
     SETTING_FIELDS.forEach((field) => {
+      if (HIDDEN_FIELDS.has(field.key)) return;
       const refs = this._rows.get(field.key);
       if (!refs) return;
       const display = getMyPaintSetting(brush, field.key, field.def);

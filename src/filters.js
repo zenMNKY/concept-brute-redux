@@ -1,5 +1,6 @@
 // Filters drawer in the Colour window: Blur, Sharp, Level, HSV. Previewed live
 // on the active layer (inside the selection, if any); APPLY makes one undo step.
+import { densify } from './mixTune.js';
 import { captureLayerSnapshot } from './engine/backupPool.js';
 import { hasActivePaintMask, applySelectionMaskToCtx } from './tools/selection.js';
 
@@ -8,11 +9,31 @@ const FILTERS = {
   sharp: { label: 'SHARP', sliders: [['amount', 'AMOUNT', 0, 300, 0, '%'], ['radius', 'RADIUS', 1, 50, 2, 'px'], ['threshold', 'THRESHOLD', 0, 100, 0, '']] },
   level: { label: 'LEVEL', sliders: [['inBlack', 'INPUT BLACK', 0, 253, 0, ''], ['gamma', 'MIDTONES (GAMMA ×100)', 10, 300, 100, ''], ['inWhite', 'INPUT WHITE', 2, 255, 255, ''],
     ['outBlack', 'OUTPUT BLACK', 0, 255, 0, ''], ['outWhite', 'OUTPUT WHITE', 0, 255, 255, ''], ['brightness', 'BRIGHTNESS', -150, 150, 0, ''], ['contrast', 'CONTRAST', -50, 100, 0, '']] },
-  hsv: { label: 'HSV', sliders: [['hue', 'HUE', -180, 180, 0, '°'], ['sat', 'SATURATION', -100, 100, 0, ''], ['val', 'VALUE', -100, 100, 0, ''], ['temp', 'TEMP', -100, 100, 0, ''], ['tint', 'TINT', -100, 100, 0, '']] }
+  hsv: { label: 'HSV', sliders: [['hue', 'HUE', -180, 180, 0, '°'], ['sat', 'SATURATION', -100, 100, 0, ''], ['val', 'VALUE', -100, 100, 0, ''], ['temp', 'TEMP', -100, 100, 0, ''], ['tint', 'TINT', -100, 100, 0, ''], ['density', 'DENSITY', -100, 100, 0, '']] }
 };
 const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-const isNeutral = (id, v) => (id === 'blur' ? v.radius <= 0 : id === 'sharp' ? v.amount <= 0
+// Anti-alias like CSP's Smoothing: soften only the pixels on hard edges.
+function smoothEdges(image) {
+  const { width: w, height: h, data: d } = image, src = new Uint8ClampedArray(d);
+  const weights = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      let a = 0, r = 0, g = 0, b = 0, lo = 255, hi = 0, loC = 765, hiC = 0;
+      for (let k = 0; k < 9; k++) {
+        const j = i + (((k / 3) | 0) - 1) * w * 4 + ((k % 3) - 1) * 4, al = src[j + 3], m = weights[k];
+        a += al * m; r += src[j] * al * m; g += src[j + 1] * al * m; b += src[j + 2] * al * m;
+        lo = Math.min(lo, al); hi = Math.max(hi, al);
+        if (al > 8) { const c = src[j] + src[j + 1] + src[j + 2]; loC = Math.min(loC, c); hiC = Math.max(hiC, c); }
+      }
+      if ((hi - lo < 24 && hiC - loC < 48) || !a) continue;
+      d[i] = r / a; d[i + 1] = g / a; d[i + 2] = b / a; d[i + 3] = a / 16;
+    }
+  }
+}
+
+const isNeutral = (id, v) => (id === 'blur' ? v.radius <= 0 && !v.smooth : id === 'sharp' ? v.amount <= 0
   : FILTERS[id].sliders.every(([k, , , , def]) => v[k] === def));
 
 // Levels first, then "modern" Brightness/Contrast (keeps black and white fixed).
@@ -52,6 +73,10 @@ function adjustHsv(d, v) {
     val = v.val < 0 ? val * (1 + v.val / 100) : val + (1 - val) * (v.val / 100);
     const f = (n) => { const k = (n + h) % 6; return val - val * s * Math.max(0, Math.min(k, 4 - k, 1)); };
     r = f(5) * (1 + temp); g = f(3) * (1 - tint); b = f(1) * (1 - temp);
+    if (v.density) {
+      const rgb = densify([Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))], v.density * 0.006);
+      r = rgb[0]; g = rgb[1]; b = rgb[2];
+    }
     d[i] = clamp(r * 255); d[i + 1] = clamp(g * 255); d[i + 2] = clamp(b * 255);
   }
 }
@@ -166,7 +191,11 @@ export function installFilters(app) {
   function filtered(s, t) {
     const src = t.data.data;
     let out;
-    if (active === 'blur') out = blurred(s, t, values.radius * s.scale);
+    if (active === 'blur') {
+      out = values.radius > 0 ? blurred(s, t, values.radius * s.scale)
+        : new ImageData(new Uint8ClampedArray(src), t.data.width, t.data.height);
+      for (let n = 0; n < (values.smooth || 0); n++) smoothEdges(out);
+    }
     else {
       out = new ImageData(new Uint8ClampedArray(src), t.data.width, t.data.height);
       if (active === 'level') adjustLevel(out.data, values);
@@ -285,6 +314,21 @@ export function installFilters(app) {
       input.onchange = () => { if (session) preview(); };
       box.append(head, input);
     });
+    if (active === 'blur') {
+      const smooth = document.createElement('button');
+      smooth.type = 'button';
+      smooth.className = 'mini-btn flt-smooth';
+      const label = () => { smooth.textContent = values.smooth ? `SMOOTH ×${values.smooth}` : 'SMOOTH'; };
+      smooth.title = 'Anti-alias edges; tap again for more, then APPLY';
+      smooth.onclick = () => {
+        values.smooth = Math.min(5, (values.smooth || 0) + 1);
+        label();
+        if (!session) session = begin();
+        if (session) preview();
+      };
+      label();
+      box.appendChild(smooth);
+    }
   }
 
   function select(id) {

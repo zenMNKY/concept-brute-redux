@@ -8719,3 +8719,14 @@ canvas.color-tip { filter: none !important; }
 .crop-colours .crop-colour.picked { border-color: var(--win-fg, #ffffff); }
 #crop-frame-overlay .crop-outline { stroke: var(--crop-colour, #0071BD); stroke-opacity: 0.6; }
 #crop-frame-overlay.editing .crop-handle { stroke: var(--crop-colour, #0071BD); fill-opacity: 0.7; stroke-opacity: 0.8; }
+
+/* Physical mixing presets */
+.mix-preset { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+.mix-preset span { flex: 0 0 68px; font-size: 8.5px; font-weight: 900; }
+.mix-preset .brutal-btn { flex: 1; height: 22px; font-size: 9px; padding: 0; }
+.mix-preset.mix-off { opacity: 0.35; pointer-events: none; }
+#filter-settings .flt-smooth { width: 100%; height: 20px; font-size: 9px; font-weight: 900; margin-bottom: 6px; }
+
+/* Toolbar sliders fill the width given to them */
+.slider-container.fit-slider > :not(.slider-header) { width: 100% !important; max-width: none !important; }
+.slider-container.fit-slider input[type=range] { width: 100% !important; max-width: none !important; }
