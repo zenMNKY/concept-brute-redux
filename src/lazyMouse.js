@@ -71,7 +71,6 @@ export class LazyMouseController {
   shouldIntercept(toolType) {
     if (!this.enabled) return false;
     return (
-      toolType !== TOOLS.LASSO &&
       toolType !== TOOLS.PICKER &&
       toolType !== TOOLS.REF_MOVE
     );

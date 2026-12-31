@@ -287,6 +287,38 @@ export class MyPaintBrushStore {
 }
 
 // ------------------------------------------------------------- stamp/params
+function getBrushGradient(brush) {
+  if (brush && brush.gradient) {
+    return brush.gradient;
+  }
+  const type = getMyPaintSetting(brush, 'gradient_type', 0);
+  if (!type) return null;
+  const colors = [];
+  const stops = [];
+  for (let i = 1; i <= 5; i++) {
+    const c = getMyPaintSetting(brush, `gradient_color${i}`, null);
+    const s = getMyPaintSetting(brush, `gradient_stop${i}`, null);
+    if (c !== null) {
+      colors.push(typeof c === 'number' ? '#' + Math.floor(c).toString(16).padStart(6, '0') : String(c));
+    }
+    if (s !== null) stops.push(s);
+  }
+  return colors.length >= 2 ? { type, colors, stops } : null;
+}
+
+function hexToCanvasColor(hex) {
+  if (!hex || typeof hex !== 'string') return 'rgba(0,0,0,1)';
+  // hex can be "#RRGGBB", "RRGGBB", or already rgba()
+  if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
+  let h = hex.startsWith('#') ? hex.slice(1) : hex;
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  if (h.length !== 6) return 'rgba(0,0,0,1)';
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},1)`;
+}
+
 export function buildMyPaintStamp(brush) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
@@ -301,10 +333,30 @@ export function buildMyPaintStamp(brush) {
   ctx.translate(64, 64);
   ctx.rotate(rad);
   ctx.scale(1, 1 / ratio);
-  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 62);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(Math.max(0.001, hardness * 0.85), 'rgba(0,0,0,1)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+  // Get gradient settings
+  const gradient = getBrushGradient(brush);
+  let grad;
+  if (gradient && gradient.type && gradient.colors && gradient.colors.length >= 2) {
+    const colors = gradient.colors.slice(0, 5).map(hexToCanvasColor);
+    const stops = gradient.stops && gradient.stops.length >= colors.length
+      ? gradient.stops.slice(0, colors.length)
+      : colors.map((_, i) => i / Math.max(1, colors.length - 1));
+    
+    if (gradient.type === 1) { // linear left->right (in rotated/scaled space)
+      grad = ctx.createLinearGradient(-62, 0, 62, 0);
+    } else { // radial center->outwards (default, type 2)
+      grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 62);
+    }
+    colors.forEach((color, i) => grad.addColorStop(stops[i], color));
+  } else {
+    // Default radial gradient (current behavior)
+    grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 62);
+    grad.addColorStop(0, 'rgba(0,0,0,1)');
+    grad.addColorStop(Math.max(0.001, hardness * 0.85), 'rgba(0,0,0,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+  }
+
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(0, 0, 62, 0, Math.PI * 2);
@@ -395,6 +447,17 @@ const SETTING_FIELDS = [
   { key: 'posterize', label: 'POSTERIZE', min: 0.0, max: 1.0, step: 0.005, def: 0.0 },
   { key: 'posterize_num', label: 'POSTERIZATION LEVELS', min: 0.01, max: 1.28, step: 0.006, def: 0.05 },
   { key: 'paint_mode', label: 'PIGMENT', min: 0.0, max: 1.0, step: 0.005, def: 1.0 },
+  { key: 'gradient_type', label: 'GRADIENT TYPE', min: 0, max: 2, step: 1, def: 0 },
+  { key: 'gradient_color1', label: 'GRADIENT COLOR 1', min: 0, max: 16777215, step: 1, def: 0 },
+  { key: 'gradient_color2', label: 'GRADIENT COLOR 2', min: 0, max: 16777215, step: 1, def: 0 },
+  { key: 'gradient_color3', label: 'GRADIENT COLOR 3', min: 0, max: 16777215, step: 1, def: 0 },
+  { key: 'gradient_color4', label: 'GRADIENT COLOR 4', min: 0, max: 16777215, step: 1, def: 0 },
+  { key: 'gradient_color5', label: 'GRADIENT COLOR 5', min: 0, max: 16777215, step: 1, def: 0 },
+  { key: 'gradient_stop1', label: 'GRADIENT STOP 1', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'gradient_stop2', label: 'GRADIENT STOP 2', min: 0, max: 1, step: 0.01, def: 0.5 },
+  { key: 'gradient_stop3', label: 'GRADIENT STOP 3', min: 0, max: 1, step: 0.01, def: 1 },
+  { key: 'gradient_stop4', label: 'GRADIENT STOP 4', min: 0, max: 1, step: 0.01, def: 0 },
+  { key: 'gradient_stop5', label: 'GRADIENT STOP 5', min: 0, max: 1, step: 0.01, def: 1 },
 ];
 
 function formatSettingValue(field, v) {
