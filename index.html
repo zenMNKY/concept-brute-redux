@@ -272,6 +272,7 @@
           <button id="btn-toggle-layers-window" type="button" class="tool-btn" title="Show/Hide Layers Window" aria-label="Show or hide Layers window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></button>
           <button id="btn-toggle-swatches" type="button" class="tool-btn" title="Show/Hide Swatches Window" aria-label="Show or hide swatches window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
           <button id="btn-toggle-color-window" type="button" class="tool-btn" title="Show/Hide Colour Sliders Window" aria-label="Show or hide colour sliders window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></button>
+          <button id="btn-side-wireframe" class="tool-btn" title="Wireframe tool" aria-label="Wireframe tool"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 6v10"/><path d="M19 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 16s4.5-4.5 14-4.5"/></svg></button>
         </div>
         <canvas id="fluid-canvas" class="hidden" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index:10000; cursor: crosshair;"></canvas>
         <div id="brush-cursor"></div>
@@ -909,6 +910,22 @@
                       <span id="adv-wire-min-dist-val" class="font-black" style="font-size: 9px; font-weight: 900;">0.5</span>
                     </div>
                     <input type="range" id="adv-wire-min-dist" min="0" max="2" step="0.1" value="0.5" class="minimal-range" style="width: 100%;">
+                  </div>
+
+                  <div id="curve-control" class="brush-setting" style="display: none;">
+                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">CURVE MODE</span>
+                      <span id="adv-curve-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
+                    </div>
+                    <input type="range" id="adv-curve" min="0" max="100" value="0" class="minimal-range" style="width: 100%;">
+                  </div>
+
+                  <div id="magnetify-control" class="brush-setting" style="display: none;">
+                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">MAGNETIFY</span>
+                      <span id="adv-magnetify-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
+                    </div>
+                    <input type="range" id="adv-magnetify" min="0" max="1" step="0.1" value="0" class="minimal-range" style="width: 100%;">
                   </div>
 
                   <div id="air-tip-wetness-control" class="brush-setting" style="display: none;">
