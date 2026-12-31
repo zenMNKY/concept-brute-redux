@@ -1,3 +1,4 @@
+import { openGradientEditor } from './gradientEditor.js';
 // MyPaint brush support (MyPaint 2.x / libmypaint .myb brush files).
 //
 // The native libmypaint engine is not compiled into this web app; instead
@@ -338,7 +339,7 @@ export function buildMyPaintStamp(brush) {
   const gradient = getBrushGradient(brush);
   let grad;
   if (gradient && gradient.type && gradient.colors && gradient.colors.length >= 2) {
-    const colors = gradient.colors.slice(0, 5).map(hexToCanvasColor);
+    const colors = gradient.colors.map(hexToCanvasColor);
     const stops = gradient.stops && gradient.stops.length >= colors.length
       ? gradient.stops.slice(0, colors.length)
       : colors.map((_, i) => i / Math.max(1, colors.length - 1));
@@ -573,81 +574,23 @@ export class MyPaintSettingsUi {
       });
 
       // ---------------------------------------------------------- GRADIENT
-      // Dedicated editor for the mypaint tip gradient (OFF / LINEAR / RADIAL)
-      // with up to five colour stops. Values live in the brush settings as
-      // gradient_type + gradient_color1..5 (0xRRGGBB) + gradient_stop1..5.
+      // Tip gradient, edited in its own window (gradientEditor.js).
       const gradContent = makeSection('GRADIENT', 'mypaint-cat-gradient');
-      const gradTypeRow = document.createElement('div');
-      gradTypeRow.className = 'settings-group';
-      gradTypeRow.style.marginBottom = '6px';
-      const gradTypeHead = document.createElement('div');
-      gradTypeHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
-      gradTypeHead.innerHTML = '<span style="font-size:8px;font-weight:900;">GRADIENT TYPE</span>';
-      const gradTypeSel = document.createElement('select');
-      gradTypeSel.id = 'mypaint-gradient-type';
-      gradTypeSel.className = 'full-width';
-      gradTypeSel.style.cssText = 'border:2px solid #000;font-family:inherit;font-size:10px;width:100%;';
-      [['0', 'OFF'], ['1', 'LINEAR (L → R)'], ['2', 'RADIAL (CENTER OUT)']].forEach(([v, t]) => {
-        const o = document.createElement('option');
-        o.value = v; o.textContent = t;
-        gradTypeSel.appendChild(o);
-      });
-      gradTypeRow.append(gradTypeHead, gradTypeSel);
-      gradContent.appendChild(gradTypeRow);
-
-      this._gradRows = [];
-      for (let i = 1; i <= 5; i++) {
-        const row = document.createElement('div');
-        row.className = 'settings-group';
-        row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;';
-        const col = document.createElement('input');
-        col.type = 'color';
-        col.id = `mypaint-gradient-color${i}`;
-        col.style.cssText = 'width:34px;height:24px;border:2px solid #000;padding:0;background:#fff;cursor:pointer;flex-shrink:0;';
-        const stopWrap = document.createElement('div');
-        stopWrap.style.flex = '1';
-        const stopHead = document.createElement('div');
-        stopHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
-        const stopLbl = document.createElement('span');
-        stopLbl.style.cssText = 'font-size:8px;font-weight:900;';
-        stopLbl.textContent = `COLOR ${i}`;
-        const stopVal = document.createElement('span');
-        stopVal.style.cssText = 'font-size:9px;font-weight:900;';
-        stopHead.append(stopLbl, stopVal);
-        const stop = document.createElement('input');
-        stop.type = 'range';
-        stop.min = '0'; stop.max = '1'; stop.step = '0.01';
-        stop.className = 'brutal-range';
-        stop.style.width = '100%';
-        stopWrap.append(stopHead, stop);
-        row.append(col, stopWrap);
-        gradContent.appendChild(row);
-        this._gradRows.push({ col, stop, stopVal, index: i });
-
-        col.addEventListener('input', () => {
-          const brush = this._activeBrush();
-          if (!brush) return;
-          const num = parseInt(col.value.slice(1), 16) || 0;
-          this._setSetting(brush, `gradient_color${i}`, num);
-          this._apply(brush);
-        });
-        stop.addEventListener('input', () => {
-          const brush = this._activeBrush();
-          if (!brush) return;
-          const v = parseFloat(stop.value);
-          stopVal.textContent = v.toFixed(2);
-          this._setSetting(brush, `gradient_stop${i}`, v);
-          this._apply(brush);
-        });
-      }
-      this._gradTypeSel = gradTypeSel;
-      gradTypeSel.addEventListener('change', () => {
+      const gradBtn = document.createElement('button');
+      gradBtn.type = 'button';
+      gradBtn.className = 'brutal-btn';
+      gradBtn.style.width = '100%';
+      gradBtn.textContent = 'EDIT GRADIENT';
+      gradBtn.onclick = () => {
         const brush = this._activeBrush();
         if (!brush) return;
-        this._setSetting(brush, 'gradient_type', parseInt(gradTypeSel.value, 10) || 0);
-        this._apply(brush);
-        this._refreshGradientEnabled();
-      });
+        openGradientEditor(getBrushGradient(brush), (gradient) => {
+          brush.gradient = gradient;
+          delete brush._stamp;
+          this._apply(brush);
+        });
+      };
+      gradContent.appendChild(gradBtn);
 
       // Foldable behaviour for the static INPUT CURVES category too.
       const curvesCat = document.getElementById('mypaint-cat-curves');

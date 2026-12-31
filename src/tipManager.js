@@ -749,6 +749,7 @@ export class TipManager {
       const brush = this.getActiveMyPaintBrush();
       if (!brush) return;
       brush.saved = JSON.parse(JSON.stringify(brush.settings));
+      brush.savedGradient = brush.gradient ? JSON.parse(JSON.stringify(brush.gradient)) : null;
       if (brush._live) brush.toolbar = { ...brush._live };
       this.myPaintStore.save();
       this.onStatus?.(`SAVED: ${brush.name}`);
@@ -789,6 +790,7 @@ export class TipManager {
     const brush = this.getActiveMyPaintBrush();
     if (!brush) return;
     if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
+    brush.gradient = brush.savedGradient ? JSON.parse(JSON.stringify(brush.savedGradient)) : undefined;
     delete brush._stamp;
     delete brush._live;
     this.selectMyPaintBrush(this.activeMyPaintIndex);
