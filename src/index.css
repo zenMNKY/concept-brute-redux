@@ -8756,3 +8756,9 @@ canvas.color-tip { filter: none !important; }
 /* Toolbar sliders fill the width given to them */
 .slider-container.fit-slider > :not(.slider-header) { width: 100% !important; max-width: none !important; }
 .slider-container.fit-slider input[type=range] { width: 100% !important; max-width: none !important; }
+
+.pigment-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+.pigment-head { font-size: 8px; font-weight: 900; text-align: center; }
+.pigment-swatch { height: 32px; border: 2px solid rgba(128, 128, 128, 0.6); border-radius: 4px; cursor: pointer; padding: 0; }
+.pigment-swatch[aria-pressed="true"] { border: 3px solid #000; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #F15B85; }
+.pigment-status { font-size: 8px; font-weight: 900; opacity: 0.78; margin-top: 8px; line-height: 1.4; }

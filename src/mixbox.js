@@ -26,6 +26,40 @@ const KY0 = [5.5150, 5.4600, 5.2950, 0.1250], KY1 = [0.0150, 0.0150, 0.0150, 0.0
 const KM0 = [0.0150, 0.0700, 0.2350, 5.2400], KM1 = [5.0750, 1.0050, 0.0700, 0.0150];
 const KB0 = [0.0150, 0.0150, 0.0150, 0.1800], KB1 = [0.4550, 4.5250, 5.4600, 5.5150];
 
+// Selected pigments, stored as offsets from the original four above, so all
+// zeros is exactly the original kernel. 8 bands each for W, Y, R, B.
+const _delta = new Float32Array(32);
+let _whiteGain = 0; // tinting strength of the white, minus 1
+let _version = 0;
+
+// d: 32 band offsets (white, yellow, red, blue). gain: white strength - 1.
+export function setMixPigments(d, gain) {
+  _delta.set(d);
+  _whiteGain = gain;
+  _version++;
+}
+
+// Every shader that includes the mixing library gets the current pigments when
+// it is bound, so no tool has to pass them itself.
+const _bound = new WeakMap();
+const _proto = typeof WebGL2RenderingContext !== 'undefined' ? WebGL2RenderingContext.prototype : null;
+if (_proto) {
+  const useProgram = _proto.useProgram;
+  _proto.useProgram = function (program) {
+    useProgram.call(this, program);
+    if (!program) return;
+    let p = _bound.get(program);
+    if (!p) {
+      p = { d: this.getUniformLocation(program, 'uPigDelta'), w: this.getUniformLocation(program, 'uPigWhite'), v: 0 };
+      _bound.set(program, p);
+    }
+    if (p.v === _version) return;
+    p.v = _version;
+    if (p.d) this.uniform4fv(p.d, _delta);
+    if (p.w) this.uniform1f(p.w, _whiteGain);
+  };
+}
+
 const _latA = new Float64Array(7);
 const _latB = new Float64Array(7);
 const _latMix = new Float64Array(7);
@@ -103,14 +137,25 @@ function evalSpectralKMLin(wW, wY, wM, wB, out = _rgbTmp, off = 0) {
     nB = 0.0;
   }
 
-  const r0 = kmRefl(nW * KW0[0] + nY * KY0[0] + nM * KM0[0] + nB * KB0[0], 1.0);
-  const r1 = kmRefl(nW * KW0[1] + nY * KY0[1] + nM * KM0[1] + nB * KB0[1], 1.0);
-  const r2 = kmRefl(nW * KW0[2] + nY * KY0[2] + nM * KM0[2] + nB * KB0[2], 1.0);
-  const r3 = kmRefl(nW * KW0[3] + nY * KY0[3] + nM * KM0[3] + nB * KB0[3], 1.0);
-  const r4 = kmRefl(nW * KW1[0] + nY * KY1[0] + nM * KM1[0] + nB * KB1[0], 1.0);
-  const r5 = kmRefl(nW * KW1[1] + nY * KY1[1] + nM * KM1[1] + nB * KB1[1], 1.0);
-  const r6 = kmRefl(nW * KW1[2] + nY * KY1[2] + nM * KM1[2] + nB * KB1[2], 1.0);
-  const r7 = kmRefl(nW * KW1[3] + nY * KY1[3] + nM * KM1[3] + nB * KB1[3], 1.0);
+  const wt = nW * (1.0 + _whiteGain);
+  const norm = 1.0 / Math.max(1e-6, wt + nY + nM + nB);
+  nW = wt * norm;
+  nY *= norm;
+  nM *= norm;
+  nB *= norm;
+  // Offsets skip the neutral part of the colour, so greys stay grey.
+  const n = Math.min(nY, nM, nB);
+  const band = (i, kw, ky, km, kb) => kmRefl(nW * (kw + _delta[i]) + nY * ky + nM * km + nB * kb
+    + (nY - n) * _delta[8 + i] + (nM - n) * _delta[16 + i] + (nB - n) * _delta[24 + i], 1.0);
+
+  const r0 = band(0, KW0[0], KY0[0], KM0[0], KB0[0]);
+  const r1 = band(1, KW0[1], KY0[1], KM0[1], KB0[1]);
+  const r2 = band(2, KW0[2], KY0[2], KM0[2], KB0[2]);
+  const r3 = band(3, KW0[3], KY0[3], KM0[3], KB0[3]);
+  const r4 = band(4, KW1[0], KY1[0], KM1[0], KB1[0]);
+  const r5 = band(5, KW1[1], KY1[1], KM1[1], KB1[1]);
+  const r6 = band(6, KW1[2], KY1[2], KM1[2], KB1[2]);
+  const r7 = band(7, KW1[3], KY1[3], KM1[3], KB1[3]);
 
   out[off]     = MR0[0]*r0 + MR0[1]*r1 + MR0[2]*r2 + MR0[3]*r3 + MR1[0]*r4 + MR1[1]*r5 + MR1[2]*r6 + MR1[3]*r7;
   out[off + 1] = MG0[0]*r0 + MG0[1]*r1 + MG0[2]*r2 + MG0[3]*r3 + MG1[0]*r4 + MG1[1]*r5 + MG1[2]*r6 + MG1[3]*r7;
@@ -264,11 +309,18 @@ vec4 mixboxKmVec4(vec4 K) {
   return 1.0 + r - sqrt(r * r + 2.0 * r);
 }
 
+uniform vec4 uPigDelta[8];
+uniform float uPigWhite;
+
 vec3 mixboxEvalKMLin(vec4 w) {
   vec4 wS = max(w, vec4(0.0));
   float wSum = wS.x + wS.y + wS.z + wS.w;
   if (wSum > 0.00001) wS /= wSum;
   else wS = vec4(1.0, 0.0, 0.0, 0.0);
+  wS.x *= 1.0 + uPigWhite;
+  wS /= max(wS.x + wS.y + wS.z + wS.w, 0.000001);
+  float n = min(wS.y, min(wS.z, wS.w));
+  vec3 e = wS.yzw - n;
 
   vec4 K0 = wS.x * vec4(0.0800, 0.0800, 0.0800, 0.0800)
           + wS.y * vec4(5.5150, 5.4600, 5.2950, 0.1250)
@@ -279,6 +331,9 @@ vec3 mixboxEvalKMLin(vec4 w) {
           + wS.y * vec4(0.0150, 0.0150, 0.0150, 0.0150)
           + wS.z * vec4(5.0750, 1.0050, 0.0700, 0.0150)
           + wS.w * vec4(0.4550, 4.5250, 5.4600, 5.5150);
+
+  K0 += wS.x * uPigDelta[0] + e.x * uPigDelta[2] + e.y * uPigDelta[4] + e.z * uPigDelta[6];
+  K1 += wS.x * uPigDelta[1] + e.x * uPigDelta[3] + e.y * uPigDelta[5] + e.z * uPigDelta[7];
 
   vec4 R0 = mixboxKmVec4(K0);
   vec4 R1 = mixboxKmVec4(K1);

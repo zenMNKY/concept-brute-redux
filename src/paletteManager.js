@@ -1,3 +1,4 @@
+import { renderPigmentGrid, resetPigments } from './mixboxRecipes.js';
 import {
     clamp,
     hexToRgb,
@@ -1506,8 +1507,7 @@ export class PaletteStudio {
         modal.classList.remove('hidden');
         this.renderStudioControls();
         this.renderStudioDynamicSections({ includeHeavy: true });
-        this._bindPigmentCheckboxes();
-        this.updatePigmentStatus();
+        renderPigmentGrid();
     }
 
     closeModal() {
@@ -1515,59 +1515,6 @@ export class PaletteStudio {
         const modal = document.getElementById('modal-color-studio');
         if (!modal) return;
         modal.classList.add('hidden');
-    }
-
-    _bindPigmentCheckboxes() {
-        // Enforce single selection per colour family (red, yellow, blue)
-        const families = {
-            red: ['vermilion', 'crimson'],
-            yellow: ['lemon', 'ochre'],
-            blue: ['cerulean', 'prussian'],
-        };
-
-        Object.entries(families).forEach(([familyName, members]) => {
-            const ids = members.map(name => `cs-chk-${familyName}-${name}`);
-            ids.forEach(id => {
-                const chk = document.getElementById(id);
-                if (!chk || chk.dataset.pigmentBound) return;
-                chk.dataset.pigmentBound = '1';
-                chk.addEventListener('change', () => {
-                    if (chk.checked) {
-                        // Uncheck all other checkboxes in this family
-                        ids.forEach(otherId => {
-                            const other = document.getElementById(otherId);
-                            if (other && other !== chk) {
-                                other.checked = false;
-                            }
-                        });
-                    }
-                    this.updatePigmentStatus();
-                });
-            });
-        });
-    }
-
-    updatePigmentStatus() {
-        const pigmentMap = {
-            'cs-chk-red-vermilion': 'Vermilion Red',
-            'cs-chk-red-crimson': 'Crimson Red',
-            'cs-chk-yellow-lemon': 'Lemon Yellow',
-            'cs-chk-yellow-ochre': 'Yellow Ochre',
-            'cs-chk-blue-cerulean': 'Cerulean Blue',
-            'cs-chk-blue-prussian': 'Prussian Blue',
-            'cs-chk-white-zinc': 'Zinc White',
-            'cs-chk-white-flake': 'Flake White',
-        };
-        const checkedNames = [];
-        Object.entries(pigmentMap).forEach(([id, name]) => {
-            const chk = document.getElementById(id);
-            if (chk && chk.checked) checkedNames.push(name);
-        });
-        const statusDiv = document.getElementById('cs-pigment-status');
-        if (statusDiv) {
-            statusDiv.innerHTML = `<strong>Selected pigments:</strong>` +
-                (checkedNames.length ? ' ' + checkedNames.join(' · ') : ' None');
-        }
     }
 
     _disarmResetBtn() {
@@ -3221,6 +3168,7 @@ export class PaletteStudio {
                     }, 3500);
                     return;
                 }
+                resetPigments();
                 this._disarmResetBtn();
                 this.app.palette.resetDefaults();
                 const b0 = this.app.palette.baseColors[0];
