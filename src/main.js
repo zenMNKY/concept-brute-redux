@@ -17,6 +17,7 @@ import { Engine } from './engine.js';
 import { SketchStorage } from './storage.js';
 import { TOOLS, LAYERS_COUNT, SECTOR_SIZE } from './constants.js';
 import { PaletteManager, PaletteStudio } from './paletteManager.js';
+import { PIGMENT_LATENTS } from './mixboxRecipes.js';
 import { TipManager } from './tipManager.js';
 import { ImgHandler } from './imgHandler.js';
 import { hexToRgb, rgbToHex, normalizeHex, rgbToHsv, hsvToRgb, isCanvasEmpty } from './colorUtils.js';
@@ -7228,6 +7229,26 @@ class App {
     } else {
         return 75 + ((t - 60) / 40) * 25;
     }
+  }
+
+  getSelectedPigmentLatents() {
+    // Read the pigment swatch checkboxes from the colour settings window
+    // and return the latent (or undefined when unselected) for each.
+    const ids = [
+      'cs-chk-red-vermilion', 'cs-chk-red-crimson',
+      'cs-chk-yellow-lemon', 'cs-chk-yellow-ochre',
+      'cs-chk-blue-cerulean', 'cs-chk-blue-prussian',
+      'cs-chk-white-zinc', 'cs-chk-white-flake'
+    ];
+    const selected = [];
+    ids.forEach(id => {
+      const chk = document.getElementById(id);
+      if (chk && chk.checked) {
+        const lat = PIGMENT_LATENTS[id.replace(/^cs-chk-/, '').replace(/^(red|yellow|blue|white)-/, '')];
+        if (lat) selected.push(lat);
+      }
+    });
+    return selected;
   }
 }
 
