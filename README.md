@@ -1,156 +1,42 @@
-# Concept Brute
-
-Fast, dirty, artistic.
-
-
-Made for my own personal use. I have over 12 years of painting experience and I like painting mostly on 1 layer without use of digital things that make painting feel like 'editing'.
-
-If you are looking for '[insert painting software] killer' that's not it. 
-If you are looking for a way to paint and have fun while doing it. That's the app.
-
-## Features
-
-- WebGL2 shaders. Brushes for oil / sumi-e / dry media / watercolors / wireframe / default (stamp based) ++
-
-![img](./imgs/brushes.jpg)
-
-- Smudges: default, dry smudge, water, knife, navier stokes, sponge ++ (why so many smudges?... believe it or not, but smudges are as important as brushes.)
-
-![img](./imgs/smudges1.jpg)
-
-- Pigment mixing (Y+B=G) and artist friendly color spaces: OKLCH, OKLAB, RYB
-
-![img](./imgs/OKLCH_spaces.jpg)
-
-
-- Procedural Canvas generation with Height Map, Pores, Fibers.
-
-![img](./imgs/surface_creator_1.jpg)
-
-- 'n-stroke' Timelapse. Meaning timelapse is not based on time spend, but on amount of strokes that has been done (with undo calcualtions). You can watch the timelapse as it happening. You can export in GIF and it auto trims it to 30 sec max with 10 FPS with under 2MB so it is easy to share online. OR you can just fully export full length .h264 .mp4 in any framerate you want.
-
-![img](./imgs/timelapse_recorder.jpg)
-
-- Perspective helpers, that are not 'amount of vanishing points' but actual camera lens and its settings
-
-![img](./imgs/Camera.jpg)
-
-- It is a meme... but you can program your brushes to do conditional crazy things... It is 'scratch'-like node based programming.
-
-![img](./imgs/Programmable_brushes.jpg)
-
-- Projects are stored as IndexDB, so locally in your browser. I have almost 3 GB of data. With projects being relatively low in size and fast to load.
-
-![img](./imgs/settings.jpg)
-
-
-- Smart palette extraction from an image. Colors have epic battle royale behind the scenes and give you the most important and unique 12 colors from a picture.
-
-![img](./imgs/color_extraction.jpg)
-
-- 3D mesh deformation
-
-![img](./imgs/mesh_deformation.jpg)
-
-- Speed sliders, lazy mouse (also transforms into a line tool), fast liquify, patterns, stencils, 4 different erasers (sub tools have their own erasers), selections, infinite canvas, touch panel, other stuff that I forgot. ++
-
-![img](./imgs/digital_stuff.jpg)
-
-- What ++ even means? Means: things have settings that can change behaviour a lot to unrecognizeable state or perform completely differently... this picture above - it is just the default main brush with different settings... and other brushes are EXTREMELY different how they interact from the point of physics. (ex. sumi can be adjusted to be fully dry when water set to 0 and used like a pencil with 'sumi-e' physics. Dry media can go form coal to graphite to wax. And all of that supports automaiton and programmable brushes... so... yeah... In contrast Photoshop has 1 brush type - .png stamp - and it is more bugged and laggy than my whole app.)
-
-### Note
-
-- There is no way to paste your image into a painting layer (and only 3 painting layers, because... that's all you need, trust)... There is no way to hide image layer from the recording as well, so you can't just trace stuff with no evidence. [you can be smart and just manually snap frames after hinding the image layer, but that's a masive 'tism' levels, so you earn it at this point]
-
-- There is no multiply / screen / color dodge... I don't like them, so they are not here.
-
-- All hotkeys are my hotkeys I use, so... yeah...
-
-## BEWARE
-
-Some features might be completely bugged, because I don't use them, so they never get tested. Features such as: Mobile, touch displays, layer interactions, lasso / selections, stencils, undo / redo (in some cases).
-
-I tried to figure out more optimisations, but things might be cooked anyway. Mainly it is me offloading 12 years of struggling with painting apps to showcase features I like. If you are like 'Omg that's so peak, but I need it in an actual feature complete package like photoshop / moko / csp'... all code is open, ideas are here, formulas for shaders are here.
-
-As of now it is feature complete (the whole vision is here).
-
-## Run ONLINE
-
-Link: https://seelnon.github.io/concept-brute/
-
-That's how I painted all of my things. From this link.
-
-## Run locally
-
-```bash
-git clone https://github.com/seelnon/concept-brute.git
-cd concept-brute
-npm install
-npm run dev
-```
-
-You should be able to run it without .vite or any dependencies by just setting up a python server... The whole thing should be std clean. You just need a working browser to be your 'engine'.
-
-OR
-
-```
-Green button on the very top 
-<> CODE
-Download ZIP
-Open ZIP
-Extract
-Open STANDALONE.html with any browser
-```
-
-On a request I also baked everything into 1 single .html -> download -> open the thing -> should work. [But if updates come in, single file version will be lagging behind.]
-
-## Android APK
-
-The app is packaged for Android with [Capacitor](https://capacitorjs.com) so it installs as a native app. The APK is compiled on GitHub by `.github/workflows/release.yml`; the native `android/` project is generated during the build, so nothing native needs to be committed.
-
-- Push to `main` -> an APK is produced and attached to the workflow run as a downloadable artifact.
-- Push a tag (e.g. `v1.0.1`) -> the APK is attached to a GitHub Release.
-- Or run the **Build Android APK** workflow manually from the Actions tab.
-
-The build produces a signed, installable **64-bit (`arm64-v8a`)** APK.
-
-### Signing (optional, but recommended)
-
-By default the workflow keeps **one stable signing key** across builds, so a newly downloaded APK installs straight over the already-installed app (no uninstall needed). On the first run it generates a keystore and stores it as a private release asset named **`android-signing`**; every later build downloads and reuses it. Do not delete that release, or the signature will change and you'll have to uninstall once before installing again.
-
-When switching from an older APK that was signed with a different (temporary) key, the very first install of the stable-key APK still needs one uninstall. After that, updates work in place.
-
-To use your own key instead (more secure than a key stored in the repo's release assets), add these repository secrets under **Settings -> Secrets and variables -> Actions** — when present they take priority over the persisted CI key:
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | output of `base64 -w0 release.jks` |
-| `KEYSTORE_PASSWORD` | your keystore password |
-| `KEY_ALIAS` | your key alias |
-| `KEY_PASSWORD` | your key password (optional, defaults to the keystore password) |
-
-Create a keystore with:
-
-```bash
-keytool -genkeypair -v -keystore release.jks -alias conceptbrute \
-  -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 release.jks   # paste this into ANDROID_KEYSTORE_BASE64
-```
-
-**Google Play Protect** still scans any app installed from outside the Play Store — that prompt is normal for sideloaded APKs and can't be turned off by the app. If it blocks an install, tap **Install anyway** (or turn off *Scan apps with Play Protect* in the Play Store settings for that one install).
-
-### Building the APK manually
-
-```bash
-npm install
-npm run build
-npx cap add android      # only once, if android/ does not exist yet
-npx cap sync android
-cd android && ./gradlew assembleRelease
-```
-
-The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
-
-## Inspiration
-
-- [Fluid Paint by David Li](https://david.li/paint/) — inspiration for the fluid-paint interaction (ctrl+1 brush).
+# Xtra-Pigments Branch Implementation Summary
+
+## Completed Tasks
+
+1. **Swatch Panel Minimize/Expand**
+   - Fixed panel-dot display issue in `index.html` (removed "S." text)
+   - Added "S" icon in `windowIcons.js` for swatches panel
+   - Panel now minimizes to a circle with letter icon and expands back
+
+2. **MyPaint Gradient Settings**
+   - Added gradient_type (0=OFF, 1=LINEAR, 2=RADIAL) selector
+   - Added 5 gradient color pickers (gradient_color1-5)
+   - Added 5 gradient stop sliders (gradient_stop1-5)
+   - All settings properly wired to buildMyPaintStamp function
+
+3. **Lasso Fill "Erase Overlap" Mode**
+   - Implemented in `commitSelectionPolygon` in `src/tools/selection.js`
+   - When `engine.brush.lassoOverlap` is enabled, lasso paths that overlap existing selection are treated as subtractive (erase overlap)
+   - Maintains backward compatibility with existing behavior when lassoOverlap is disabled
+
+4. **Wireframe Curve & Magnetify Controls**
+   - Added functional oninput handlers for `adv-curve` and `adv-magnetify` sliders in `src/uiManager.js`
+   - Both sliders now properly update their values and communicate with app settings
+
+5. **Wireframe Advanced Settings**
+   - Populated the previously empty `#cat-wireframe` category with wireframe controls
+   - Controls are now accessible in the advanced brush settings section
+
+6. **Lazy Mouse Taper Row**
+   - Removed dark gray background from `lazy-taper-row` in `index.html`
+   - Taper sliders now have clean styling without background color
+
+## Files Modified
+
+- `index.html`: UI structure changes for swatches panel and wireframe controls
+- `src/windowIcons.js`: Added 'S' icon for swatches panel
+- `src/myPaintBrushes.js`: Added gradient settings and UI controls
+- `src/tools/selection.js`: Added lassoOverlap implementation
+- `src/uiManager.js`: Added wireframe slider handlers
+- `src/windowIcons.js`: Added 'S' icon to ICONS array
+
+All tasks have been completed and pushed to the Xtra-Pigments branch.

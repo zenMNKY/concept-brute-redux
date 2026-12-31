@@ -1,6 +1,6 @@
 // Brushes, Layers, Colour and Reference windows shrink to round icons.
 // Click (or middle-click) the title bar or the icon to toggle; drag moves.
-const ICONS = [['panel-brush-tips', 'B'], ['panel-layers', 'L'], ['panel-color', ''], ['panel-images', 'R']];
+const ICONS = [['panel-brush-tips', 'B'], ['panel-layers', 'L'], ['panel-color', ''], ['panel-images', 'R'], ['panel-swatches', 'S']];
 
 export function installWindowIcons(app) {
   const panels = [];

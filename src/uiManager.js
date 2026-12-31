@@ -2489,6 +2489,26 @@ export function setupUI(app) {
         };
     }
 
+    // Wireframe curve (Krita sketch-style curve lines): 0..100 % chance per node
+    const curveInput = document.getElementById('adv-curve');
+    if (curveInput) {
+        curveInput.oninput = (e) => {
+            const val = parseInt(e.target.value, 10);
+            document.getElementById('adv-curve-val').innerText = String(val);
+            app.updateActiveSetting('curve', val);
+        };
+    }
+
+    // Wireframe magnetify (snap far endpoints to previous points)
+    const magnetifyInput = document.getElementById('adv-magnetify');
+    if (magnetifyInput) {
+        magnetifyInput.oninput = (e) => {
+            const val = parseFloat(e.target.value) > 0 ? 1 : 0;
+            document.getElementById('adv-magnetify-val').innerText = val ? 'ON' : 'OFF';
+            app.updateActiveSetting('magnetify', val);
+        };
+    }
+
     // Air Paint (Watercolor Navier-Stokes & Tip Pour/Draw) Sliders
     const syncAirLive = () => {
         if (app.getCurrentTipSettings) {

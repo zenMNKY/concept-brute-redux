@@ -367,7 +367,6 @@
 
         <div id="panel-swatches" class="ui-panel iconable hidden">
           <div id="handle-swatches" class="panel-handle">
-            <span class="panel-dot">S.</span>
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Swatches" aria-label="Minimize or expand Swatches">_</button>
             <span class="panel-title">SWATCHES</span>
             <div style="display: flex; align-items: center; gap: 6px;">
@@ -890,46 +889,6 @@
                     <input type="range" id="slider-fluid-depth" min="0" max="100" value="30" class="minimal-range" style="width: 100%;">
                   </div>
 
-                  <div id="wire-density-control" class="brush-setting" style="display: none;">
-                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">LINE DENSITY</span>
-                      <span id="adv-wire-density-val" class="font-black" style="font-size: 9px; font-weight: 900;">30</span>
-                    </div>
-                    <input type="range" id="adv-wire-density" min="1" max="40" step="1" value="30" class="minimal-range" style="width: 100%;">
-                  </div>
-
-                  <div id="wire-range-control" class="brush-setting" style="display: none;">
-                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">CONNECTION RANGE</span>
-                      <span id="adv-wire-range-val" class="font-black" style="font-size: 9px; font-weight: 900;">4.0</span>
-                    </div>
-                    <input type="range" id="adv-wire-range" min="0.1" max="10" step="0.1" value="4.0" class="minimal-range" style="width: 100%;">
-                  </div>
-
-                  <div id="wire-min-dist-control" class="brush-setting" style="display: none;">
-                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">MIN CONNECTION DIST</span>
-                      <span id="adv-wire-min-dist-val" class="font-black" style="font-size: 9px; font-weight: 900;">0.5</span>
-                    </div>
-                    <input type="range" id="adv-wire-min-dist" min="0" max="2" step="0.1" value="0.5" class="minimal-range" style="width: 100%;">
-                  </div>
-
-                  <div id="curve-control" class="brush-setting" style="display: none;">
-                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">CURVE MODE</span>
-                      <span id="adv-curve-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
-                    </div>
-                    <input type="range" id="adv-curve" min="0" max="100" value="0" class="minimal-range" style="width: 100%;">
-                  </div>
-
-                  <div id="magnetify-control" class="brush-setting" style="display: none;">
-                    <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">MAGNETIFY</span>
-                      <span id="adv-magnetify-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
-                    </div>
-                    <input type="range" id="adv-magnetify" min="0" max="1" step="0.1" value="0" class="minimal-range" style="width: 100%;">
-                  </div>
-
                   <div id="air-tip-wetness-control" class="brush-setting" style="display: none;">
                     <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
                       <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">WATER WETNESS</span>
@@ -1209,7 +1168,7 @@
                 <span>FINISH TAIL ON RELEASE</span>
               </label>
             </div>
-            <div class="lazy-taper-row" style="margin-top: 10px; padding: 6px; background: var(--win-chrome, #262626); border-radius: 4px;">
+            <div class="lazy-taper-row" style="margin-top: 10px; padding: 6px;">
               <div class="lazy-slider-box">
                 <div class="lazy-slider-hdr">
                   <span>TAPER START</span>
@@ -1720,10 +1679,50 @@
                </div>
              </div>
 
-             <!-- WIREFRAME CATEGORY (controls moved to BRUSH TEXTURES) -->
+             <!-- WIREFRAME CATEGORY -->
              <div class="settings-category" id="cat-wireframe" style="display: none;">
                <div class="category-header">WIREFRAME</div>
-               <div class="category-content"></div>
+               <div class="category-content">
+                 <div id="wire-density-control" class="brush-setting">
+                   <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                     <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">LINE DENSITY</span>
+                     <span id="adv-wire-density-val" class="font-black" style="font-size: 9px; font-weight: 900;">30</span>
+                   </div>
+                   <input type="range" id="adv-wire-density" min="1" max="40" step="1" value="30" class="minimal-range" style="width: 100%;">
+                 </div>
+
+                 <div id="wire-range-control" class="brush-setting">
+                   <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                     <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">CONNECTION RANGE</span>
+                     <span id="adv-wire-range-val" class="font-black" style="font-size: 9px; font-weight: 900;">4.0</span>
+                   </div>
+                   <input type="range" id="adv-wire-range" min="0.1" max="10" step="0.1" value="4.0" class="minimal-range" style="width: 100%;">
+                 </div>
+
+                 <div id="wire-min-dist-control" class="brush-setting">
+                   <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                     <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">MIN CONNECTION DIST</span>
+                     <span id="adv-wire-min-dist-val" class="font-black" style="font-size: 9px; font-weight: 900;">0.5</span>
+                   </div>
+                   <input type="range" id="adv-wire-min-dist" min="0" max="2" step="0.1" value="0.5" class="minimal-range" style="width: 100%;">
+                 </div>
+
+                 <div id="curve-control" class="brush-setting">
+                   <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                     <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">CURVE MODE</span>
+                     <span id="adv-curve-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
+                   </div>
+                   <input type="range" id="adv-curve" min="0" max="100" value="0" class="minimal-range" style="width: 100%;">
+                 </div>
+
+                 <div id="magnetify-control" class="brush-setting">
+                   <div class="setting-label" style="display: flex; justify-content: space-between; align-items: center;">
+                     <span class="uppercase font-black" style="font-size: 9px; font-weight: 900;">MAGNETIFY</span>
+                     <span id="adv-magnetify-val" class="font-black" style="font-size: 9px; font-weight: 900;">0</span>
+                   </div>
+                   <input type="range" id="adv-magnetify" min="0" max="1" step="0.1" value="0" class="minimal-range" style="width: 100%;">
+                 </div>
+               </div>
              </div>
 
 
