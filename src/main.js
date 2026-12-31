@@ -274,6 +274,8 @@ class App {
                 this.engine.brush.wireMinDist = tipSettings.wireMinDist ?? currentSettings.wireMinDist ?? 0.5;
                 this.engine.brush.curve = tipSettings.curve ?? currentSettings.curve ?? false;
                 this.engine.brush.magnetify = tipSettings.magnetify ?? currentSettings.magnetify ?? false;
+                // Lasso Fill
+                this.engine.brush.lassoOverlap = tipSettings.lassoOverlap ?? currentSettings.lassoOverlap ?? true;
 
                 // Fluid & Oil Paint (preserve user-selected subtool mode; every subtool has its own isolated config & tip)
                 if (tool === TOOLS.FLUID) {
@@ -1308,6 +1310,7 @@ class App {
             wireMinDist: 0.5,
             curve: false,
             magnetify: false,
+            lassoOverlap: true,
             airWetness: 100,
             airStreamFlow: 100,
             airBloom: 50,

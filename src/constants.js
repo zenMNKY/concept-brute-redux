@@ -9,6 +9,7 @@ export const TOOLS = {
   ERASER: 'eraser',
   WIREFRAME: 'wireframe',
   LASSO: 'lasso',
+  LASSO_FILL: 'lasso_fill',
   PICKER: 'picker',
   SMUDGE: 'smudge',
   REF_MOVE: 'ref_move',

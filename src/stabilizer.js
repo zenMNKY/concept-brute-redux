@@ -29,7 +29,7 @@ function copyEvent(e, x, y, timeStamp, stabilized) {
 
 function paints(engine) {
   const t = engine.brush?.type;
-  return t === TOOLS.BRUSH || t === TOOLS.ERASER || t === TOOLS.SMUDGE;
+  return t === TOOLS.BRUSH || t === TOOLS.ERASER || t === TOOLS.SMUDGE || t === TOOLS.LASSO_FILL;
 }
 
 function stop(engine) {

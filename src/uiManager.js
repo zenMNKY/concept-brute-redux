@@ -77,6 +77,7 @@ export function setupUI(app) {
     document.getElementById('btn-eraser').onclick = () => app.setTool(TOOLS.ERASER);
     document.getElementById('btn-wireframe').onclick = () => app.setTool(TOOLS.WIREFRAME);
     document.getElementById('btn-side-wireframe').onclick = () => app.setTool(TOOLS.WIREFRAME);
+    document.getElementById('btn-side-lasso-fill').onclick = () => app.setTool(TOOLS.LASSO_FILL);
     document.getElementById('btn-lasso').onclick = () => app.setTool(TOOLS.LASSO);
     document.getElementById('btn-smudge').onclick = () => app.setTool(TOOLS.SMUDGE);
     document.getElementById('btn-liquify').onclick = () => app.setTool(TOOLS.LIQUIFY);

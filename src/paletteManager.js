@@ -3123,6 +3123,8 @@ export class PaletteStudio {
 
         if (chkSwatches) chkSwatches.addEventListener('change', () => { this.app.palette.config.showSwatches = chkSwatches.checked; this._onStudioMutated(); });
         if (chkHex) chkHex.addEventListener('change', () => { this.app.palette.config.showHex = chkHex.checked; this._onStudioMutated(); });
+        const chkLassoOverlap = document.getElementById('cs-chk-lasso-overlap');
+        if (chkLassoOverlap) chkLassoOverlap.addEventListener('change', () => { if (this.app?.engine?.brush) this.app.engine.brush.lassoOverlap = chkLassoOverlap.checked; });
         if (chkRounded) chkRounded.addEventListener('change', () => { this.app.palette.config.swatchShape = chkRounded.checked ? 'rounded' : 'square'; this._onStudioMutated(); });
         if (slWidth) slWidth.addEventListener('input', () => { this.app.palette.config.panelWidth = parseInt(slWidth.value, 10); this._onStudioMutated(); });
         if (slHeight) slHeight.addEventListener('input', () => { this.app.palette.config.swatchHeight = parseInt(slHeight.value, 10); this._onStudioMutated(); });
@@ -3246,6 +3248,8 @@ export class PaletteStudio {
 
         if (chkSwatches) chkSwatches.checked = !!cfg.showSwatches;
         if (chkHex) chkHex.checked = !!cfg.showHex;
+        const chkLassoOverlap = document.getElementById('cs-chk-lasso-overlap');
+        if (chkLassoOverlap) chkLassoOverlap.checked = Boolean(this.app?.engine?.brush?.lassoOverlap ?? true);
         if (chkRounded) chkRounded.checked = cfg.swatchShape === 'rounded';
         if (slWidth) {
             slWidth.value = cfg.panelWidth ?? 620;

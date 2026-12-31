@@ -273,6 +273,7 @@
           <button id="btn-toggle-swatches" type="button" class="tool-btn" title="Show/Hide Swatches Window" aria-label="Show or hide swatches window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
           <button id="btn-toggle-color-window" type="button" class="tool-btn" title="Show/Hide Colour Sliders Window" aria-label="Show or hide colour sliders window"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></button>
           <button id="btn-side-wireframe" class="tool-btn" title="Wireframe tool" aria-label="Wireframe tool"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 6v10"/><path d="M19 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M5 16s4.5-4.5 14-4.5"/></svg></button>
+          <button id="btn-side-lasso-fill" class="tool-btn" title="Lasso Fill tool" aria-label="Lasso Fill tool"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/></svg></button>
         </div>
         <canvas id="fluid-canvas" class="hidden" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index:10000; cursor: crosshair;"></canvas>
         <div id="brush-cursor"></div>
@@ -2815,6 +2816,20 @@
                                 </div>
                             </div>
                             
+                        </div>
+
+                        <div class="cs-section-box">
+                            <div class="cs-section-title">LASSO FILL TOOL</div>
+                            <div style="font-size: 8px; opacity: 0.72; margin-bottom: 6px; line-height: 1.35;">
+                                When ON, lasso shapes overlap like Alchemy (fills accumulate as you draw). When OFF, a regular lasso fill that replaces the area under the closed path.
+                            </div>
+                            <div class="settings-row" style="margin: 4px 0;">
+                                <label class="settings-label">LASSO OVERLAP</label>
+                                <div class="checkbox-wrapper">
+                                    <input type="checkbox" id="cs-chk-lasso-overlap" checked class="settings-input-check">
+                                    <span class="checkbox-custom"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
