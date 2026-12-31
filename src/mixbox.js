@@ -31,11 +31,16 @@ const KB0 = [0.0150, 0.0150, 0.0150, 0.1800], KB1 = [0.4550, 4.5250, 5.4600, 5.5
 const _delta = new Float32Array(32);
 let _whiteGain = 0; // tinting strength of the white, minus 1
 let _version = 0;
+// How far a swapped pigment pushes a mix beyond exact endpoint matching.
+// Zero for the original set, so it mixes exactly as before.
+const PIGMENT_BOOST = 1.25;
+let _boost = 0;
 
 // d: 32 band offsets (white, yellow, red, blue). gain: white strength - 1.
 export function setMixPigments(d, gain) {
   _delta.set(d);
   _whiteGain = gain;
+  _boost = gain || d.some((v) => v) ? PIGMENT_BOOST : 0;
   _version++;
 }
 
@@ -50,13 +55,14 @@ if (_proto) {
     if (!program) return;
     let p = _bound.get(program);
     if (!p) {
-      p = { d: this.getUniformLocation(program, 'uPigDelta'), w: this.getUniformLocation(program, 'uPigWhite'), v: 0 };
+      p = { d: this.getUniformLocation(program, 'uPigDelta'), w: this.getUniformLocation(program, 'uPigWhite'), b: this.getUniformLocation(program, 'uPigBoost'), v: 0 };
       _bound.set(program, p);
     }
     if (p.v === _version) return;
     p.v = _version;
     if (p.d) this.uniform4fv(p.d, _delta);
     if (p.w) this.uniform1f(p.w, _whiteGain);
+    if (p.b) this.uniform1f(p.b, _boost);
   };
 }
 
@@ -118,7 +124,8 @@ export function srgb01ToPigmentWeights(r, g, b, out = _latMix, off = 0) {
   return out;
 }
 
-function evalSpectralKMLin(wW, wY, wM, wB, out = _rgbTmp, off = 0) {
+// amount: 1 uses the selected pigments, 0 the original ones.
+function evalSpectralKMLin(wW, wY, wM, wB, out = _rgbTmp, off = 0, amount = 1) {
   let nW = wW > 0 ? wW : 0.0;
   let nY = wY > 0 ? wY : 0.0;
   let nM = wM > 0 ? wM : 0.0;
@@ -137,7 +144,7 @@ function evalSpectralKMLin(wW, wY, wM, wB, out = _rgbTmp, off = 0) {
     nB = 0.0;
   }
 
-  const wt = nW * (1.0 + _whiteGain);
+  const wt = nW * (1.0 + _whiteGain * amount);
   const norm = 1.0 / Math.max(1e-6, wt + nY + nM + nB);
   nW = wt * norm;
   nY *= norm;
@@ -145,8 +152,8 @@ function evalSpectralKMLin(wW, wY, wM, wB, out = _rgbTmp, off = 0) {
   nB *= norm;
   // Offsets skip the neutral part of the colour, so greys stay grey.
   const n = Math.min(nY, nM, nB);
-  const band = (i, kw, ky, km, kb) => kmRefl(nW * (kw + _delta[i]) + nY * ky + nM * km + nB * kb
-    + (nY - n) * _delta[8 + i] + (nM - n) * _delta[16 + i] + (nB - n) * _delta[24 + i], 1.0);
+  const band = (i, kw, ky, km, kb) => kmRefl(nW * kw + nY * ky + nM * km + nB * kb
+    + amount * (nW * _delta[i] + (nY - n) * _delta[8 + i] + (nM - n) * _delta[16 + i] + (nB - n) * _delta[24 + i]), 1.0);
 
   const r0 = band(0, KW0[0], KY0[0], KM0[0], KB0[0]);
   const r1 = band(1, KW0[1], KY0[1], KM0[1], KB0[1]);
@@ -188,6 +195,27 @@ export function latentToSrgb01(lat, off = 0, out = _rgbTmp, outOff = 0) {
   return out;
 }
 
+const _sel = new Float64Array(3);
+const _orig = new Float64Array(3);
+
+// Adds what the selected pigments do differently, strongest halfway between two
+// colours. It fades out as they get close, so smudging settles instead of drifting.
+function boostPigments(out, off, diff, linDiff, t) {
+  const x = Math.min(1, Math.max(0, (diff - 0.04) / 0.36));
+  const k = _boost * 4 * t * (1 - t) * x * x * (3 - 2 * x);
+  if (k <= 0) return;
+  const m = _latMix;
+  evalSpectralKMLin(m[0], m[1], m[2], m[3], _sel, 0, 1);
+  evalSpectralKMLin(m[0], m[1], m[2], m[3], _orig, 0, 0);
+  // The push stays smaller than the step towards the other colour, so repeated
+  // smudging always arrives there.
+  const lim = 0.5 * Math.min(t, 1 - t) * linDiff;
+  for (let i = 0; i < 3; i++) {
+    const push = Math.max(-lim, Math.min(lim, k * (_sel[i] - _orig[i])));
+    out[off + i] = linToSrgb01(srgbToLin01(out[off + i]) + push);
+  }
+}
+
 export function mixboxLerp01(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) {
   if (t <= 0) {
     out[off] = r1 < 0 ? 0 : (r1 > 1 ? 1 : r1);
@@ -208,6 +236,10 @@ export function mixboxLerp01(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) 
     _latMix[i] = _latA[i] * inv + _latB[i] * t;
   }
   latentToSrgb01(_latMix, 0, out, off);
+  if (_boost) {
+    const linDiff = Math.max(Math.abs(srgbToLin01(r1) - srgbToLin01(r2)), Math.abs(srgbToLin01(g1) - srgbToLin01(g2)), Math.abs(srgbToLin01(b1) - srgbToLin01(b2)));
+    boostPigments(out, off, Math.max(Math.abs(r1 - r2), Math.abs(g1 - g2), Math.abs(b1 - b2)), linDiff, t);
+  }
   if (mixTuned()) {
     const rgb = tuneMix([out[off], out[off + 1], out[off + 2]], [r1, g1, b1], [r2, g2, b2], t);
     out[off] = rgb[0]; out[off + 1] = rgb[1]; out[off + 2] = rgb[2];
@@ -311,13 +343,14 @@ vec4 mixboxKmVec4(vec4 K) {
 
 uniform vec4 uPigDelta[8];
 uniform float uPigWhite;
+uniform float uPigBoost;
 
-vec3 mixboxEvalKMLin(vec4 w) {
+vec3 mixboxEvalPig(vec4 w, float amount) {
   vec4 wS = max(w, vec4(0.0));
   float wSum = wS.x + wS.y + wS.z + wS.w;
   if (wSum > 0.00001) wS /= wSum;
   else wS = vec4(1.0, 0.0, 0.0, 0.0);
-  wS.x *= 1.0 + uPigWhite;
+  wS.x *= 1.0 + uPigWhite * amount;
   wS /= max(wS.x + wS.y + wS.z + wS.w, 0.000001);
   float n = min(wS.y, min(wS.z, wS.w));
   vec3 e = wS.yzw - n;
@@ -332,8 +365,8 @@ vec3 mixboxEvalKMLin(vec4 w) {
           + wS.z * vec4(5.0750, 1.0050, 0.0700, 0.0150)
           + wS.w * vec4(0.4550, 4.5250, 5.4600, 5.5150);
 
-  K0 += wS.x * uPigDelta[0] + e.x * uPigDelta[2] + e.y * uPigDelta[4] + e.z * uPigDelta[6];
-  K1 += wS.x * uPigDelta[1] + e.x * uPigDelta[3] + e.y * uPigDelta[5] + e.z * uPigDelta[7];
+  K0 += amount * (wS.x * uPigDelta[0] + e.x * uPigDelta[2] + e.y * uPigDelta[4] + e.z * uPigDelta[6]);
+  K1 += amount * (wS.x * uPigDelta[1] + e.x * uPigDelta[3] + e.y * uPigDelta[5] + e.z * uPigDelta[7]);
 
   vec4 R0 = mixboxKmVec4(K0);
   vec4 R1 = mixboxKmVec4(K1);
@@ -346,6 +379,10 @@ vec3 mixboxEvalKMLin(vec4 w) {
            + dot(R1, vec4(-0.043000, -0.029000, -0.009000, -0.001500));
 
   return vec3(lr, lg, lb);
+}
+
+vec3 mixboxEvalKMLin(vec4 w) {
+  return mixboxEvalPig(w, 1.0);
 }
 
 vec3 mixboxEvalKM(vec4 w) {
@@ -377,7 +414,17 @@ vec3 mixboxLerpRaw(vec3 colA, vec3 colB, float t) {
   if (dot(diffAB, diffAB) <= 0.000004) return clamp(mix(colA, colB, tc), 0.0, 1.0);
   MixboxLatent a = mixboxToLatent(colA);
   MixboxLatent b = mixboxToLatent(colB);
-  return mixboxLinToSrgb(mixboxEvalKMLin(mix(a.w, b.w, tc)) + mix(a.r, b.r, tc));
+  vec4 w = mix(a.w, b.w, tc);
+  vec3 sel = mixboxEvalKMLin(w);
+  vec3 lin = sel + mix(a.r, b.r, tc);
+  if (uPigBoost > 0.0) {
+    vec3 d = abs(diffAB);
+    float k = uPigBoost * 4.0 * tc * (1.0 - tc) * smoothstep(0.04, 0.4, max(d.r, max(d.g, d.b)));
+    vec3 ld = abs(mixboxSrgbToLin(colA) - mixboxSrgbToLin(colB));
+    float lim = 0.5 * min(tc, 1.0 - tc) * max(ld.r, max(ld.g, ld.b));
+    lin = clamp(lin, 0.0, 1.0) + clamp(k * (sel - mixboxEvalPig(w, 0.0)), -lim, lim);
+  }
+  return mixboxLinToSrgb(lin);
 }
 vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
   vec3 o = mixboxLerpRaw(colA, colB, t);
