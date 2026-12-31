@@ -51,7 +51,7 @@ function kmRefl(K, S) {
  * Uses rational Kubelka-Munk optical concentration mapping in linear light and exact
  * neutral symmetry (r == g == b -> (minC, (1-minC)/3, (1-minC)/3, (1-minC)/3)).
  */
-import { GLSL_MIX_TUNE, mixTuned, tuneMix } from './mixTune.js';
+import { GLSL_MIX_TUNE, getMixBrightness, getMixDensity, tuneMixBrightness } from './mixTune.js';
 
 export function srgb01ToPigmentWeights(r, g, b, out = _latMix, off = 0) {
   const lr = srgbToLin01(r);
@@ -135,11 +135,14 @@ export function srgb01ToLatent(r, g, b, out = _latA, off = 0) {
   return out;
 }
 
-export function latentToSrgb01(lat, off = 0, out = _rgbTmp, outOff = 0) {
+export function latentToSrgb01(lat, off = 0, out = _rgbTmp, outOff = 0, spectralAttenuation = 1) {
   evalSpectralKMLin(lat[off], lat[off + 1], lat[off + 2], lat[off + 3], out, outOff);
-  out[outOff] = linToSrgb01(out[outOff] + lat[off + 4]);
-  out[outOff + 1] = linToSrgb01(out[outOff + 1] + lat[off + 5]);
-  out[outOff + 2] = linToSrgb01(out[outOff + 2] + lat[off + 6]);
+  // Clamp the reconstructed linear-light RGB once, then apply a neutral
+  // attenuation before the sRGB transfer function. This preserves hue even
+  // when the unattenuated spectral reconstruction touches the RGB gamut edge.
+  out[outOff] = linToSrgb01(Math.max(0, Math.min(1, out[outOff] + lat[off + 4])) * spectralAttenuation);
+  out[outOff + 1] = linToSrgb01(Math.max(0, Math.min(1, out[outOff + 1] + lat[off + 5])) * spectralAttenuation);
+  out[outOff + 2] = linToSrgb01(Math.max(0, Math.min(1, out[outOff + 2] + lat[off + 6])) * spectralAttenuation);
   return out;
 }
 
@@ -156,15 +159,31 @@ export function mixboxLerp01(r1, g1, b1, r2, g2, b2, t, out = _rgbTmp, off = 0) 
     out[off + 2] = b2 < 0 ? 0 : (b2 > 1 ? 1 : b2);
     return out;
   }
+  const dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+  if (dr * dr + dg * dg + db * db <= 0.000004) {
+    out[off] = r1 * (1 - t) + r2 * t;
+    out[off + 1] = g1 * (1 - t) + g2 * t;
+    out[off + 2] = b1 * (1 - t) + b2 * t;
+    if (getMixBrightness() > 0) {
+      const rgb = tuneMixBrightness([out[off], out[off + 1], out[off + 2]], [r1, g1, b1], [r2, g2, b2], t);
+      out[off] = rgb[0]; out[off + 1] = rgb[1]; out[off + 2] = rgb[2];
+    }
+    return out;
+  }
   srgb01ToLatent(r1, g1, b1, _latA, 0);
   srgb01ToLatent(r2, g2, b2, _latB, 0);
   const inv = 1.0 - t;
   for (let i = 0; i < 7; i++) {
     _latMix[i] = _latA[i] * inv + _latB[i] * t;
   }
-  latentToSrgb01(_latMix, 0, out, off);
-  if (mixTuned()) {
-    const rgb = tuneMix([out[off], out[off + 1], out[off + 2]], [r1, g1, b1], [r2, g2, b2], t);
+  // Apply density inside latent decoding, after spectral integration and
+  // before sRGB encoding. A neutral linear-light attenuation preserves hue.
+  const tc = Math.max(0, Math.min(1, t));
+  const densityAmount = Math.min(1, Math.max(0, getMixDensity() * 4 * tc * (1 - tc)));
+  const spectralAttenuation = 1 - densityAmount * 0.35;
+  latentToSrgb01(_latMix, 0, out, off, spectralAttenuation);
+  if (getMixBrightness() > 0) {
+    const rgb = tuneMixBrightness([out[off], out[off + 1], out[off + 2]], [r1, g1, b1], [r2, g2, b2], tc);
     out[off] = rgb[0]; out[off + 1] = rgb[1]; out[off + 2] = rgb[2];
   }
   return out;
@@ -322,7 +341,12 @@ vec3 mixboxLerpRaw(vec3 colA, vec3 colB, float t) {
   if (dot(diffAB, diffAB) <= 0.000004) return clamp(mix(colA, colB, tc), 0.0, 1.0);
   MixboxLatent a = mixboxToLatent(colA);
   MixboxLatent b = mixboxToLatent(colB);
-  return mixboxLinToSrgb(mixboxEvalKMLin(mix(a.w, b.w, tc)) + mix(a.r, b.r, tc));
+  vec4 pigment = mix(a.w, b.w, tc);
+  vec3 residual = mix(a.r, b.r, tc);
+  float densityAmount = clamp(u_mixDensity * 4.0 * tc * (1.0 - tc), 0.0, 1.0);
+  float spectralAttenuation = 1.0 - densityAmount * 0.35;
+  vec3 linearMixed = clamp(mixboxEvalKMLin(pigment) + residual, 0.0, 1.0);
+  return mixboxLinToSrgb(linearMixed * spectralAttenuation);
 }
 vec3 mixboxLerp(vec3 colA, vec3 colB, float t) {
   vec3 o = mixboxLerpRaw(colA, colB, t);

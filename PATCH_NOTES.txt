@@ -1,0 +1,32 @@
+InkStudio - Mixbox density implementation patch
+Base archive: update_17.zip (uploaded 2026-12-30)
+
+Files to overwrite at the project root:
+  src/mixbox.js
+  src/mixTune.js
+
+What changed:
+- Moved the Mixbox density operation into the latent-to-RGB decode path.
+- Density is applied in linear light after the K-M spectral reconstruction and
+  before the sRGB transfer function. All three linear RGB channels receive the
+  same attenuation, preserving their ratios and avoiding hue/chromatic shifts.
+- Density remains zero at the two colour endpoints and increases progressively
+  toward the middle of a mix.
+- Existing density preset buttons and saved preference keys are unchanged.
+- Brightness behaviour is retained separately.
+- The separate MyPaint spectral blend helper retains its previous density path.
+
+Midpoint attenuation by preset:
+  1: 1.0000 (unchanged)
+  2: 0.9431
+  3: 0.8863
+  4: 0.8294
+  5: 0.7725
+
+Validation performed:
+- JavaScript syntax checks passed for mixbox.js, mixTune.js, and myPaintWasm.js.
+- Regression checks passed for 8 colour pairs across all 5 density levels:
+  monotonic darkening, linear-RGB channel-ratio preservation, RGB range safety,
+  endpoint preservation, and identical-colour handling.
+- A full Vite production build was not run because this archive does not include
+  a package-lock.json or installed node_modules in the working environment.

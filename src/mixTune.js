@@ -1,7 +1,6 @@
 // Brightness and Density presets for Physical mixing.
-// Brightness is Reverie Paint's Real Paint preset. Density deepens a mix in
-// OKLab: lightness moves towards the darker paint and saturation towards the
-// stronger one, so it can never pass either paint. The hue is left alone.
+// Mixbox applies density in its spectral reflectance decoder. The legacy
+// tuneMix helper remains for the separate MyPaint spectral blend path.
 const BRIGHTNESS = [0, 0.05, 0.10, 0.18, 0.25];
 const DENSITY = [0, 0.1625, 0.325, 0.4875, 0.65];
 const KEY = 'brute_mix_tune_v1';
@@ -13,6 +12,8 @@ const digital = () => owner?.palette?.config?.canvasMixMode === 'digital';
 const bright = () => (digital() ? 0 : BRIGHTNESS[level.brightness - 1] || 0);
 const dense = () => (digital() ? 0 : DENSITY[level.density - 1] || 0);
 export const mixTuned = () => bright() > 0 || dense() > 0;
+export const getMixBrightness = () => bright();
+export const getMixDensity = () => dense();
 export const getMixLevel = (k) => level[k];
 export function setMixLevel(k, n) {
   level[k] = n;
@@ -24,20 +25,27 @@ const srgb = (v) => (v <= 0.0031308 ? Math.max(0, v) * 12.92 : 1.055 * Math.pow(
 const luma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 // rgb (sRGB 0..1, changed in place) is the mix of a and b at t.
-export function tuneMix(rgb, a, b, t) {
-  const k = bright(), d = dense();
-  if (k > 0) {
-    let r = lin(rgb[0]), g = lin(rgb[1]), bl = lin(rgb[2]);
-    const target = (1 - t) * luma(lin(a[0]), lin(a[1]), lin(a[2])) + t * luma(lin(b[0]), lin(b[1]), lin(b[2]));
-    const current = luma(r, g, bl);
-    if (current > 1e-6) {
-      const gain = Math.min(2, Math.max(1, (current + k * (target - current)) / current));
-      r *= gain; g *= gain; bl *= gain;
-      const grey = luma(r, g, bl);
-      r += (grey - r) * 0.1 * k; g += (grey - g) * 0.1 * k; bl += (grey - bl) * 0.1 * k;
-      rgb[0] = srgb(r); rgb[1] = srgb(g); rgb[2] = srgb(bl);
-    }
+export function tuneMixBrightness(rgb, a, b, t) {
+  const k = bright();
+  if (k <= 0) return rgb;
+  let r = lin(rgb[0]), g = lin(rgb[1]), bl = lin(rgb[2]);
+  const target = (1 - t) * luma(lin(a[0]), lin(a[1]), lin(a[2])) + t * luma(lin(b[0]), lin(b[1]), lin(b[2]));
+  const current = luma(r, g, bl);
+  if (current > 1e-6) {
+    const gain = Math.min(2, Math.max(1, (current + k * (target - current)) / current));
+    r *= gain; g *= gain; bl *= gain;
+    const grey = luma(r, g, bl);
+    r += (grey - r) * 0.1 * k;
+    g += (grey - g) * 0.1 * k;
+    bl += (grey - bl) * 0.1 * k;
+    rgb[0] = srgb(r); rgb[1] = srgb(g); rgb[2] = srgb(bl);
   }
+  return rgb;
+}
+
+export function tuneMix(rgb, a, b, t) {
+  if (bright() > 0) tuneMixBrightness(rgb, a, b, t);
+  const d = dense();
   if (d > 0) deepen(rgb, a, b, d * 4 * t * (1 - t));
   return rgb;
 }
@@ -94,40 +102,12 @@ export const GLSL_MIX_TUNE = `
 uniform float u_mixBright, u_mixDensity;
 vec3 mtLin(vec3 c){c=clamp(c,0.,1.);return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
 vec3 mtSrgb(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));}
-vec3 mtLab(vec3 c){
-  vec3 v=mtLin(c);
-  vec3 l=pow(max(mat3(.4122214708,.2119034982,.0883024619,.5363325363,.6806995451,.2817188376,.0514459929,.1073969566,.6299787005)*v,0.),vec3(1./3.));
-  return mat3(.2104542553,1.9779984951,.0259040371,.7936177850,-2.4285922050,.7827717662,-.0040720468,.4505937099,-.8086757660)*l;
-}
-vec3 mtFromLab(float L, vec2 ab){
-  vec3 l=vec3(L+.3963377774*ab.x+.2158037573*ab.y, L-.1055613458*ab.x-.0638541728*ab.y, L-.0894841775*ab.x-1.2914855480*ab.y);
-  l=l*l*l;
-  return mat3(4.0767416621,-1.2684380046,-.0041960863,-3.3077115913,2.6097574011,-.7034186147,.2309699292,-.3413193965,1.7076147010)*l;
-}
-bool mtInGamut(vec3 v){return all(greaterThanEqual(v,vec3(-.001)))&&all(lessThanEqual(v,vec3(1.001)));}
-vec3 mtDeepen(vec3 o, vec3 a, vec3 b, float amount){
-  vec3 x=mtLab(o),pa=mtLab(a),pb=mtLab(b);
-  float c=length(x.yz);
-  float L=mix(x.x,min(x.x,min(pa.x,pb.x)),amount);
-  float g=clamp((c-.01)/.03,0.,1.);
-  float target=max(c,max(length(pa.yz),length(pb.yz)));
-  float k=c>1e-5?1.+(target/c-1.)*amount*g*g*(3.-2.*g):1.;
-  vec3 v=mtFromLab(L,x.yz*k);
-  if(!mtInGamut(v)){
-    float lo=0.,hi=k;
-    for(int i=0;i<8;i++){float m=(lo+hi)*.5;if(mtInGamut(mtFromLab(L,x.yz*m)))lo=m;else hi=m;}
-    v=mtFromLab(L,x.yz*lo);
-  }
-  return mtSrgb(v);
-}
 vec3 mixTune(vec3 o, vec3 a, vec3 b, float t){
   const vec3 W=vec3(.2126,.7152,.0722);
   if(u_mixBright>0.){
     vec3 l=mtLin(o);float target=mix(dot(mtLin(a),W),dot(mtLin(b),W),t),cur=dot(l,W);
     if(cur>1e-6){l*=clamp((cur+u_mixBright*(target-cur))/cur,1.,2.);l+=(vec3(dot(l,W))-l)*.1*u_mixBright;o=mtSrgb(l);}
   }
-  float w=u_mixDensity*4.*t*(1.-t);
-  if(w>0.) o=mtDeepen(o,a,b,w);
   return o;
 }
 `;
