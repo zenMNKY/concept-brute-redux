@@ -365,8 +365,9 @@
           </div>
         </div>
 
-        <div id="panel-swatches" class="ui-panel hidden">
+        <div id="panel-swatches" class="ui-panel iconable hidden">
           <div id="handle-swatches" class="panel-handle">
+            <span class="panel-dot">S.</span>
             <button class="panel-minimize-btn" type="button" title="Minimize / Expand Swatches" aria-label="Minimize or expand Swatches">_</button>
             <span class="panel-title">SWATCHES</span>
             <div style="display: flex; align-items: center; gap: 6px;">
@@ -1207,6 +1208,22 @@
                 <input type="checkbox" id="chk-lazy-catchup">
                 <span>FINISH TAIL ON RELEASE</span>
               </label>
+            </div>
+            <div class="lazy-taper-row" style="margin-top: 10px; padding: 6px; background: var(--win-chrome, #262626); border-radius: 4px;">
+              <div class="lazy-slider-box">
+                <div class="lazy-slider-hdr">
+                  <span>TAPER START</span>
+                  <span id="taper-start-val" style="font-size: 9px; font-weight: 900;">0%</span>
+                </div>
+                <input type="range" id="taper-start" min="0" max="100" step="1" value="0" class="minimal-range" style="width: 100%;">
+              </div>
+              <div class="lazy-slider-box">
+                <div class="lazy-slider-hdr">
+                  <span>TAPER END</span>
+                  <span id="taper-end-val" style="font-size: 9px; font-weight: 900;">0%</span>
+                </div>
+                <input type="range" id="taper-end" min="0" max="100" step="1" value="0" class="minimal-range" style="width: 100%;">
+              </div>
             </div>
           </div>
         </div>

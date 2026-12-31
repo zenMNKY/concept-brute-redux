@@ -23,6 +23,11 @@ export class LazyMouseUi {
     this.slDamping = document.getElementById('lazy-damping');
     this.valDamping = document.getElementById('lazy-damping-val');
 
+    this.slTaperStart = document.getElementById('taper-start');
+    this.valTaperStart = document.getElementById('taper-start-val');
+    this.slTaperEnd = document.getElementById('taper-end');
+    this.valTaperEnd = document.getElementById('taper-end-val');
+
     this.btnColInvert = document.getElementById('btn-lazy-col-invert');
     this.btnColCustom = document.getElementById('btn-lazy-col-custom');
     this.inpColor = document.getElementById('lazy-custom-color');

@@ -931,28 +931,62 @@ export class TipManager {
   }
 
   // Tap selects the brush; long-press starts multi-select for moving.
+  // Long press + drag within the same group reorders brushes in place.
   _bindMyPaintSlot(slot, brush, idx) {
     slot.dataset.mybId = brush.id;
-    let timer = null, held = false, x = 0, y = 0;
+    let timer = null, held = false, dragging = false, x = 0, y = 0, target = null;
     const cancel = () => { clearTimeout(timer); timer = null; };
+    const clearDrag = (commit = false) => {
+      if (commit && dragging && target) {
+        const fromIdx = Array.prototype.indexOf.call(slot.parentNode.children, slot);
+        const toIdx = Array.prototype.indexOf.call(slot.parentNode.children, target);
+        if (toIdx >= 0 && fromIdx !== toIdx) {
+          this._reorderMyPaintBrushInGroup(slot.parentNode, fromIdx, toIdx);
+        }
+      }
+      clearTimeout(timer);
+      slot.classList.remove('tip-dragging');
+      target?.classList.remove('tip-drop');
+      target = null;
+      dragging = false;
+      held = false;
+    };
     slot.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       cancel();
       held = false;
+      dragging = false;
       x = e.clientX; y = e.clientY;
       timer = setTimeout(() => {
         held = true;
+        dragging = true;
+        slot.classList.add('tip-dragging');
         (this._mpSelected ||= new Set()).add(brush.id);
         this._syncMyPaintSelection();
       }, 500);
     });
     slot.addEventListener('pointermove', (e) => {
-      if (Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel(); // scrolling
+      if (!held) {
+        if (Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel(); // scrolling
+        return;
+      }
+      if (!dragging) {
+        dragging = true;
+        slot.classList.add('tip-dragging');
+      }
+      const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tip-swatch');
+      if (hit && hit !== slot && hit.parentNode === slot.parentNode) {
+        target?.classList.remove('tip-drop');
+        target = hit;
+        target.classList.add('tip-drop');
+      } else {
+        target = null;
+      }
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => slot.addEventListener(n, cancel));
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => slot.addEventListener(n, () => clearDrag(true)));
     slot.addEventListener('contextmenu', (e) => e.preventDefault());
     slot.onclick = () => {
-      if (held) { held = false; return; }
+      if (dragging) { dragging = false; return; }
       const sel = this._mpSelected;
       if (!sel?.size) { this.selectMyPaintBrush(idx); return; }
       if (sel.has(brush.id)) sel.delete(brush.id);
@@ -982,7 +1016,7 @@ export class TipManager {
       bar.append(text, cancel);
       grid.prepend(bar);
     }
-    bar.firstChild.textContent = `${sel.size} SELECTED · TAP A GROUP NAME`;
+    bar.firstChild.textContent = 'tap a group';
   }
 
   _moveSelectedMyPaint(groupName) {
@@ -997,6 +1031,31 @@ export class TipManager {
     this._renderMyPaintPalette(true);
     this._syncMyPaintSelection();
     if (moved) this.onStatus?.(`MOVED ${moved} TO ${groupName}`);
+  }
+
+  _reorderMyPaintBrushInGroup(grid, fromIdx, toIdx) {
+    // The DOM slots inside a group section correspond to the brushes in
+    // myPaintStore.brushes that share the group's name. Swap the two
+    // brushes in the master array by their positions in that group.
+    const children = Array.from(grid.children);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    // Identify the brushes from the moved slot and target slot.
+    const movedSlot = children[fromIdx];
+    const targetSlot = children[toIdx];
+    const movedId = movedSlot?.dataset?.mybId;
+    const targetId = targetSlot?.dataset?.mybId;
+    if (!movedId || !targetId) return;
+    const brushes = this.myPaintStore.brushes;
+    const fromB = brushes.findIndex((b) => b.id === movedId);
+    const toB = brushes.findIndex((b) => b.id === targetId);
+    if (fromB < 0 || toB < 0 || fromB === toB) return;
+    // Swap positions
+    const tmp = brushes[fromB];
+    brushes[fromB] = brushes[toB];
+    brushes[toB] = tmp;
+    this.myPaintStore.save();
+    this._renderMyPaintPalette(true);
+    this._syncMyPaintSelection();
   }
 
   _renameMyPaintGroup(oldName, header) {
@@ -1522,11 +1581,13 @@ export class TipManager {
           const normBase = (n) => n.replace(/\.[^.]+$/, '').toLowerCase()
             .replace(/[_\- ]?(preview|prev|thumb|thumbnail)$/, '');
           const assignGroup = (brush, entryPath, zipName) => {
-            if (brush.group) return brush;
-            const parts = (entryPath || '').split('/').filter(Boolean);
-            if (parts.length >= 2) brush.group = parts[parts.length - 2];
-            else if (zipName) brush.group = zipName.replace(/\.zip$/i, '');
-            else brush.group = 'IMPORTED';
+            // Only assign group from path/zipName if brush doesn't have its own group from the .myb file
+            if (!brush.group) {
+              const parts = (entryPath || '').split('/').filter(Boolean);
+              if (parts.length >= 2) brush.group = parts[parts.length - 2];
+              else if (zipName) brush.group = zipName.replace(/\.zip$/i, '');
+              else brush.group = 'IMPORTED';
+            }
             return brush;
           };
           const attachThumb = (brush, fileName) => {
@@ -1541,6 +1602,8 @@ export class TipManager {
             if (url) brush.thumbnail = url;
             return brush;
           };
+          // Collect all imported brushes first
+          const importedBrushes = [];
           for (const file of fileList) {
             const lower = (file.name || '').toLowerCase();
             if (lower.endsWith('.zip')) {
@@ -1551,17 +1614,29 @@ export class TipManager {
                 if (!entry.name.toLowerCase().endsWith('.myb')) continue;
                 const brush = parseMyb(decoder.decode(entry.bytes), entry.name);
                 if (brush && Object.keys(brush.settings).length) {
-                  this.appendMyPaintBrush(attachThumb(assignGroup(brush, entry.path || entry.name, file.name), entry.name));
+                  importedBrushes.push({ brush: assignGroup(brush, entry.path || entry.name, file.name), fileName: entry.name });
                 }
               }
             } else if (lower.endsWith('.myb')) {
               const text = await file.text();
               const brush = parseMyb(text, file.name);
               if (brush && Object.keys(brush.settings).length) {
-                this.appendMyPaintBrush(attachThumb(assignGroup(brush, file.name, null), file.name));
+                importedBrushes.push({ brush: assignGroup(brush, file.name, null), fileName: file.name });
               }
             }
           }
+          // If any group already exists, replace its brushes with the imported set (fills in deleted brushes)
+          const importedGroupNames = new Set(importedBrushes.map(({brush}) => brush.group || 'DEFAULT'));
+          importedGroupNames.forEach((g) => {
+            const exists = this.myPaintStore.brushes.some((b) => (b.group || 'DEFAULT') === g);
+            if (exists) {
+              this.myPaintStore.brushes = this.myPaintStore.brushes.filter((b) => (b.group || 'DEFAULT') !== g);
+            }
+          });
+          // Now add all imported brushes
+          importedBrushes.forEach(({brush, fileName}) => {
+            this.appendMyPaintBrush(attachThumb(brush, fileName));
+          });
         } catch (err) {
           console.warn('MyPaint import failed:', err);
         } finally {

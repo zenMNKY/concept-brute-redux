@@ -8720,7 +8720,8 @@ canvas.color-tip { filter: none !important; }
 #panel-brush-tips.iconable.panel-minimized:not(.hidden),
 #panel-layers.iconable.panel-minimized:not(.hidden),
 #panel-color.iconable.panel-minimized:not(.hidden),
-#panel-images.iconable.panel-minimized:not(.hidden) {
+#panel-images.iconable.panel-minimized:not(.hidden),
+#panel-swatches.iconable.panel-minimized:not(.hidden) {
     display: flex !important; width: 42px !important; height: 42px !important; min-width: 0 !important; min-height: 0 !important;
     max-width: 42px !important; max-height: 42px !important; padding: 0 !important; overflow: hidden !important;
     border-radius: 50% !important; border: 2px solid var(--win-border, #5a5a5a) !important; resize: none !important;

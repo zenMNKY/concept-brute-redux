@@ -61,25 +61,20 @@ export function taperFinish(engine) {
 }
 
 export function installTailFade() {
-  const anchor = document.getElementById('stabilizer-control');
-  if (!anchor) return;
-  const rows = [['start', 'TAIL FADE START'], ['end', 'TAIL FADE END']].map(([key, label]) => {
-    const row = document.createElement('div');
-    row.className = 'brush-setting tail-fade';
-    row.innerHTML = `<div class="setting-label" style="display:flex;justify-content:space-between;font-size:9px;font-weight:900"><span>${label}</span><span></span></div>`
-      + '<input type="range" min="0" max="100" class="minimal-range" style="width:100%">';
-    const input = row.querySelector('input'), value = row.querySelector('.setting-label span:last-child');
+  const s = (key) => document.getElementById(`taper-${key}`);
+  [['start', 'TAPER START'], ['end', 'TAPER END']].forEach(([key, label]) => {
+    const input = s(key);
+    if (!input) return;
+    const val = document.getElementById(`taper-${key}-val`);
+    if (val) val.textContent = `${cfg[key]}%`;
     input.value = cfg[key];
-    value.textContent = `${cfg[key]}%`;
     input.oninput = () => {
       cfg[key] = Number(input.value);
-      value.textContent = `${cfg[key]}%`;
+      if (val) val.textContent = `${cfg[key]}%`;
       try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
     };
-    return row;
   });
-  anchor.after(...rows);
-  const sync = () => rows.forEach((r) => { r.style.display = anchor.style.display === 'none' ? 'none' : 'block'; });
-  new MutationObserver(sync).observe(anchor, { attributes: true, attributeFilter: ['style'] });
-  sync();
 }
+
+export function tailFadeCfg() { return cfg; }
+export function setTailFade(start, end) { cfg.start = start; cfg.end = end; }
