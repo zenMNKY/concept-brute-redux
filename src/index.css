@@ -8707,10 +8707,9 @@ select {
 #selection-modes-container { flex-wrap: wrap; justify-content: center; }
 #filter-settings { max-height: 60vh; overflow-y: auto; }
 
-/* Pen pressure buttons beside SIZE / OPACITY / FLOW */
-.slider-header .pen-toggle { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 14px; padding: 0; margin: 0 2px 0 auto; background: transparent; color: var(--win-fg-dim, #a1a1aa); border: 1px solid var(--win-border, #5a5a5a); cursor: pointer; }
-.slider-header .pen-toggle.on { background: #0071BD; border-color: #0071BD; color: #ffffff; }
-.slider-header .pen-toggle:disabled { opacity: 0.3; cursor: default; }
+/* Pen pressure: the slider NAME is the toggle. Blue when pen-driven. */
+.slider-label { cursor: default; }
+.slider-label.pen-on { color: #0071BD; }
 
 /* Coloured stamps keep their colours in the dark themes */
 canvas.color-tip { filter: none !important; }
@@ -8741,6 +8740,10 @@ canvas.color-tip { filter: none !important; }
 #btn-save.tool-btn { border: 2px solid #0071BD !important; }
 #btn-settings.tool-btn { border: 2px solid #F15B85 !important; }
 
+/* Eraser and Smudge stand out on the top toolbar */
+#btn-eraser.tool-btn { border: 2px solid #F15B85 !important; }
+#btn-smudge.tool-btn { border: 2px solid #0071BD !important; }
+
 /* Crop frame row, colours and a slightly see-through frame */
 .crop-slot { margin-top: 3px; }
 .crop-colours { display: flex; gap: 4px; margin: 3px 0; }
@@ -8755,10 +8758,6 @@ canvas.color-tip { filter: none !important; }
 .mix-preset .brutal-btn { flex: 1; height: 22px; font-size: 9px; padding: 0; }
 .mix-preset.mix-off { opacity: 0.35; pointer-events: none; }
 #filter-settings .flt-smooth { width: 100%; height: 20px; font-size: 9px; font-weight: 900; margin-bottom: 6px; }
-
-/* Toolbar sliders fill the width given to them */
-.slider-container.fit-slider > :not(.slider-header) { width: 100% !important; max-width: none !important; }
-.slider-container.fit-slider input[type=range] { width: 100% !important; max-width: none !important; }
 
 .pigment-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
 .pigment-head { font-size: 8px; font-weight: 900; text-align: center; }

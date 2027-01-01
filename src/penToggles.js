@@ -60,18 +60,16 @@ export function mybFlowCurve(brush, own) {
 }
 
 export function installPenToggles(app) {
+  // The slider NAME doubles as the pen-pressure toggle: blue label when the
+  // slider is driven by pen pressure, regular colour when not. Click the
+  // name to flip it.
   const rows = [['control-size', 'brush-size'], ['control-opacity', 'brush-opacity'], ['control-flow', 'brush-flow']];
-  const buttons = KINDS.map((kind, i) => {
-    const header = document.getElementById(rows[i][1])?.closest('.slider-container')?.querySelector('.slider-header');
-    if (!header) return null;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pen-toggle';
-    b.title = `Pen pressure for ${kind}`;
-    b.setAttribute('aria-label', b.title);
-    b.innerHTML = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M17 3l4 4L8 20l-5 1 1-5z"/></svg>';
-    header.insertBefore(b, header.lastElementChild);
-    b.onclick = (e) => {
+  const labels = KINDS.map((kind, i) => {
+    const label = document.getElementById(rows[i][1])?.closest('.slider-container')?.querySelector('.slider-label');
+    if (!label) return null;
+    label.title = `Pen pressure for ${kind}`;
+    label.style.cursor = 'pointer';
+    label.addEventListener('click', (e) => {
       e.stopPropagation();
       const myb = activeMyb();
       if (myb) {
@@ -83,20 +81,19 @@ export function installPenToggles(app) {
         try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {}
       }
       sync();
-    };
-    return b;
+    });
+    return label;
   });
   const activeMyb = () => app._activeMyb?.() || null;
   function sync() {
     if (!app.engine) return;
     const myb = activeMyb();
     const usable = !!myb || ['brush', 'eraser', 'smudge'].includes(app.engine.brush.type);
-    buttons.forEach((b, i) => {
-      if (!b) return;
+    labels.forEach((l, i) => {
+      if (!l) return;
       const on = usable && (myb ? mybToggle(myb, KINDS[i]) : !!penInfluence(app.engine, KINDS[i]));
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-      b.disabled = !usable;
+      l.classList.toggle('pen-on', on);
+      l.setAttribute('aria-pressed', String(on));
     });
   }
   const later = () => setTimeout(sync, 80);

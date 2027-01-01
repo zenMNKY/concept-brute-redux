@@ -8,7 +8,6 @@ import { installPenToggles, mybFlowCurve } from './penToggles.js';
 import { installWindowIcons } from './windowIcons.js';
 import { installMixPresets } from './mixTune.js';
 import { installTailFade } from './strokeTaper.js';
-import { installToolbarSliders } from './toolbarSliders.js';
 import { toggleMirror } from './mirror.js';
 import { installPanelBehaviour } from './panelBehaviour.js';
 import { useTilt, penTilt } from './orientation.js';
@@ -2873,7 +2872,6 @@ class App {
     installWindowIcons(this);
     installMixPresets(this);
     installTailFade();
-    installToolbarSliders();
     const mirrorButton = document.getElementById('btn-side-mirror');
     mirrorButton?.addEventListener('click', () => mirrorButton.classList.toggle('active-btn', toggleMirror(this.engine)));
     document.getElementById('btn-side-transform')?.addEventListener('click', () => {
