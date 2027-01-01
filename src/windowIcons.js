@@ -1,17 +1,25 @@
 // Brushes, Layers, Colour and Reference windows shrink to round icons.
 // Click (or middle-click) the title bar or the icon to toggle; drag moves.
-const ICONS = [['panel-brush-tips', 'B'], ['panel-layers', 'L'], ['panel-color', ''], ['panel-images', 'R'], ['panel-swatches', 'S']];
+// Each round icon reuses the SVG from the window's vertical toolbar button.
+const ICONS = [
+  ['panel-brush-tips', 'btn-toggle-brush-tips'],
+  ['panel-layers', 'btn-toggle-layers-window'],
+  ['panel-color', 'btn-toggle-color-window'],
+  ['panel-images', 'btn-toggle-ref-window'],
+  ['panel-swatches', 'btn-toggle-swatches']
+];
 
 export function installWindowIcons(app) {
   const panels = [];
-  ICONS.forEach(([id, letter]) => {
+  ICONS.forEach(([id, toolbarBtnId]) => {
     const panel = document.getElementById(id);
     if (!panel) return;
     panel.classList.add('iconable');
     const dot = document.createElement('div');
     dot.className = 'panel-dot';
-    dot.textContent = letter;
     dot.title = 'Expand window';
+    const svg = document.getElementById(toolbarBtnId)?.querySelector('svg');
+    if (svg) dot.appendChild(svg.cloneNode(true));
     panel.appendChild(dot);
     panels.push(panel);
   });

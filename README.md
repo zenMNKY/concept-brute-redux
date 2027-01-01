@@ -3,9 +3,8 @@
 ## Completed Tasks
 
 1. **Swatch Panel Minimize/Expand**
-   - Fixed panel-dot display issue in `index.html` (removed "S." text)
-   - Added "S" icon in `windowIcons.js` for swatches panel
-   - Panel now minimizes to a circle with letter icon and expands back
+   - Removed the minus minimize button from the swatches titlebar (tap titlebar or icon to minimize/expand, like other windows)
+   - Floating windows now minimize to round icons that reuse the SVG from their vertical toolbar buttons (instead of letter icons)
 
 2. **MyPaint Gradient Settings**
    - Added gradient_type (0=OFF, 1=LINEAR, 2=RADIAL) selector
