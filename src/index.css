@@ -8717,20 +8717,24 @@ canvas.color-tip { filter: none !important; }
 
 /* Brushes / Layers / Colour / Reference shade to round icons */
 .panel-dot { display: none; }
-#panel-brush-tips.iconable.panel-minimized:not(.hidden),
-#panel-layers.iconable.panel-minimized:not(.hidden),
-#panel-color.iconable.panel-minimized:not(.hidden),
-#panel-images.iconable.panel-minimized:not(.hidden),
-#panel-swatches.iconable.panel-minimized:not(.hidden) {
-    display: flex !important; width: 42px !important; height: 42px !important; min-width: 0 !important; min-height: 0 !important;
-    max-width: 42px !important; max-height: 42px !important; padding: 0 !important; overflow: hidden !important;
-    border-radius: 50% !important; border: 2px solid var(--win-border, #5a5a5a) !important; resize: none !important;
+.ui-panel.iconable.panel-minimized:not(.hidden) {
+    display: none !important; /* hide the panel itself when minimized */
 }
-.ui-panel.iconable.panel-minimized > :not(.panel-dot) { display: none !important; }
-.ui-panel.iconable.panel-minimized > .panel-dot {
-    display: flex !important; flex: 1; align-items: center; justify-content: center; border-radius: 50%;
-    background: var(--win-bg, #333333); color: var(--win-fg, #e8e8e8); font-size: 17px; font-weight: 900;
+.ui-panel.iconable.panel-minimized:not(.hidden) > .panel-dot {
+    display: flex !important;
+    width: 42px !important; height: 42px !important;
+    min-width: 0 !important; min-height: 0 !important;
+    max-width: 42px !important; max-height: 42px !important;
+    padding: 0 !important; overflow: hidden !important;
+    border-radius: 50% !important; border: 2px solid var(--win-border, #5a5a5a) !important;
+    background: var(--win-bg, #333333); color: var(--win-fg, #e8e8e8);
+    align-items: center; justify-content: center;
     cursor: pointer; touch-action: none; user-select: none;
+    position: fixed; z-index: 10000;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+.ui-panel.iconable.panel-minimized:not(.hidden) > .panel-dot svg {
+    width: 18px; height: 18px;
 }
 .iconable > .panel-handle { touch-action: none; }
 

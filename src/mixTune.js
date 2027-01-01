@@ -6,7 +6,12 @@ const BRIGHTNESS = [0, 0.05, 0.10, 0.18, 0.25];
 const DENSITY = [0, 0.1625, 0.325, 0.4875, 0.65];
 const KEY = 'brute_mix_tune_v1';
 let level = { brightness: 1, density: 1 };
-try { level = { ...level, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (_) {}
+let protect = { skin: true, gray: true }; // default: protect skin tones & neutral grays
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  level = { ...level, ...saved };
+  if (saved.protect) protect = { ...protect, ...saved.protect };
+} catch (_) {}
 
 let owner = null; // the app, to know the mixing mode
 const digital = () => owner?.palette?.config?.canvasMixMode === 'digital';
@@ -14,9 +19,17 @@ const bright = () => (digital() ? 0 : BRIGHTNESS[level.brightness - 1] || 0);
 const dense = () => (digital() ? 0 : DENSITY[level.density - 1] || 0);
 export const mixTuned = () => bright() > 0 || dense() > 0;
 export const getMixLevel = (k) => level[k];
+export const getProtect = () => ({ ...protect });
 export function setMixLevel(k, n) {
   level[k] = n;
-  try { localStorage.setItem(KEY, JSON.stringify(level)); } catch (_) {}
+  save();
+}
+export function setProtect(key, val) {
+  protect[key] = val;
+  save();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...level, protect })); } catch (_) {}
 }
 
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -83,9 +96,34 @@ function deepen(rgb, a, b, amount) {
 }
 
 // Subtractive saturation for the HSV filter's Density slider.
+// If protect.skin is true, skin-tone hues (approx 15-45° in HSV) are left unchanged.
+// If protect.gray is true, near-neutral colors (low saturation) are left unchanged.
 export function densify(rgb, amount) {
   const m = Math.max(rgb[0], rgb[1], rgb[2]);
   if (m <= 0 || amount === 0) return rgb;
+  
+  // Check protections
+  if (protect.skin || protect.gray) {
+    const r = rgb[0], g = rgb[1], b = rgb[2];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const c = max - min;
+    const s = max ? c / max : 0; // saturation 0..1
+    let h = 0;
+    if (c) {
+      h = max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
+    }
+    const hueDeg = h * 60; // 0..360
+    
+    // Skin tone hue range: roughly 15° to 45° (orange-red to yellow-orange)
+    const isSkin = hueDeg >= 15 && hueDeg <= 45 && s > 0.1;
+    // Neutral gray: very low saturation
+    const isGray = s < 0.08;
+    
+    if ((protect.skin && isSkin) || (protect.gray && isGray)) {
+      return rgb; // leave unchanged
+    }
+  }
+  
   for (let c = 0; c < 3; c++) rgb[c] = m * Math.pow(Math.max(0, rgb[c]) / m, 1 + amount);
   return rgb;
 }
@@ -167,6 +205,29 @@ export function installMixPresets(app) {
       row.appendChild(b);
       return b;
     });
+    // Add protection radio buttons for density row
+    if (key === 'density') {
+      const protectWrap = document.createElement('div');
+      protectWrap.style.cssText = 'display:flex;gap:8px;margin-left:auto;font-size:8px;align-items:center;';
+      const prot = getProtect();
+      ['skin', 'gray'].forEach(pk => {
+        const label = document.createElement('label');
+        label.style.cssText = 'display:flex;align-items:center;gap:4px;cursor:pointer;';
+        const inp = document.createElement('input');
+        inp.type = 'radio';
+        inp.name = `mix-protect-${pk}`;
+        inp.value = 'on';
+        inp.checked = !prot[pk]; // radio ON = protection OFF (affects skin/gray)
+        inp.style.cssText = 'width:12px;height:12px;accent-color:#000;';
+        inp.onchange = () => {
+          setProtect(pk, !inp.checked); // checked=true means protect=false
+          paint();
+        };
+        label.append(inp, document.createTextNode(pk === 'skin' ? 'Skin' : 'Gray'));
+        protectWrap.appendChild(label);
+      });
+      row.appendChild(protectWrap);
+    }
     return { key, row, buttons };
   });
   anchor.after(...rows.map((r) => r.row));
@@ -178,6 +239,14 @@ export function installMixPresets(app) {
         b.classList.toggle('active-btn', level[key] === i + 1);
         b.disabled = off;
       });
+      // Update radio buttons
+      if (key === 'density') {
+        const prot = getProtect();
+        row.querySelectorAll('input[type=radio]').forEach(inp => {
+          const pk = inp.name.replace('mix-protect-', '');
+          inp.checked = !prot[pk];
+        });
+      }
     });
   }
   document.addEventListener('click', () => setTimeout(paint, 60), true);

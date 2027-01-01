@@ -1,6 +1,6 @@
 // Filters drawer in the Colour window: Blur, Sharp, Level, HSV. Previewed live
 // on the active layer (inside the selection, if any); APPLY makes one undo step.
-import { densify } from './mixTune.js';
+import { densify, getProtect, setProtect } from './mixTune.js';
 import { captureLayerSnapshot } from './engine/backupPool.js';
 import { hasActivePaintMask, applySelectionMaskToCtx } from './tools/selection.js';
 
@@ -313,6 +313,30 @@ export function installFilters(app) {
       };
       input.onchange = () => { if (session) preview(); };
       box.append(head, input);
+      
+      // Add protection radio buttons for HSV density slider
+      if (active === 'hsv' && key === 'density') {
+        const protectWrap = document.createElement('div');
+        protectWrap.style.cssText = 'display:flex;gap:8px;margin-top:4px;font-size:8px;';
+        const prot = getProtect();
+        ['skin', 'gray'].forEach(pk => {
+          const label = document.createElement('label');
+          label.style.cssText = 'display:flex;align-items:center;gap:4px;cursor:pointer;';
+          const inp = document.createElement('input');
+          inp.type = 'radio';
+          inp.name = `flt-protect-${pk}`;
+          inp.value = 'on';
+          inp.checked = !prot[pk]; // radio ON = protection OFF
+          inp.style.cssText = 'width:12px;height:12px;accent-color:#000;';
+          inp.onchange = () => {
+            setProtect(pk, !inp.checked);
+            setTimeout(() => renderSliders(), 0);
+          };
+          label.append(inp, document.createTextNode(pk === 'skin' ? 'Skin' : 'Gray'));
+          protectWrap.appendChild(label);
+        });
+        box.appendChild(protectWrap);
+      }
     });
     if (active === 'blur') {
       const smooth = document.createElement('button');
