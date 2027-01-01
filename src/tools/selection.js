@@ -3192,23 +3192,6 @@ export function updateSelectionPreview(engine) {
     engine._status(`TRANSFORM: ${comboScale} | ${Math.round(rot * 180 / Math.PI)}° | OPACITY: ${Math.round(opacity * 100)}%`);
 }
 
-// Compute the axis-aligned bounding box of a list of {x,y} points.
-function _pointsBounds(points) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of points) {
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
-    }
-    return { minX, minY, maxX, maxY };
-}
-
-// Check whether two axis-aligned bounding boxes overlap.
-function _boundsOverlap(a, b) {
-    return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
-}
-
 export function normalizeSelectionPath(path) {
     if (!path) return null;
     if (!Array.isArray(path)) {
@@ -3294,23 +3277,6 @@ export function commitSelectionPolygon(engine, points, e = null) {
     const isAltHeld = engine._isActionKeyHeld ? engine._isActionKeyHeld('lasso_sub_hold', e) : Boolean(engine.keys['alt'] || (e && e.altKey));
     const isAdditive = strokeMode === 'add' || (strokeMode === undefined && isShiftHeld);
     const isSubtractive = strokeMode === 'subtract' || (strokeMode === undefined && isAltHeld);
-
-    // Alchemy / Krita "erase overlap" mode: when lassoOverlap is enabled and no explicit
-    // shift/alt hold was used, erase (subtract) any part of the new lasso that overlaps the
-    // existing selection.
-    if (engine?.brush?.lassoOverlap && !isAdditive && !isSubtractive) {
-        const newBounds = _pointsBounds(points);
-        let overlapsExisting = false;
-        for (const sub of engine.activeSelectionPath) {
-            if (!sub || !Array.isArray(sub.points) || sub.points.length < 3) continue;
-            const subBounds = _pointsBounds(sub.points);
-            if (_boundsOverlap(newBounds, subBounds)) {
-                overlapsExisting = true;
-                break;
-            }
-        }
-        if (overlapsExisting) isSubtractive = true;
-    }
 
     const prevPath = engine._selectionBeforeStroke !== undefined
         ? cloneSelectionPath(engine._selectionBeforeStroke)

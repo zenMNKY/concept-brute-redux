@@ -1157,12 +1157,6 @@ export function _moveStroke(e) {
           else if (this._drawSelectionViz) this._drawSelectionViz();
           this.lastPos = currentPos;
           return;
-      } else if (this.brush.type === TOOLS.LASSO_FILL || this.brush.type === TOOLS.LASSO) {
-          this.lassoPath = this.lassoPath || [];
-          this.lassoPath.push(currentPos);
-          this._drawLasso(this.lastPos, currentPos);
-          this.lastPos = currentPos;
-          return;
       }
 
       this._drawLasso(this.lastPos, currentPos);
@@ -1807,15 +1801,6 @@ export function _endStroke(e = null) {
       this._moveSelectionPrevWorld = null;
       this._lassoTapWorld = null;
       this._lassoImmediateSubtool = null;
-  } else if (this.brush.type === TOOLS.LASSO_FILL) {
-      // Lasso Fill - on release, commit as selection polygon
-      if (this.lassoPath && this.lassoPath.length >= 3) {
-          commitSelectionPolygon(this, this.lassoPath, e);
-      }
-      this.lassoPath = null;
-      this._selectionBeforeStroke = null;
-      this._lassoImmediateSubtool = null;
-      this.refresh();
   }
 
   if (this.brush.type === TOOLS.SMUDGE) {

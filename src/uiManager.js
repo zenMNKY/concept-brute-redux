@@ -77,7 +77,6 @@ export function setupUI(app) {
     document.getElementById('btn-eraser').onclick = () => app.setTool(TOOLS.ERASER);
     document.getElementById('btn-wireframe').onclick = () => app.setTool(TOOLS.WIREFRAME);
     document.getElementById('btn-side-wireframe').onclick = () => app.setTool(TOOLS.WIREFRAME);
-    document.getElementById('btn-side-lasso-fill').onclick = () => app.setTool(TOOLS.LASSO_FILL);
     document.getElementById('btn-lasso').onclick = () => app.setTool(TOOLS.LASSO);
     document.getElementById('btn-smudge').onclick = () => app.setTool(TOOLS.SMUDGE);
     document.getElementById('btn-liquify').onclick = () => app.setTool(TOOLS.LIQUIFY);
@@ -2486,26 +2485,6 @@ export function setupUI(app) {
             const val = parseFloat(e.target.value);
             document.getElementById('adv-wire-min-dist-val').innerText = val.toFixed(1);
             app.updateActiveSetting('wireMinDist', val);
-        };
-    }
-
-    // Wireframe curve (Krita sketch-style curve lines): 0..100 % chance per node
-    const curveInput = document.getElementById('adv-curve');
-    if (curveInput) {
-        curveInput.oninput = (e) => {
-            const val = parseInt(e.target.value, 10);
-            document.getElementById('adv-curve-val').innerText = String(val);
-            app.updateActiveSetting('curve', val);
-        };
-    }
-
-    // Wireframe magnetify (snap far endpoints to previous points)
-    const magnetifyInput = document.getElementById('adv-magnetify');
-    if (magnetifyInput) {
-        magnetifyInput.oninput = (e) => {
-            const val = parseFloat(e.target.value) > 0 ? 1 : 0;
-            document.getElementById('adv-magnetify-val').innerText = val ? 'ON' : 'OFF';
-            app.updateActiveSetting('magnetify', val);
         };
     }
 

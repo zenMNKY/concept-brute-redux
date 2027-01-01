@@ -336,45 +336,6 @@ function _rasterizeLinearInk(engine, state, p0, p1) {
     }
 }
 
-// Krita Sketch-style curve lines: for each new point, draw short connecting lines
-// to previous points that lie within the brush's area-of-effect. Magnetify toggles
-// whether the far endpoint is offset from the previous point (false: both endpoints
-// are offset around the current point).
-function _drawWireframeCurveLines(engine, state, nextPoint) {
-    const inkPoints = state.inkPoints;
-    const curveProb = engine.brush.curve ?? 0; // 0-100 percent chance per candidate previous point
-    if (curveProb <= 0) return;
-    const maxDist = (engine.brush.wireRange ?? 4.0) * (nextPoint.size ?? 40) * 0.5;
-    const offsetScale = (engine.brush.wireRange ?? 4.0) * 0.1;
-    const c = _parseHexRgb(nextPoint.color);
-    const opacityBase = Math.max(0.01, Math.min(1.0, nextPoint.opacity || 1.0));
-    const r = Math.max(0.45, (nextPoint.size ?? 40) * 0.12 * 0.5);
-
-    for (let i = 0; i < inkPoints.length - 1; i++) {
-        const p = inkPoints[i];
-        const dx = nextPoint.x - p.x;
-        const dy = nextPoint.y - p.y;
-        const d = Math.hypot(dx, dy);
-        if (d > maxDist) continue;
-        if (Math.random() >= curveProb / 100.0) continue;
-
-        const diffx = p.x - nextPoint.x;
-        const diffy = p.y - nextPoint.y;
-        const ox = diffx * offsetScale;
-        const oy = diffy * offsetScale;
-
-        let ex = nextPoint.x - ox;
-        let ey = nextPoint.y - oy;
-        if (engine.brush.magnetify) {
-            ex = p.x - ox;
-            ey = p.y - oy;
-        }
-
-        const a = opacityBase * 0.35;
-        _rasterizeInkCapsule(engine, state, nextPoint.x, nextPoint.y, r, a, c, ex, ey, r, a, c);
-    }
-}
-
 function _drawWireframeWebConnections(engine, state, p) {
     const wireNodes = state.wireNodes;
     const j = wireNodes.length - 1;
@@ -863,11 +824,6 @@ export function paintWireframeMove(engine, worldPos) {
 
     const nextPoint = { ...worldPos };
     inkPoints.push(nextPoint);
-
-    // Krita-style sketch curve lines (CPU path is also used on layer 0)
-    if (!engine.useGpuWireframe) {
-        _drawWireframeCurveLines(engine, state, nextPoint);
-    }
 
     let gpuSolver = null;
     if (engine.useGpuWireframe) {

@@ -273,10 +273,6 @@ class App {
                 this.engine.brush.wireDensity = tipSettings.wireDensity ?? currentSettings.wireDensity ?? 30;
                 this.engine.brush.wireRange = tipSettings.wireRange ?? currentSettings.wireRange ?? 4.0;
                 this.engine.brush.wireMinDist = tipSettings.wireMinDist ?? currentSettings.wireMinDist ?? 0.5;
-                this.engine.brush.curve = tipSettings.curve ?? currentSettings.curve ?? false;
-                this.engine.brush.magnetify = tipSettings.magnetify ?? currentSettings.magnetify ?? false;
-                // Lasso Fill
-                this.engine.brush.lassoOverlap = tipSettings.lassoOverlap ?? currentSettings.lassoOverlap ?? true;
 
                 // Fluid & Oil Paint (preserve user-selected subtool mode; every subtool has its own isolated config & tip)
                 if (tool === TOOLS.FLUID) {
@@ -1309,9 +1305,6 @@ class App {
             wireDensity: 30,
             wireRange: 4.0,
             wireMinDist: 0.5,
-            curve: false,
-            magnetify: false,
-            lassoOverlap: true,
             airWetness: 100,
             airStreamFlow: 100,
             airBloom: 50,
@@ -5189,8 +5182,6 @@ class App {
     setDisp('wire-density-control', isWire ? 'block' : 'none');
     setDisp('wire-range-control', isWire ? 'block' : 'none');
     setDisp('wire-min-dist-control', isWire ? 'block' : 'none');
-    setDisp('curve-control', isWire ? 'block' : 'none');
-    setDisp('magnetify-control', isWire ? 'block' : 'none');
     setDisp('air-tip-wetness-control', isAir ? 'block' : 'none');
     setDisp('air-tip-gravity-drip-control', isAir ? 'block' : 'none');
     setDisp('air-tip-pour-control', isAir ? 'block' : 'none');
@@ -5231,7 +5222,7 @@ class App {
     setDisp('cat-jitter', (isBrush || isSmudge || isWire || isEraser || isAir || isFluid) ? 'block' : 'none');
     setDisp('group-jitter-hue', (isSmudge || isEraser) ? 'none' : '');
     setDisp('cat-smudge', (isBrush || isSmudge) ? 'block' : 'none');
-    setDisp('cat-wireframe', isWire ? 'block' : 'none');
+    setDisp('cat-wireframe', 'none');
     setDisp('cat-fluid', isClassicFluid ? 'block' : 'none');
     setDisp('cat-oil', isOilFluid ? 'block' : 'none');
     setDisp('cat-air', isAir ? 'block' : 'none');
@@ -5414,8 +5405,6 @@ class App {
         setValSlider('adv-wire-density', 'adv-wire-density-val', getVal('wireDensity', 30), (v) => String(v));
         setValSlider('adv-wire-range', 'adv-wire-range-val', getVal('wireRange', 4.0), (v) => v.toFixed(1));
         setValSlider('adv-wire-min-dist', 'adv-wire-min-dist-val', getVal('wireMinDist', 0.5), (v) => v.toFixed(1));
-        setValSlider('adv-curve', 'adv-curve-val', getVal('curve', 0), (v) => v);
-        setValSlider('adv-magnetify', 'adv-magnetify-val', getVal('magnetify', 0), (v) => v.toFixed(1));
     }
 
     if (isAir) {
@@ -5762,8 +5751,6 @@ class App {
             wireDensity: settings.wireDensity ?? 30,
             wireRange: settings.wireRange ?? 4.0,
             wireMinDist: settings.wireMinDist ?? 0.5,
-            curve: settings.curve ?? false,
-            magnetify: settings.magnetify ?? false,
             spacing: settings.spacing ?? 0.05,
             pressureEnabled: settings.pressureEnabled ?? true,
             pressureOpacityInfluence: settings.pressureOpacityInfluence ?? ((isSumiTool || (isFluidTool && activeFluidMode === 'fluid')) ? 0.0 : 1.0),
