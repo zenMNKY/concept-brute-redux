@@ -22,9 +22,26 @@ export function installPanelBehaviour(app) {
     // One press can arrive both from Android and as a pointer event.
     if (performance.now() - lastShade < 350) return;
     lastShade = performance.now();
+    // Circle windows (iconable) keep the same horizontal centre through the
+    // shrink/grow: the round icon forms at the middle of the title bar
+    // instead of the window's top-left corner. offsetLeft/offsetTop are in
+    // the same layout space as style.left/top, so no zoom conversion needed.
+    const circles = panel.classList.contains('iconable');
+    const centreX = circles ? panel.offsetLeft + panel.offsetWidth / 2 : 0;
+    const topY = circles ? panel.offsetTop : 0;
     const min = panel.classList.toggle('panel-minimized');
     const b = panel.querySelector('.panel-minimize-btn');
     if (b) { b.innerText = min ? '+' : '_'; b.title = min ? 'Expand window' : 'Minimize window'; }
+    if (circles) {
+      const parent = panel.offsetParent;
+      const pw = parent ? parent.clientWidth : window.innerWidth;
+      const ph = parent ? parent.clientHeight : window.innerHeight;
+      let nx = centreX - panel.offsetWidth / 2;
+      let ny = topY;
+      nx = Math.round(Math.max(4, Math.min(pw - panel.offsetWidth - 4, nx)));
+      ny = Math.round(Math.max(4, Math.min(ph - panel.offsetHeight - 4, ny)));
+      Object.assign(panel.style, { left: `${nx}px`, top: `${ny}px`, right: 'auto', bottom: 'auto' });
+    }
   };
   if (app) app.shadePanel = shade;
   const handleAt = (el) => {
