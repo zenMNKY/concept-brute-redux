@@ -8688,6 +8688,12 @@ select {
 #filter-settings .flt-tabs { margin-bottom: 8px; }
 #filter-settings .flt-tabs button, #filter-settings .flt-actions button { flex: 1; min-width: 0; font-size: 8px; font-weight: bold; padding: 1px 0; height: 18px; }
 #filter-settings .flt-label { display: flex; justify-content: space-between; font-size: 8px; font-weight: 900; margin-bottom: 2px; }
+#filter-settings .flt-hist { position: relative; margin-bottom: 2px; }
+#filter-settings .flt-hist-canvas { display: block; width: 100%; height: 64px; background: #0d0d0d; border: 1px solid var(--win-border, #5a5a5a); }
+#filter-settings .flt-hist-handles { display: block; width: 100%; height: 14px; cursor: ew-resize; touch-action: none; }
+#filter-settings .flt-density-radios { display: flex; gap: 6px; margin: 4px 0 2px; }
+#filter-settings .flt-radio { display: inline-flex; align-items: center; gap: 3px; font-size: 8px; font-weight: 900; cursor: pointer; }
+#filter-settings .flt-radio input { margin: 0; accent-color: #0071BD; }
 #filter-settings input[type=range] { width: 100%; margin-bottom: 6px; height: 12px; cursor: pointer; touch-action: none; }
 
 /* Export crop frame */

@@ -3,6 +3,7 @@
 import { densify } from './mixTune.js';
 import { captureLayerSnapshot } from './engine/backupPool.js';
 import { hasActivePaintMask, applySelectionMaskToCtx } from './tools/selection.js';
+import { computeHistogramBins } from './colorCorrection.js';
 
 const FILTERS = {
   blur: { label: 'BLUR', sliders: [['radius', 'RADIUS', 0, 100, 0, 'px']] },
@@ -61,6 +62,9 @@ function adjustLevel(d, v) {
 
 function adjustHsv(d, v) {
   const temp = (v.temp / 100) * 0.25, tint = (v.tint / 100) * 0.2;
+  // Tonal ranges the Density slider protects unless the radios opt in.
+  // Skin: warm hue band; Neutral: near-zero saturation greys.
+  const skinAffect = !!v.affectSkin, neutralAffect = !!v.affectNeutral;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
@@ -74,8 +78,19 @@ function adjustHsv(d, v) {
     const f = (n) => { const k = (n + h) % 6; return val - val * s * Math.max(0, Math.min(k, 4 - k, 1)); };
     r = f(5) * (1 + temp); g = f(3) * (1 - tint); b = f(1) * (1 - temp);
     if (v.density) {
-      const rgb = densify([Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))], v.density * 0.006);
-      r = rgb[0]; g = rgb[1]; b = rgb[2];
+      // Decide from the ORIGINAL pixel (pre-shift) whether Density applies.
+      const oMax = Math.max(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+      const oC = oMax - Math.min(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+      const oS = oMax ? oC / oMax : 0;
+      let oh = 0;
+      if (oC) oh = oMax === d[i] / 255 ? (((d[i + 1] - d[i + 2]) / 255 / oC + 6) % 6) : oMax === d[i + 1] / 255 ? ((d[i + 2] - d[i]) / 255 / oC + 2) : ((d[i] - d[i + 1]) / 255 / oC + 4);
+      const isNeutralPixel = oS < 0.16;
+      const isSkinPixel = !isNeutralPixel && oh >= 0.5 && oh <= 1.8 && oS <= 0.75 && oMax > 0.2;
+      const protectedRange = (!skinAffect && isSkinPixel) || (!neutralAffect && isNeutralPixel);
+      if (!protectedRange) {
+        const rgb = densify([Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))], v.density * 0.006);
+        r = rgb[0]; g = rgb[1]; b = rgb[2];
+      }
     }
     d[i] = clamp(r * 255); d[i + 1] = clamp(g * 255); d[i + 2] = clamp(b * 255);
   }
@@ -292,9 +307,171 @@ export function installFilters(app) {
     renderSliders();
   }
 
+  // --- LEVEL histogram (Photoshop-style) ---
+  // 256 luminance bins from the layer's original tiles; three draggable
+  // triangles under it set INPUT BLACK / MIDTONES / INPUT WHITE.
+  function levelHistogramCanvas() {
+    const wrap = document.createElement('div');
+    wrap.className = 'flt-hist';
+    const cvs = document.createElement('canvas');
+    cvs.className = 'flt-hist-canvas';
+    cvs.width = 256; cvs.height = 72;
+    wrap.appendChild(cvs);
+    return { wrap, cvs };
+  }
+
+  function computeLevelHistogram() {
+    // Sample the untouched tiles of the current layer (session not started:
+    // grab directly from chunks; started: use the session's saved copies).
+    const e = engine(), layer = e.activeLayer;
+    const bins = 256;
+    const hist = new Float32Array(bins);
+    const add = (data) => {
+      const stride = Math.max(1, Math.floor((data.length >> 2) / 12000)) * 4;
+      for (let i = 0; i < data.length; i += stride) {
+        if (data[i + 3] < 8) continue;
+        const l = Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+        hist[l]++;
+      }
+    };
+    if (session) {
+      session.tiles.forEach((t) => add(t.data.data));
+    } else {
+      e.flushPendingGpuCommits?.();
+      e.chunks.forEach((chunk, id) => {
+        const cv = chunk.canvases?.[layer];
+        if (!cv?.width || chunk.isEmpty?.[layer]) return;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        try { add(ctx.getImageData(0, 0, cv.width, cv.height).data); } catch (_) {}
+      });
+    }
+    let maxVal = 0;
+    for (let i = 0; i < bins; i++) if (hist[i] > maxVal) maxVal = hist[i];
+    if (maxVal > 0) for (let i = 0; i < bins; i++) hist[i] = Math.pow(hist[i] / maxVal, 0.7);
+    return hist;
+  }
+
+  function drawLevelHistogram(cvs, hist) {
+    const ctx = cvs.getContext('2d');
+    const w = cvs.width, h = cvs.height, n = hist.length, bw = w / n;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    for (let i = 0; i < n; i++) {
+      const v = hist[i];
+      if (v <= 0.005) continue;
+      const bh = v * h * 0.88;
+      ctx.fillRect(i * bw, h - bh, Math.max(1, bw), bh);
+    }
+    // input black / white guides
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    for (const x of [values.inBlack, values.inWhite]) {
+      ctx.beginPath();
+      ctx.moveTo(x * bw, 0);
+      ctx.lineTo(x * bw, h);
+      ctx.stroke();
+    }
+  }
+
+  function renderLevelHistogram(box) {
+    const { wrap, cvs } = levelHistogramCanvas();
+    const hist = computeLevelHistogram();
+    drawLevelHistogram(cvs, hist);
+
+    // handle layer drawn on an overlay canvas sharing the wrap
+    const overlay = document.createElement('canvas');
+    overlay.className = 'flt-hist-handles';
+    overlay.width = cvs.width; overlay.height = 18;
+    wrap.appendChild(overlay);
+    box.appendChild(wrap);
+
+    const hx = document.createElement('div');
+    hx.className = 'flt-label';
+    hx.innerHTML = '<span>INPUT LEVELS</span><span></span>';
+    box.appendChild(hx);
+
+    const drawHandles = () => {
+      const ctx = overlay.getContext('2d');
+      const w = overlay.width, h = overlay.height, bw = w / 256;
+      ctx.clearRect(0, 0, w, h);
+      const mid = Math.round(255 * Math.pow(2, -(values.gamma - 100) / 200));
+      const pts = [[values.inBlack, '#000'], [mid, '#888'], [values.inWhite, '#fff']];
+      for (const [x, fill] of pts) {
+        const px = x * bw;
+        ctx.beginPath();
+        ctx.moveTo(px - 4, 0);
+        ctx.lineTo(px + 4, 0);
+        ctx.lineTo(px, h);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = '#0071BD';
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
+      }
+    };
+    drawHandles();
+
+    // drag the triangles
+    let drag = null;
+    const pick = (x) => {
+      const mid = Math.round(255 * Math.pow(2, -(values.gamma - 100) / 200));
+      const cands = [['black', values.inBlack], ['mid', mid], ['white', values.inWhite]];
+      let best = null, bd = 8;
+      for (const [k, px] of cands) {
+        const d = Math.abs(px - x);
+        if (d < bd) { bd = d; best = k; }
+      }
+      return best;
+    };
+    const apply = (x, kind) => {
+      const v = Math.max(0, Math.min(255, Math.round(x)));
+      if (kind === 'black') values.inBlack = Math.min(v, values.inWhite - 2);
+      else if (kind === 'white') values.inWhite = Math.max(v, values.inBlack + 2);
+      else values.gamma = Math.max(10, Math.min(300, Math.round(100 * (1 - Math.log2((x || 1) / 255) * 2))));
+      drawHandles();
+      syncLevelInputs();
+      if (!session) session = begin();
+      if (session && !timer) timer = setTimeout(preview, 80);
+    };
+    const toX = (e) => {
+      const r = overlay.getBoundingClientRect();
+      return (e.clientX - r.left) / r.width * 255;
+    };
+    overlay.addEventListener('pointerdown', (e) => {
+      const kind = pick(toX(e));
+      if (!kind) return;
+      drag = kind;
+      overlay.setPointerCapture(e.pointerId);
+      apply(toX(e), kind);
+      e.preventDefault();
+    });
+    overlay.addEventListener('pointermove', (e) => { if (drag) apply(toX(e), drag); });
+    overlay.addEventListener('pointerup', () => { drag = null; if (session) preview(); });
+    overlay.addEventListener('pointercancel', () => { drag = null; });
+
+    // keep slider values in sync when the triangles move
+    const syncLevelInputs = () => {
+      box.querySelectorAll('input[data-key]').forEach((inp) => {
+        const k = inp.dataset.key;
+        if (k in values) { inp.value = values[k]; inp.dispatchEvent(new Event('__sync')); }
+      });
+    };
+    return {
+      cvs,
+      redrawHandles: drawHandles,
+      // refresh the histogram from the layer's current pixels
+      redraw: () => drawLevelHistogram(cvs, computeLevelHistogram())
+    };
+  }
+
   function renderSliders() {
     const box = drawer.querySelector('.flt-sliders');
     box.innerHTML = '';
+    let histCtl = null;
+    if (active === 'level') {
+      histCtl = renderLevelHistogram(box);
+    }
     FILTERS[active].sliders.forEach(([key, label, min, max, , unit]) => {
       const head = document.createElement('div');
       head.className = 'flt-label';
@@ -303,11 +480,14 @@ export function installFilters(app) {
       const input = document.createElement('input');
       input.type = 'range';
       input.className = 'brutal-range';
+      input.dataset.key = key;
       input.min = min; input.max = max; input.value = values[key];
       val.textContent = `${values[key]}${unit}`;
+      input.addEventListener('__sync', () => { val.textContent = `${values[key]}${unit}`; });
       input.oninput = () => {
         values[key] = Number(input.value);
         val.textContent = `${values[key]}${unit}`;
+        if (histCtl && ['inBlack', 'inWhite', 'gamma'].includes(key)) histCtl.redrawHandles?.();
         if (!session) session = begin();
         if (session && !timer) timer = setTimeout(preview, 80);
       };
@@ -328,6 +508,33 @@ export function installFilters(app) {
       };
       label();
       box.appendChild(smooth);
+    }
+    if (active === 'hsv') {
+      // Density tonal-range opt-in radios: off (default) = Density protects
+      // skin tones / neutral grays; on = Density affects them as well.
+      const row = document.createElement('div');
+      row.className = 'flt-density-radios';
+      const mk = (key, text, title) => {
+        const lab = document.createElement('label');
+        lab.className = 'flt-radio';
+        lab.title = title;
+        const inp = document.createElement('input');
+        inp.type = 'checkbox';
+        inp.checked = !!values[key];
+        const dot = document.createElement('span');
+        lab.append(inp, dot, document.createTextNode(text));
+        inp.onchange = () => {
+          values[key] = inp.checked ? 1 : 0;
+          if (!session) session = begin();
+          if (session) preview();
+        };
+        return lab;
+      };
+      row.append(
+        mk('affectSkin', 'SKIN', 'ON: Density also affects skin tones (off = skin is protected)'),
+        mk('affectNeutral', 'NEUTRAL', 'ON: Density also affects neutral grays (off = neutrals are protected)')
+      );
+      box.appendChild(row);
     }
   }
 

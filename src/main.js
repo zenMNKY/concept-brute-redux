@@ -6635,8 +6635,10 @@ class App {
         renderOilBristlePreview(this.engine);
     }
 
-    // Smart Switch check: if color picked while using non-painting tools, switch to last brush
-    if (this.activeTool === TOOLS.ERASER || this.activeTool === TOOLS.LASSO || this.activeTool === TOOLS.SMUDGE || this.activeTool === TOOLS.PICKER) {
+    // Smart Switch check: if color picked while using non-painting tools, switch to last brush.
+    // Smudge and eraser keep their tool: they are painting tools and often
+    // need colour adjustments (or long-press picks) mid-work.
+    if (this.activeTool === TOOLS.LASSO || this.activeTool === TOOLS.PICKER) {
         this.setTool(this.lastBrush || TOOLS.BRUSH);
     }
   }
