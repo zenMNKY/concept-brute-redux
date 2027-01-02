@@ -6,8 +6,10 @@ import { normalizeHex, hexToRgb, rgbToHsv, clamp } from './colorUtils.js';
 import { getSliderDescriptors } from './paletteManager.js';
 
 export class BgSwatchesUi {
-  constructor(app) {
+  // ids lets another window (the gradient stop picker) run this same code.
+  constructor(app, ids = { panel: 'panel-bg-swatches', sliders: 'bg-hsv-sliders', groups: 'bg-swatches-groups', preview: 'bg-swatch-preview' }) {
     this.app = app;
+    this.ids = ids;
     this.hsv = { h: 0, s: 0, v: 100 };
     this._initialized = false;
     this._sliderRows = new Map(); // key -> {track, thumb, val, descKey}
@@ -35,7 +37,7 @@ export class BgSwatchesUi {
   }
 
   _setupSliders() {
-    const container = document.getElementById('bg-hsv-sliders');
+    const container = document.getElementById(this.ids.sliders);
     if (!container) return;
     container.innerHTML = '';
     this._sliderRows.clear();
@@ -126,7 +128,7 @@ export class BgSwatchesUi {
     this.hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
     this._updateBars(hex);
 
-    const preview = document.getElementById('bg-swatch-preview');
+    const preview = document.getElementById(this.ids.preview);
     if (preview) preview.style.backgroundColor = hex;
 
     // Keep the mirror in step if the Swatches panel changed underneath us.
@@ -138,7 +140,7 @@ export class BgSwatchesUi {
     this.app.engine.canvasBg = hex;
     this.app.engine.refreshGrid?.();
 
-    const preview = document.getElementById('bg-swatch-preview');
+    const preview = document.getElementById(this.ids.preview);
     if (preview) preview.style.backgroundColor = hex;
 
     // Keep the Settings colour input in sync and persist (debounced).
@@ -150,16 +152,16 @@ export class BgSwatchesUi {
   }
 
   _setupWindowEvents() {
-    const panel = document.getElementById('panel-bg-swatches');
+    const panel = document.getElementById(this.ids.panel);
     const closeBtn = panel.querySelector('.panel-close-btn');
     if (closeBtn) {
       closeBtn.onclick = () => panel.classList.add('hidden');
     }
-    this.app._makeDraggable?.(panel, document.getElementById('handle-bg-swatches'));
+    this.app._makeDraggable?.(panel, panel.querySelector('.panel-handle'));
   }
 
   render() {
-    const container = document.getElementById('bg-swatches-groups');
+    const container = document.getElementById(this.ids.groups);
     if (!container) return;
     container.innerHTML = '';
     const size = this.app?.swatches?.state?.swatchSize || 'm';

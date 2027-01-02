@@ -6,13 +6,14 @@ export const sorted = (l) => [...l].sort((a, b) => a.p - b.p);
 const mixValue = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t)));
 
 // Value at position x; each stop's m is where the half-way mix to the next one falls.
-export function sample(list, x) {
+export function sample(list, x, smooth = 0) {
   const l = sorted(list);
   if (x <= l[0].p) return l[0].v;
   for (let i = 0; i < l.length - 1; i++) {
     const a = l[i], b = l[i + 1];
     if (x > b.p) continue;
-    const t = (x - a.p) / Math.max(1e-6, b.p - a.p);
+    const raw = (x - a.p) / Math.max(1e-6, b.p - a.p);
+    const t = raw + smooth * (raw * raw * (3 - 2 * raw) - raw);
     const m = a.m ?? 0.5;
     return mixValue(a.v, b.v, t < m ? (0.5 * t) / m : 0.5 + (0.5 * (t - m)) / (1 - m));
   }
@@ -29,8 +30,10 @@ export function compile(g) {
       if (l[i + 1]) at.add(s.p + (l[i + 1].p - s.p) * (s.m ?? 0.5));
     });
   }
+  const smooth = (g.smooth ?? 100) / 100;
+  if (smooth) for (let i = 0; i <= 32; i++) at.add(i / 32);
   const stops = [...at].sort((a, b) => a - b);
-  const colors = stops.map((p) => `rgba(${rgb(sample(g.c, p)).join(',')},${sample(g.a, p).toFixed(3)})`);
+  const colors = stops.map((p) => `rgba(${rgb(sample(g.c, p, smooth)).join(',')},${sample(g.a, p, smooth).toFixed(3)})`);
   return { ...g, stops, colors };
 }
 
@@ -61,11 +64,12 @@ export function gradientLut(gradient) {
   let lut = cache.get(gradient);
   if (lut) return lut;
   const g = load(gradient);
+  const smooth = (g.smooth ?? 100) / 100;
   lut = new Float32Array(1024);
   for (let i = 0; i < 256; i++) {
-    const col = rgb(sample(g.c, i / 255));
+    const col = rgb(sample(g.c, i / 255, smooth));
     for (let k = 0; k < 3; k++) lut[i * 4 + k] = lin(col[k] / 255);
-    lut[i * 4 + 3] = sample(g.a, i / 255);
+    lut[i * 4 + 3] = sample(g.a, i / 255, smooth);
   }
   cache.set(gradient, lut);
   return lut;
