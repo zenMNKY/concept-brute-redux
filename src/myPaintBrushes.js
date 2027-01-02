@@ -1,3 +1,5 @@
+import { openKritaSettings } from './kritaSettings.js';
+import { tipPixels } from './kritaPaint.js';
 import { accent } from './accent.js';
 import { openGradientEditor } from './gradientEditor.js';
 import { load, compile, gradientOn, gradientAngle } from './gradientData.js';
@@ -288,6 +290,35 @@ export class MyPaintBrushStore {
   }
 }
 
+let stampVersion = 0;
+
+function kritaStamp(brush) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const tip = brush.krita.tip;
+  const px = tip && tipPixels(tip);
+  if (px) {
+    const img = new ImageData(tip.w, tip.h);
+    for (let i = 0; i < tip.w * tip.h; i++) {
+      const p = i * tip.n;
+      img.data.set(tip.n === 2 ? [px[p], px[p], px[p], px[p + 1]] : px.subarray(p, p + 4), i * 4);
+    }
+    const t = document.createElement('canvas');
+    t.width = tip.w;
+    t.height = tip.h;
+    t.getContext('2d').putImageData(img, 0, 0);
+    const s = 128 / Math.max(tip.w, tip.h);
+    ctx.drawImage(t, 64 - (tip.w * s) / 2, 64 - (tip.h * s) / 2, tip.w * s, tip.h * s);
+  } else {
+    ctx.beginPath();
+    ctx.arc(64, 64, 60, 0, 7);
+    ctx.fill();
+  }
+  c._tipVersion = ++stampVersion;
+  return c;
+}
+
 // ------------------------------------------------------------- stamp/params
 function getBrushGradient(brush) {
   if (brush && brush.gradient) {
@@ -322,6 +353,7 @@ function hexToCanvasColor(hex) {
 }
 
 export function buildMyPaintStamp(brush) {
+  if (brush?.krita) return kritaStamp(brush);
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
@@ -365,9 +397,9 @@ export function buildMyPaintStamp(brush) {
   ctx.arc(0, 0, 62, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  c._tipVersion = 1;
+  c._tipVersion = ++stampVersion; // new number, so previews redraw
   // A gradient stamp always keeps its own colours, greys included.
-  if (graded) c._colorCheck = { ver: 1, value: true };
+  if (graded) c._colorCheck = { ver: c._tipVersion, value: true };
   return c;
 }
 
@@ -600,7 +632,16 @@ export class MyPaintSettingsUi {
       flowRow.style.cssText = 'margin-bottom:6px;font-size:8px;font-weight:900';
       flowRow.innerHTML = '<div style="display:flex;justify-content:space-between"><span>FLOW</span><span></span></div><input type="range" class="brutal-range" min="0" max="100" step="1" style="width:100%" aria-label="Flow">';
       const flowText = flowRow.firstChild.lastChild, flow = flowRow.lastChild;
+      const flowCurveBtn = document.createElement('button');
+      flowCurveBtn.type = 'button';
+      flowCurveBtn.className = 'myb-curve-btn';
+      flowCurveBtn.title = 'Input curves for FLOW';
+      flowCurveBtn.textContent = '⌒';
+      flowCurveBtn.onclick = (e) => { e.stopPropagation(); this.openCurvePopup('flow'); };
+      flowRow.firstChild.firstChild.prepend(flowCurveBtn, ' ');
       const showFlow = () => {
+        const own = this._activeBrush()?.settings?.flow;
+        flowCurveBtn.classList.toggle('has-curve', !!(own?.nodes?.pressure || own?.curves?.pressure));
         flow.value = String(Math.round((this.app.engine?.brush?.flow ?? 0.8) * 100));
         flowText.textContent = `${flow.value}%`;
       };
@@ -1010,6 +1051,19 @@ export class MyPaintSettingsUi {
   }
 
   syncUI() {
+    const host = this._gradChk?.closest('.panel-content');
+    if (host && !this._kritaBtn) {
+      this._kritaBtn = document.createElement('button');
+      this._kritaBtn.type = 'button';
+      this._kritaBtn.className = 'brutal-btn full-width';
+      this._kritaBtn.textContent = 'KRITA SETTINGS';
+      this._kritaBtn.onclick = () => {
+        const brush = this._activeBrush();
+        if (brush?.krita) openKritaSettings(brush, () => { delete brush._stamp; this.app.tipManager?.myPaintStore?.save?.(); });
+      };
+      host.prepend(this._kritaBtn);
+    }
+    if (this._kritaBtn) this._kritaBtn.style.display = this._activeBrush()?.krita ? '' : 'none';
     this._showFlow?.();
     if (this._gradChk) this._gradChk.checked = gradientOn(this._activeBrush());
     const brush = this._activeBrush();

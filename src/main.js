@@ -2871,6 +2871,11 @@ class App {
     this.filters = installFilters(this);
     this.cropFrame = installCropFrame(this);
     installAccents(this);
+    // Krita tips load after start-up; redraw their previews then.
+    window.addEventListener('krita-images', () => {
+      this.tipManager?.myPaintStore?.brushes.forEach((b) => { if (b.krita) delete b._stamp; });
+      this.tipManager?._renderMyPaintPalette?.(true);
+    });
     installHistorySlider(this);
     const btnPlace = document.getElementById('btn-ref-place-image');
     const placeInput = document.getElementById('file-place-image');

@@ -1,3 +1,4 @@
+import { importKrita } from './kritaImport.js';
 import { isColorTip, cutBackground } from './colorTip.js';
 import { MyPaintBrushStore, buildMyPaintStamp, myPaintEngineParams, cloneMyPaintBrush, parseMyb, extractZipEntries, imageBytesToThumbDataURL } from './myPaintBrushes.js';
 const TIP_SETTING_KEYS = [
@@ -751,6 +752,7 @@ export class TipManager {
       const brush = this.getActiveMyPaintBrush();
       if (!brush) return;
       brush.saved = JSON.parse(JSON.stringify(brush.settings));
+      brush.savedKrita = brush.krita ? JSON.parse(JSON.stringify(brush.krita)) : null;
       brush.savedGradient = brush.gradient ? JSON.parse(JSON.stringify(brush.gradient)) : null;
       this.myPaintStore.save();
       this.onStatus?.(`SAVED: ${brush.name}`);
@@ -791,7 +793,9 @@ export class TipManager {
     const brush = this.getActiveMyPaintBrush();
     if (!brush) return;
     if (brush.saved) brush.settings = JSON.parse(JSON.stringify(brush.saved));
-    brush.gradient = brush.savedGradient ? JSON.parse(JSON.stringify(brush.savedGradient)) : undefined;
+    // Never saved: leave the gradient as it is rather than wiping it.
+    if (brush.savedGradient !== undefined) brush.gradient = brush.savedGradient ? JSON.parse(JSON.stringify(brush.savedGradient)) : undefined;
+    if (brush.savedKrita) brush.krita = JSON.parse(JSON.stringify(brush.savedKrita));
     delete brush._stamp;
     delete brush._live;
     this.selectMyPaintBrush(this.activeMyPaintIndex);
@@ -1605,6 +1609,17 @@ export class TipManager {
             if (url) brush.thumbnail = url;
             return brush;
           };
+          // Krita presets, bundles and tips.
+          const onlyTips = fileList.every((f) => /\.(png|gbr)$/i.test(f.name));
+          if (onlyTips || fileList.some((f) => /\.(kpp|bundle)$/i.test(f.name))) {
+            const res = await importKrita(fileList, extractZipEntries);
+            res.brushes.forEach((b) => this.appendMyPaintBrush(b));
+            let stored = true;
+            try { localStorage.setItem('brute_krita_probe', 'x'.repeat(200000)); localStorage.removeItem('brute_krita_probe'); } catch (_) { stored = false; }
+            window.alert(`${res.brushes.length} Krita brush(es) imported.\n${res.ignored} ignored (unsupported engine or unreadable).`
+              + (res.missing ? `\n${res.missing} use a round tip because their tip file was missing.` : '')
+              + (stored ? '' : '\nStorage is nearly full: these brushes may not be kept after closing.'));
+          }
           // Collect all imported brushes first
           const importedBrushes = [];
           for (const file of fileList) {

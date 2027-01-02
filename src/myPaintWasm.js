@@ -1,3 +1,4 @@
+import { paintKritaStroke } from './kritaPaint.js';
 import { gradientOn, gradientAngle, gradientLut } from './gradientData.js';
 import { mixTuned, tuneMix } from './mixTune.js';
 import { mirrorPoint } from './mirror.js';
@@ -439,6 +440,11 @@ function paintLocked(f, i, opa) {
   f[i] = mixed[0] * a; f[i + 1] = mixed[1] * a; f[i + 2] = mixed[2] * a;
 }
 
+// Per-stroke state for gradient brushes: the paint underneath and how close
+// any stamp centre has come to each pixel.
+const gradedTiles = new Map();
+let gradedBase = null;
+
 // Draw libmypaint dabs on the active layer. Dab layout (13 floats):
 // x,y,radius,opaque,hardness,r,g,b,angle,aspect,eraser_target_alpha,paint,flags
 export function drawMyPaintDabs(engine, dabs, opts = {}) {
@@ -467,7 +473,11 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     dabs = dabs.slice();
     for (let d = 0; d < dabs.length; d += DAB_FLOATS) { dabs[d + 2] *= taper; dabs[d + 4] *= Math.sqrt(taper); }
   }
-  const graded = !opts.erase && gradientOn(currentBrush) ? currentBrush.gradient : null;
+  // Read the brush being edited, not the copy handed to libmypaint earlier.
+  const live = engine.app?.tipManager?.getActiveMyPaintBrush?.() || currentBrush;
+  const graded = !opts.erase && gradientOn(live) ? live.gradient : null;
+  const jitter = graded && ['change_color_h', 'change_color_l', 'change_color_v', 'change_color_hsv_s', 'change_color_hsl_s']
+    .some((k) => live.settings?.[k]?.value || Object.keys(live.settings?.[k]?.curves || {}).length);
   const lut = graded && gradientLut(graded);
   for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];
@@ -476,12 +486,12 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     if (opaque <= 0.001 || !Number.isFinite(x + y + radius)) continue;
     const hardness = Math.max(0.0001, Math.min(1, dabs[d + 4]));
     let cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
-    const rad = ((graded ? gradientAngle(dabs[d + 8], currentBrush.tipFlip) : dabs[d + 8]) * Math.PI) / 180;
+    const rad = ((graded ? gradientAngle(dabs[d + 8], live.tipFlip) : dabs[d + 8]) * Math.PI) / 180;
     const aspect = Math.max(1, dabs[d + 9] || 1);
-    const eraser = opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));
+    const eraser = graded ? 1 : opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));
     const paint = graded ? 0 : Math.max(0, Math.min(1, dabs[d + 11] || 0));
     const flags = dabs[d + 12];
-    const colorize = opts.erase ? 0 : Math.floor(flags / 2) / 255;
+    const colorize = opts.erase || graded ? 0 : Math.floor(flags / 2) / 255;
     let lock = flags - 2 * Math.floor(flags / 2);
     if (opts.lockAlpha) lock = 1;
     if (opts.erase) lock = 0;
@@ -491,6 +501,9 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     const lockAdd = lock * opaque * (1 - paint);
     const lockPigment = lock * opaque * (1 - colorize) * paint;
     if (paint > 0) spectralSource(cr, cg, cb);
+    // Colour jitter shifts the gradient by how far this dab strayed from the first.
+    if (jitter) gradedBase ||= [cr, cg, cb];
+    const shiftR = jitter ? cr - gradedBase[0] : 0, shiftG = jitter ? cg - gradedBase[1] : 0, shiftB = jitter ? cb - gradedBase[2] : 0;
     const setLum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
 
     if (engine.chunks.size === 0 && typeof engine._getChunk !== 'function') return false;
@@ -522,6 +535,12 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
           const t = getTile(chunkId, chunk, layer, tx, ty);
           if (!t) continue;
           const f = t.f;
+          let under = null;
+          if (graded) {
+            const key = `${chunkId}:${tx}:${ty}`;
+            under = gradedTiles.get(key);
+            if (!under) gradedTiles.set(key, under = { base: f.slice(), near: new Float32Array(t.w * t.h).fill(2) });
+          }
           const ax = Math.max(0, x0 - t.x), bx = Math.min(t.w, x1 - t.x);
           const ay = Math.max(0, y0 - t.y), by = Math.min(t.h, y1 - t.y);
           if (bx <= ax || by <= ay) continue;
@@ -535,11 +554,22 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
               if (rr > 1) continue;
               let mask = hardness >= 1 ? 1 : rr <= hardness ? 1 + rr * s1 : o2 * (1 - rr);
               if (graded) {
-                // Linear runs along the dab angle, radial from the centre out.
+                // One coloured stamp dragged along: each pixel takes the stamp
+                // whose centre passed closest, so the gradient runs the whole stroke.
+                const p = i / 4;
+                if (rr >= under.near[p]) continue;
+                under.near[p] = rr;
                 const at = graded.type === 2 ? Math.sqrt(rr) : 0.5 + (0.5 * xxr) / rpx;
                 const k = 4 * Math.round(255 * Math.max(0, Math.min(1, at)));
-                cr = lut[k]; cg = lut[k + 1]; cb = lut[k + 2];
-                mask = lut[k + 3];
+                const edge = Math.min(1, (1 - Math.sqrt(rr)) * rpx);
+                const a = lut[k + 3] * opaque * edge;
+                const src = under.base;
+                const over = lock ? a * src[i + 3] : a;
+                f[i] = over * Math.max(0, Math.min(1, lut[k] + shiftR)) + (1 - a) * src[i];
+                f[i + 1] = over * Math.max(0, Math.min(1, lut[k + 1] + shiftG)) + (1 - a) * src[i + 1];
+                f[i + 2] = over * Math.max(0, Math.min(1, lut[k + 2] + shiftB)) + (1 - a) * src[i + 2];
+                f[i + 3] = lock ? src[i + 3] : a + (1 - a) * src[i + 3];
+                continue;
               }
               if (normal > 0) {
                 const opa = mask * normal;
@@ -633,11 +663,19 @@ export function sampleMyPaintColor(engine, x, y, radius) {
   return [Math.min(1, cr / ca), Math.min(1, cg / ca), Math.min(1, cb / ca), Math.min(1, ca)];
 }
 
+export const tileApi = { TILE, getTile, chunkOrigin, flushTiles, spectralSource, paintNormal };
+
 // Paint one input segment. The first sample of a stroke only moves the brush:
 // dtime above libmypaint's 5 s limit forces a reset at this position, so
 // neither the reset flag nor slow tracking can draw from the last stroke.
 // Smudging brushes are fed in short steps so pickup follows the paint.
 export function paintMyPaintStroke(engine, from, to, o) {
+  const live = engine.app?.tipManager?.getActiveMyPaintBrush?.();
+  if (live?.krita) {
+    if (o.start) resetMyPaintTiles();
+    paintKritaStroke(engine, live, from, to, o);
+    return;
+  }
   // Toolbar SIZE is a diameter; leave the brush's own radius when unchanged.
   let radiusLog = currentBrush?.settings?.radius_logarithmic?.value;
   if (!Number.isFinite(radiusLog)) radiusLog = 2;
@@ -646,6 +684,8 @@ export function paintMyPaintStroke(engine, from, to, o) {
   if (o.start && currentHandle) api.setBase(currentHandle, 'radius_logarithmic', radiusLog);
   if (o.start) {
     resetMyPaintTiles();
+    gradedTiles.clear();
+    gradedBase = null;
     strokeMyPaintDabs(from.x, from.y, 0, 10, o.zoom);
   }
   const s = currentBrush?.settings || {};
