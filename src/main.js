@@ -6148,7 +6148,8 @@ class App {
   }
 
   _mybValues(brush) {
-    return brush._live || brush.toolbar ||
+    // 2nd-toolbar values live only for the session (_live), never from storage.
+    return brush._live ||
       { size: Math.round(myPaintEngineParams(brush).size), opacity: 1, flow: 1 };
   }
 
@@ -6877,10 +6878,15 @@ class App {
     );
   }
 
+  // 2nd-toolbar values are per session: they are never written to storage
+  // with a tool's settings (brute or MyPaint).
   _serializeToolForStorage(s) {
     if (!s) return null;
     const stripTips = (obj) => {
       const c = { ...obj };
+      delete c.size;
+      delete c.opacity;
+      delete c.flow;
       if (c.tip instanceof HTMLCanvasElement) c.tip = null;
       if (obj.tips) {
         c.tips = {};
@@ -6888,6 +6894,9 @@ class App {
         for (let i = 0; i < tipKeys.length; i++) {
           const tk = tipKeys[i];
           const ts = { ...obj.tips[tk] };
+          delete ts.size;
+          delete ts.opacity;
+          delete ts.flow;
           if (ts.tip instanceof HTMLCanvasElement) ts.tip = null;
           c.tips[tk] = ts;
         }

@@ -8717,6 +8717,18 @@ select {
 .slider-label { cursor: default; }
 .slider-label.pen-on { color: #0071BD; }
 
+/* MyPaint settings: curve button left of each slider name */
+.myb-curve-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 14px; height: 14px; padding: 0;
+    font-size: 10px; line-height: 1;
+    background: transparent; color: var(--win-fg-dim, #a1a1aa);
+    border: 1px solid var(--win-border, #5a5a5a);
+    cursor: pointer; flex-shrink: 0;
+}
+.myb-curve-btn:hover { color: var(--win-fg, #e8e8e8); }
+.myb-curve-btn.has-curve { background: #0071BD; border-color: #0071BD; color: #ffffff; }
+
 /* Coloured stamps keep their colours in the dark themes */
 canvas.color-tip { filter: none !important; }
 

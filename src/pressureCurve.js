@@ -1,5 +1,5 @@
 // Global pen pressure curve: brute tools always, MyPaint only when switched on.
-import { createCurve, evalPoints } from './curveWidget.js';
+import { createCurve, bezEval, withAutoHandles } from './curveWidget.js';
 
 const KEY = 'brute_global_pressure_v1';
 const linear = () => [[0, 0], [1, 1]];
@@ -11,7 +11,7 @@ export function applyGlobalPressure(pressure, engine) {
   if (engine?.app?.tipManager?.activeBrushKind === 'mypaint' && !state.myb) return pressure;
   const p = state.points;
   if (p.length === 2 && p[0][0] === 0 && p[0][1] === 0 && p[1][0] === 1 && p[1][1] === 1) return pressure;
-  return Math.max(0.01, Math.min(1, evalPoints(p, pressure)));
+  return Math.max(0.01, Math.min(1, bezEval(withAutoHandles(p), pressure)));
 }
 
 export function installPressureSettings() {

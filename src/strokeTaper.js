@@ -1,12 +1,10 @@
 // Tail fade: thin out the beginning and the end of a stroke (no stabilizer needed).
 // The end is drawn on release, carrying on in the direction of the last movement.
+// Taper settings are per session: they are not saved with brushes or the app.
 import { TOOLS } from './constants.js';
 
-const KEY = 'brute_tail_fade_v1';
 const PX = 3; // screen pixels of taper per slider step
 let cfg = { start: 0, end: 0 };
-try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (_) {}
-
 const applies = (engine) => [TOOLS.BRUSH, TOOLS.ERASER, TOOLS.SMUDGE].includes(engine.brush.type);
 const curve = (x) => 0.04 + 0.96 * Math.pow(Math.min(1, Math.max(0, x)), 0.8);
 
@@ -71,7 +69,6 @@ export function installTailFade() {
     input.oninput = () => {
       cfg[key] = Number(input.value);
       if (val) val.textContent = `${cfg[key]}%`;
-      try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
     };
   });
 }

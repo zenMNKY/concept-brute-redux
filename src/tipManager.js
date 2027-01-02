@@ -744,13 +744,14 @@ export class TipManager {
   }
 
   // S button: remember the current settings as this brush's reset point.
+  // 2nd-toolbar values (size/opacity/flow) are session-only: they are
+  // deliberately NOT stored with the brush.
   saveActiveBrush() {
     if (this.activeBrushKind === 'mypaint') {
       const brush = this.getActiveMyPaintBrush();
       if (!brush) return;
       brush.saved = JSON.parse(JSON.stringify(brush.settings));
       brush.savedGradient = brush.gradient ? JSON.parse(JSON.stringify(brush.gradient)) : null;
-      if (brush._live) brush.toolbar = { ...brush._live };
       this.myPaintStore.save();
       this.onStatus?.(`SAVED: ${brush.name}`);
       return;
@@ -759,7 +760,7 @@ export class TipManager {
     if (!tip?.canvas) return;
     const settings = this._extractTipSettings(tip);
     delete settings._saved;
-    tip._saved = { png: tip.canvas.toDataURL('image/png'), settings, tool: this.getToolValues?.() || null };
+    tip._saved = { png: tip.canvas.toDataURL('image/png'), settings, tool: null };
     tip._settingsDirty = true;
     this._scheduleSaveToStorage();
     this.onStatus?.('BRUSH SAVED');

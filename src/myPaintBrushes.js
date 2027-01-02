@@ -1,4 +1,5 @@
 import { openGradientEditor } from './gradientEditor.js';
+import { bezEval } from './curveWidget.js';
 // MyPaint brush support (MyPaint 2.x / libmypaint .myb brush files).
 //
 // The native libmypaint engine is not compiled into this web app; instead
@@ -275,7 +276,8 @@ export class MyPaintBrushStore {
   save() {
     try {
       const brushes = this.brushes.map((b) => {
-        const { _stamp, _live, ...rest } = b;
+        // 2nd-toolbar values are session-only: never persisted with the brush.
+        const { _stamp, _live, toolbar, ...rest } = b;
         return rest;
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -554,7 +556,24 @@ export class MyPaintSettingsUi {
         const head = document.createElement('div');
         head.style.display = 'flex';
         head.style.justifyContent = 'space-between';
-        head.innerHTML = `<span style="font-size:8px;font-weight:900;">${field.label}</span>`;
+        // Curve button left of the slider name: opens this setting's
+        // input-curve popup window.
+        const curveBtn = document.createElement('button');
+        curveBtn.type = 'button';
+        curveBtn.className = 'myb-curve-btn';
+        curveBtn.title = `Input curves for ${field.label}`;
+        curveBtn.textContent = '⌒';
+        curveBtn.onclick = (e) => { e.stopPropagation(); this.openCurvePopup(field.key); };
+        const name = document.createElement('span');
+        name.style.fontSize = '8px';
+        name.style.fontWeight = '900';
+        name.textContent = field.label;
+        const nameWrap = document.createElement('span');
+        nameWrap.style.display = 'inline-flex';
+        nameWrap.style.alignItems = 'center';
+        nameWrap.style.gap = '3px';
+        nameWrap.append(curveBtn, name);
+        head.appendChild(nameWrap);
         const val = document.createElement('span');
         val.style.fontSize = '9px';
         val.style.fontWeight = '900';
@@ -570,7 +589,7 @@ export class MyPaintSettingsUi {
         row.append(head, slider);
         const [secTitle] = sectionOf(field.key);
         (sectionContent.get(secTitle) || rowsBox).appendChild(row);
-        this._rows.set(field.key, { slider, val, field });
+        this._rows.set(field.key, { slider, val, field, curveBtn });
       });
 
       // ---------------------------------------------------------- GRADIENT
@@ -591,23 +610,8 @@ export class MyPaintSettingsUi {
         });
       };
       gradContent.appendChild(gradBtn);
-
-      // Foldable behaviour for the static INPUT CURVES category too.
-      const curvesCat = document.getElementById('mypaint-cat-curves');
-      if (curvesCat) {
-        if (collapsedMap['mypaint-cat-curves']) curvesCat.classList.add('category-collapsed');
-        const curvesHead = curvesCat.querySelector('.category-header');
-        if (curvesHead) {
-          curvesHead.onclick = () => {
-            curvesCat.classList.toggle('category-collapsed');
-            collapsedMap['mypaint-cat-curves'] = curvesCat.classList.contains('category-collapsed');
-            saveCollapsed();
-          };
-        }
-      }
     }
 
-    try { this._initCurveEditor(); } catch (_) {}
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) {
       eraserChk.addEventListener('change', () => {
@@ -619,11 +623,9 @@ export class MyPaintSettingsUi {
     }
   }
 
-  _curveSettingField() {
-    const sel = document.getElementById('mypaint-curve-setting');
-    const key = sel ? sel.value : '';
+  _fieldByKey(key) {
     if (key === 'flow') return FLOW_CURVE;
-    return SETTING_FIELDS.find((f) => f.key === key) || SETTING_FIELDS[0] || null;
+    return SETTING_FIELDS.find((f) => f.key === key) || null;
   }
 
   _curveInputRange(inputName, pts) {
@@ -633,219 +635,313 @@ export class MyPaintSettingsUi {
     return [lo, hi];
   }
 
-  // Control points being edited. A curve from the .myb file is shown with its
-  // own straight segments until edited; with no curve, a flat neutral line.
-  _curveState() {
+  // Popup curve editor state for one setting + input.
+  // Points are CSP-style [x, y, hx, hy]: a position plus a control-hull
+  // handle offset. Handles persist under entry.handles; the plain [x, y]
+  // projection goes to entry.nodes and the sampled polyline to curves
+  // (what libmypaint consumes).
+  _popupCurveState(fieldKey, inputName) {
     const brush = this._activeBrush();
-    const field = this._curveSettingField();
-    const inputName = document.getElementById('mypaint-curve-input')?.value;
+    const field = this._fieldByKey(fieldKey);
     if (!brush || !field || !inputName) return null;
     const entry = brush.settings[field.key];
-    const own = entry?.curves?.[inputName];
+    const handles = entry?.handles?.[inputName];
     const edited = entry?.nodes?.[inputName];
-    const source = edited || own;
-    let nodes = source && source.length > 1 ? source.map((p) => [p[0], p[1]]) : null;
-    const [x0, x1] = this._curveInputRange(inputName, nodes);
-    const smooth = !!edited || !nodes;
-    if (!nodes) nodes = [[x0, 0], [x1, 0]];
+    const own = entry?.curves?.[inputName];
+    let points = null;
+    if (handles && handles.length > 1) points = handles.map((p) => [...p]);
+    else if (edited && edited.length > 1) points = edited.map((p) => [p[0], p[1], 0, 0]);
+    else if (own && own.length > 1) points = own.map((p) => [p[0], p[1], 0, 0]);
+    const [x0, x1] = this._curveInputRange(inputName, points);
+    if (!points) points = [[x0, 0, 0, 0], [x1, 0, 0, 0]];
     // Curve values are offsets added to the setting, so zero is mid-height.
     let span = field.max - field.min;
-    nodes.forEach((p) => { span = Math.max(span, Math.abs(p[1])); });
-    return { brush, field, inputName, nodes, smooth, x0, x1, span };
+    points.forEach((p) => { span = Math.max(span, Math.abs(p[1])); });
+    return { brush, field, inputName, points, x0, x1, span };
   }
 
   _storeCurve(st) {
-    const { brush, field, inputName, nodes } = st;
+    const { brush, field, inputName, points } = st;
     rememberSavedSettings(brush);
     if (!brush.settings[field.key]) brush.settings[field.key] = { value: field.def, curves: {} };
     const entry = brush.settings[field.key];
     entry.curves = entry.curves || {};
     entry.nodes = entry.nodes || {};
-    entry.nodes[inputName] = nodes.map((p) => [p[0], p[1]]);
-    entry.curves[inputName] = sampleAutoBezier(nodes);
+    entry.handles = entry.handles || {};
+    entry.handles[inputName] = points.map((p) => [p[0], p[1], p[2] || 0, p[3] || 0]);
+    entry.nodes[inputName] = points.map((p) => [p[0], p[1]]);
+    entry.curves[inputName] = sampleAutoBezier(points.map((p) => [p[0], p[1]]));
     delete brush._stamp;
     this._apply(brush);
+    this._syncCurveButtons();
   }
 
-  _initCurveEditor() {
-    const settingSel = document.getElementById('mypaint-curve-setting');
-    const inputSel = document.getElementById('mypaint-curve-input');
-    const canvas = document.getElementById('mypaint-curve-canvas');
-    if (!settingSel || !inputSel || !canvas) return;
-    if (!settingSel.options.length) {
-      [FLOW_CURVE, ...SETTING_FIELDS].forEach((f) => {
-        const opt = document.createElement('option');
-        opt.value = f.key;
-        opt.textContent = f.label;
-        settingSel.appendChild(opt);
+  // The input names offered for a setting.
+  _curveInputNames(fieldKey, brush) {
+    const field = this._fieldByKey(fieldKey);
+    const curves = (brush && field && brush.settings[field.key]?.curves) || {};
+    if (field?.key === 'flow') return ['pressure'];
+    const common = ['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction', 'tilt_declination', 'custom'];
+    return Array.from(new Set([...common, ...Object.keys(curves)]));
+  }
+
+  // Popup curve window for one setting: input select, CSP-style canvas with
+  // draggable control-hull handles, RESET. Replaces the old foldable
+  // INPUT CURVES section.
+  openCurvePopup(fieldKey) {
+    const brush = this._activeBrush();
+    const field = this._fieldByKey(fieldKey);
+    if (!brush || !field) return;
+    let popup = document.getElementById('mypaint-curve-popup');
+    if (popup) popup.remove();
+    popup = document.createElement('div');
+    popup.id = 'mypaint-curve-popup';
+    popup.className = 'ui-panel';
+    popup.style.cssText = 'width: 300px; max-width: 92vw; left: 50%; top: 50%; transform: translate(-50%, -50%);'
+      + ' z-index: 10010; box-shadow: 10px 10px 0 0 #000; overflow: hidden; display: flex; flex-direction: column;';
+    const handle = document.createElement('div');
+    handle.className = 'panel-handle';
+    const title = document.createElement('span');
+    title.className = 'panel-title';
+    title.textContent = `CURVE · ${field.label}`;
+    handle.appendChild(title);
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'mini-btn';
+    closeBtn.textContent = 'X';
+    closeBtn.onclick = () => popup.remove();
+    handle.appendChild(closeBtn);
+    const content = document.createElement('div');
+    content.className = 'panel-content';
+    content.style.cssText = 'padding: 8px; display: flex; flex-direction: column; gap: 4px;';
+    const inputSel = document.createElement('select');
+    inputSel.style.cssText = 'border: 2px solid #000; font-family: inherit; font-size: 10px; width: 100%;';
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    canvas.style.cssText = 'width: 100%; aspect-ratio: 1 / 1; touch-action: none; border: 2px solid #000;';
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display: flex; gap: 4px;';
+    const btnReset = document.createElement('button');
+    btnReset.type = 'button';
+    btnReset.className = 'mini-btn';
+    btnReset.style.cssText = 'flex: 1; font-size: 8px;';
+    btnReset.textContent = 'RESET';
+    btnRow.appendChild(btnReset);
+    content.append(inputSel, canvas, btnRow);
+    popup.append(handle, content);
+    document.body.appendChild(popup);
+    this.app._makeDraggable?.(popup, handle);
+
+    // Normalised (0..1 canvas) <-> curve-space mapping. y is flipped and
+    // curve values are offsets around mid-height (0 line = setting value).
+    const normPoints = (st) => st.points.map((p) => [
+      (p[0] - st.x0) / (st.x1 - st.x0),
+      0.5 - p[1] / (2 * st.span),
+      (p[2] || 0) / (st.x1 - st.x0),
+      -(p[3] || 0) / (2 * st.span)
+    ]);
+    const toPx = (st, p) => [
+      ((p[0] - st.x0) / (st.x1 - st.x0)) * 256,
+      (0.5 - p[1] / (2 * st.span)) * 256
+    ];
+
+    const draw = () => {
+      const st = this._popupCurveState(fieldKey, inputSel.value || 'pressure');
+      const ctx = canvas.getContext('2d');
+      const css = getComputedStyle(document.documentElement);
+      const themed = (n, f) => css.getPropertyValue(n).trim() || f;
+      const W = 256, H = 256;
+      ctx.fillStyle = themed('--win-bg', '#333333');
+      ctx.fillRect(0, 0, W, H);
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 8; i++) {
+        ctx.strokeStyle = i === 4 ? themed('--win-fg-dim', '#a1a1aa') : themed('--win-border', '#5a5a5a');
+        const x = Math.min(W - 0.5, Math.round((W / 8) * i) + 0.5);
+        const y = Math.min(H - 0.5, Math.round((H / 8) * i) + 0.5);
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+      if (!st) return;
+      // handles (control hull) under the curve
+      st.points.forEach((p) => {
+        const [px, py] = toPx(st, p);
+        const [hx, hy] = toPx(st, [p[0] + (p[2] || 0), p[1] + (p[3] || 0)]);
+        ctx.strokeStyle = 'rgba(241, 91, 133, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
       });
-    }
-    canvas.width = 256;
-    canvas.height = 256;
-    Object.assign(canvas.style, { width: '100%', height: 'auto', aspectRatio: '1 / 1', touchAction: 'none' });
-    // Repaint the graph when the theme changes.
-    new MutationObserver(() => this._drawCurveEditor())
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    settingSel.onchange = () => this._refreshCurveEditor();
-    inputSel.onchange = () => this._refreshCurveEditor();
-    ['mypaint-curve-add', 'mypaint-curve-del'].forEach((id) => {
-      const b = document.getElementById(id);
-      if (b) b.style.display = 'none';
-    });
-    const btnReset = document.getElementById('mypaint-curve-reset');
-    if (btnReset) btnReset.onclick = () => {
-      const st = this._curveState();
-      const entry = st && st.brush.settings[st.field.key];
+      // curve through the Bézier handles
+      const norm = normPoints(st);
+      ctx.strokeStyle = '#0071BD';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= 128; i++) {
+        const y01 = bezEval(norm, i / 128);
+        const px = (i / 128) * W;
+        const py = (1 - y01) * H;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+      // edit points
+      st.points.forEach((p) => {
+        const [px, py] = toPx(st, p);
+        ctx.fillStyle = '#F15B85';
+        ctx.strokeStyle = themed('--win-fg', '#e8e8e8');
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.rect(px - 6, py - 6, 12, 12);
+        ctx.fill(); ctx.stroke();
+      });
+    };
+
+    const refreshInputs = () => {
+      const b = this._activeBrush();
+      const names = this._curveInputNames(fieldKey, b);
+      const prev = inputSel.value;
+      const curves = (b && field && b.settings[field.key]?.curves) || {};
+      inputSel.innerHTML = '';
+      names.forEach((n) => {
+        const o = document.createElement('option');
+        o.value = n;
+        o.textContent = curves[n] ? `\u25cf ${n}` : n;
+        inputSel.appendChild(o);
+      });
+      inputSel.value = names.includes(prev) ? prev : 'pressure';
+      draw();
+    };
+
+    btnReset.onclick = () => {
+      const st = this._popupCurveState(fieldKey, inputSel.value);
+      if (!st) return;
+      const entry = st.brush.settings[st.field.key];
       if (!entry) return;
       rememberSavedSettings(st.brush);
       delete entry.curves?.[st.inputName];
       delete entry.nodes?.[st.inputName];
+      delete entry.handles?.[st.inputName];
       delete st.brush._stamp;
       this._apply(st.brush);
-      this._refreshCurveEditor();
+      refreshInputs();
     };
 
-    let drag = null; // { st, idx, start, outside, moved }
-    const pointer = (ev) => {
+    let drag = null; // { inputName, st, idx, handle, outside, moved }
+    const at = (ev) => {
       const r = canvas.getBoundingClientRect();
-      return { nx: (ev.clientX - r.left) / r.width, ny: (ev.clientY - r.top) / r.height, size: r.width, r };
+      return { nx: (ev.clientX - r.left) / r.width, ny: (ev.clientY - r.top) / r.height, r };
     };
-    const toNorm = (st, p) => [(p[0] - st.x0) / (st.x1 - st.x0), 0.5 - p[1] / (2 * st.span)];
-    const fromNorm = (st, nx, ny) => [st.x0 + nx * (st.x1 - st.x0), (0.5 - ny) * 2 * st.span];
-
     canvas.addEventListener('pointerdown', (e) => {
-      const st = this._curveState();
+      const inputName = inputSel.value || 'pressure';
+      const st = this._popupCurveState(fieldKey, inputName);
       if (!st) return;
       e.preventDefault();
-      const { nx, ny, size } = pointer(e);
-      let idx = -1, best = 20 / size;
-      st.nodes.forEach((p, i) => {
-        const [px, py] = toNorm(st, p);
-        const d = Math.hypot(px - nx, py - ny);
+      const { nx, ny } = at(e);
+      // handle hit first (smaller target)
+      let idx = -1, best = 0.07;
+      st.points.forEach((p, i) => {
+        const hx = (p[0] + (p[2] || 0) - st.x0) / (st.x1 - st.x0);
+        const hy = 0.5 - (p[1] + (p[3] || 0)) / (2 * st.span);
+        const d = Math.hypot(hx - nx, hy - ny);
         if (d < best) { best = d; idx = i; }
       });
-      let added = false;
-      if (idx < 0 && st.nodes.length < 32) {
-        // Tapping the line itself adds a point there.
-        const x = st.x0 + nx * (st.x1 - st.x0);
-        const y = evalCurve(st.nodes, x, st.smooth);
-        const [, py] = toNorm(st, [x, y]);
-        if (Math.abs(py - ny) * size > 22 || x <= st.nodes[0][0] || x >= st.nodes[st.nodes.length - 1][0]) return;
-        idx = st.nodes.findIndex((p) => p[0] > x);
-        st.nodes.splice(idx, 0, [x, y]);
-        st.smooth = true;
-        added = true;
+      if (idx >= 0) {
+        drag = { inputName, st, idx, handle: true };
+      } else {
+        idx = -1; best = 0.09;
+        st.points.forEach((p, i) => {
+          const px = (p[0] - st.x0) / (st.x1 - st.x0);
+          const py = 0.5 - p[1] / (2 * st.span);
+          const d = Math.hypot(px - nx, py - ny);
+          if (d < best) { best = d; idx = i; }
+        });
+        if (idx < 0 && st.points.length < 32) {
+          // tap the curve line to add a point there
+          const y01 = bezEval(normPoints(st), Math.max(0, Math.min(1, nx)));
+          const py = 1 - y01;
+          if (Math.abs(py - ny) > 0.06 || nx <= 0 || nx >= 1) return;
+          const addX = st.x0 + nx * (st.x1 - st.x0);
+          const addY = (0.5 - y01) * 2 * st.span;
+          const at_ = st.points.findIndex((p) => p[0] > addX);
+          if (at_ < 1) return;
+          const prev = st.points[at_ - 1], next = st.points[at_];
+          st.points.splice(at_, 0, [addX, addY, (next[0] - prev[0]) / 6, (next[1] - prev[1]) / 6]);
+          drag = { inputName, st, idx: at_, handle: false, moved: true };
+        } else if (idx >= 0) {
+          drag = { inputName, st, idx, handle: false };
+        }
       }
-      if (idx < 0) return;
-      drag = { st, idx, id: e.pointerId, outside: false, moved: added };
-      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-      this._drawCurveEditor(st, -1);
+      if (drag) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        draw();
+      }
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag) return;
       e.preventDefault();
-      const { st, idx } = drag;
-      const { nx, ny, r } = pointer(e);
+      const { st, idx, handle } = drag;
+      const { nx, ny, r } = at(e);
+      const last = st.points.length - 1;
       const margin = 24;
-      const last = st.nodes.length - 1;
-      drag.outside = idx > 0 && idx < last &&
-        (e.clientX < r.left - margin || e.clientX > r.right + margin ||
-         e.clientY < r.top - margin || e.clientY > r.bottom + margin);
-      const p = fromNorm(st, Math.max(0, Math.min(1, nx)), Math.max(0, Math.min(1, ny)));
-      const gap = (st.x1 - st.x0) * 0.005;
-      // End points move up and down only, as in Clip Studio Paint.
-      const x = idx === 0 || idx === last ? st.nodes[idx][0]
-        : Math.max(st.nodes[idx - 1][0] + gap, Math.min(st.nodes[idx + 1][0] - gap, p[0]));
-      st.nodes[idx] = [x, p[1]];
-      st.smooth = true;
+      if (handle) {
+        // hull point drag: arm offset from the edit point
+        const p = st.points[idx];
+        const px = (p[0] - st.x0) / (st.x1 - st.x0);
+        const py = 0.5 - p[1] / (2 * st.span);
+        const dx = (nx - px) * (st.x1 - st.x0);
+        const dy = (py - ny) * 2 * st.span;
+        st.points[idx] = [p[0], p[1], dx, dy];
+      } else {
+        drag.outside = idx > 0 && idx < last &&
+          (e.clientX < r.left - margin || e.clientX > r.right + margin ||
+            e.clientY < r.top - margin || e.clientY > r.bottom + margin);
+        const sx = st.x1 - st.x0;
+        const mx = st.x0 + Math.max(0, Math.min(1, nx)) * sx;
+        const my = (0.5 - Math.max(0, Math.min(1, ny))) * 2 * st.span;
+        const gap = sx * 0.005;
+        // End points move up and down only, as in Clip Studio Paint.
+        const x = idx === 0 || idx === last ? st.points[idx][0]
+          : Math.max(st.points[idx - 1][0] + gap, Math.min(st.points[idx + 1][0] - gap, mx));
+        const p = st.points[idx];
+        st.points[idx] = [x, my, p[2] || 0, p[3] || 0];
+      }
       drag.moved = true;
-      this._drawCurveEditor(st, drag.outside ? idx : -1);
+      draw();
     });
 
     const end = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag) return;
       const { st, idx, outside, moved } = drag;
       drag = null;
-      if (outside && e.type === 'pointerup') st.nodes.splice(idx, 1);
-      if (moved) this._storeCurve(st);
-      this._refreshCurveEditor();
+      if (outside && e.type === 'pointerup') st.points.splice(idx, 1);
+      if (moved || outside) this._storeCurve(st);
+      refreshInputs();
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
-  }
 
-  _refreshCurveEditor() {
-    const inputSel = document.getElementById('mypaint-curve-input');
-    if (!inputSel) return;
-    const brush = this._activeBrush();
-    const field = this._curveSettingField();
-    const prev = inputSel.value;
-    const curves = (brush && field && brush.settings[field.key]?.curves) || {};
-    const common = ['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction', 'tilt_declination', 'custom'];
-    const names = field?.key === 'flow' ? ['pressure'] : Array.from(new Set([...common, ...Object.keys(curves)]));
-    inputSel.innerHTML = '';
-    names.forEach((n) => {
-      const o = document.createElement('option');
-      o.value = n;
-      o.textContent = curves[n] ? `● ${n}` : n;
-      inputSel.appendChild(o);
-    });
-    inputSel.value = names.includes(prev) ? prev : (Object.keys(curves)[0] || 'pressure');
-    this._drawCurveEditor();
-  }
-
-  _drawCurveEditor(state = null, removing = -1) {
-    const canvas = document.getElementById('mypaint-curve-canvas');
-    const ctx = canvas?.getContext('2d');
-    if (!ctx) return;
-    const W = canvas.width, H = canvas.height;
-    const css = getComputedStyle(document.documentElement);
-    const themed = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    const bg = themed('--win-bg', '#333333');
-    const grid = themed('--win-border', '#5a5a5a');
-    const axis = themed('--win-fg-dim', '#a1a1aa');
-    const edge = themed('--win-fg', '#e8e8e8');
-    canvas.style.background = bg;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 8; i++) {
-      ctx.strokeStyle = i === 4 ? axis : grid;
-      const x = Math.min(W - 0.5, Math.round((W / 8) * i) + 0.5);
-      const y = Math.min(H - 0.5, Math.round((H / 8) * i) + 0.5);
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-    const st = state || this._curveState();
-    if (!st) return;
-    const nodes = st.nodes.filter((_, i) => i !== removing);
-    const X = (x) => ((x - st.x0) / (st.x1 - st.x0)) * W;
-    const Y = (y) => (0.5 - y / (2 * st.span)) * H;
-    ctx.strokeStyle = '#0071BD';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    const first = nodes[0][0], lastX = nodes[nodes.length - 1][0];
-    for (let i = 0; i <= 128; i++) {
-      const x = first + ((lastX - first) * i) / 128;
-      const y = evalCurve(nodes, x, st.smooth);
-      if (i) ctx.lineTo(X(x), Y(y)); else ctx.moveTo(X(x), Y(y));
-    }
-    ctx.stroke();
-    nodes.forEach((p) => {
-      ctx.fillStyle = '#F15B85';
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.rect(X(p[0]) - 6, Y(p[1]) - 6, 12, 12);
-      ctx.fill(); ctx.stroke();
-    });
+    inputSel.onchange = () => draw();
+    refreshInputs();
+    new MutationObserver(() => { if (document.body.contains(popup)) draw(); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
   _activeBrush() {
     const tm = this.app.tipManager;
     if (!tm || tm.activeBrushKind !== 'mypaint') return null;
     return tm.getActiveMyPaintBrush?.() || null;
+  }
+
+  // Highlight the ⌒ buttons of settings that carry input curves.
+  _syncCurveButtons() {
+    const brush = this._activeBrush();
+    this._rows.forEach(({ curveBtn, field }) => {
+      if (!curveBtn) return;
+      const curves = brush?.settings?.[field.key]?.curves;
+      const has = curves && Object.keys(curves).length > 0;
+      curveBtn.classList.toggle('has-curve', !!has);
+    });
   }
 
   _setSetting(brush, key, value) {
@@ -914,7 +1010,7 @@ export class MyPaintSettingsUi {
     });
     const eraserChk = document.getElementById('mypaint-eraser-chk');
     if (eraserChk) eraserChk.checked = getMyPaintSetting(brush, 'eraser', 0) > 0.5;
-    try { this._refreshCurveEditor(); } catch (_) {}
+    try { this._syncCurveButtons?.(); } catch (_) {}
   }
 }
 
