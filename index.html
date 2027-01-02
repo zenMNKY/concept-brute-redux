@@ -242,7 +242,7 @@
             </div>
         </div>
         <div class="toolbar-divider"></div>
-        <button id="btn-ref-delete" class="brutal-btn" style="background: #F15B85; color: white;">DELETE</button>
+        <button id="btn-ref-delete" class="brutal-btn" style="background: var(--accent-red, #F15B85); color: white;">DELETE</button>
       </div>
         <div class="topbar-scroll-track" id="topbar-ref-scroll-track" title="Drag to scroll toolbar"><div class="topbar-scroll-thumb" id="topbar-ref-scroll-thumb"></div></div>
       </div>
@@ -375,7 +375,7 @@
             <button id="btn-swatches-import-aco" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">IMPORT .ACO</button>
             <button id="btn-swatches-import-ase" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">IMPORT .ASE</button>
             <button id="btn-swatches-new-group" type="button" class="brutal-btn" style="flex: 1; font-size: 8px;">NEW GROUP</button>
-            <button id="btn-swatches-clear" type="button" class="brutal-btn" style="flex: 1; font-size: 8px; background: #F15B85; color: #ffffff;">CLEAR ALL</button>
+            <button id="btn-swatches-clear" type="button" class="brutal-btn" style="flex: 1; font-size: 8px; background: var(--accent-red, #F15B85); color: #ffffff;">CLEAR ALL</button>
             <div id="swatches-size-row" style="display: flex; align-items: center; gap: 4px; width: 100%;">
               <span style="font-size: 8px; font-weight: 900; opacity: 0.8;">SIZE</span>
               <button type="button" data-swatch-size="s" class="brutal-btn" style="flex: 1; font-size: 8px;">1X</button>
@@ -628,8 +628,10 @@
             
             <span class="panel-title">REFERENCE</span>
             <div class="ref-header-actions">
+              <button id="btn-ref-place-image" type="button" class="mini-btn" title="Import an image onto the current layer">Import</button>
+              <input type="file" id="file-place-image" class="hidden" accept="image/*">
 
-              <button id="btn-open-recording" class="panel-toggle" title="Timelapse Recording" style="color: #F15B85; font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; background: transparent; border: none; cursor: pointer;">●</button>
+              <button id="btn-open-recording" class="panel-toggle" title="Timelapse Recording" style="color: var(--accent-red, #F15B85); font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; background: transparent; border: none; cursor: pointer;">●</button>
             </div>
           </div>
           <div class="panel-content ref-panel-content">
@@ -695,9 +697,8 @@
                 <button id="btn-tip-capture" class="mini-btn" title="Drag Marquee to Snap Brush Tip (Hold Shift: Non-Uniform)">SNAP</button>
                 <div id="tip-editor-controls">
                    <button id="btn-tip-eraser" class="mini-btn" title="Tip Eraser">E</button>
-                   <button id="btn-tip-save" class="mini-btn" title="Save brush settings">S</button>
                    <button id="btn-tip-reset" class="mini-btn" title="Reset brush">R</button>
-                   <button id="btn-tip-import" class="mini-btn" title="Import Image as Brush Tip">I</button>
+                   <button id="btn-tip-save" class="mini-btn" title="Save brush settings">SAVE</button>
                 </div>
                 <input type="file" id="tip-file-import" class="hidden" accept="image/*">
              </div>
@@ -974,7 +975,7 @@
           </div>
           <div class="panel-content" style="padding: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 900; background: #e0e0e0; padding: 4px; border: 2px solid #000;">
-              <span>SESSION ID: <strong id="rec-session-id" style="color: #0071BD;">NONE</strong></span>
+              <span>SESSION ID: <strong id="rec-session-id" style="color: var(--accent-blue, #0071BD);">NONE</strong></span>
               <span>FRAMES: <strong id="rec-frame-count">0</strong></span>
             </div>
             
@@ -1018,7 +1019,7 @@
                 <!-- Quality slider / setting -->
                 <div style="display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; align-items: center;">
                   <span>RESOLUTION</span>
-                  <span id="rec-quality-val" style="color: #0071BD;">1/4 SIZE</span>
+                  <span id="rec-quality-val" style="color: var(--accent-blue, #0071BD);">1/4 SIZE</span>
                 </div>
                 <div style="display: flex; gap: 3px;">
                   <button id="btn-rec-res-14" class="mini-btn active-btn" style="flex: 1; font-size: 8px; padding: 2px 0;">1/4 (FAST)</button>
@@ -1092,7 +1093,7 @@
                   <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 4px; border-top: 1px dashed #999;">
                     <div style="display: flex; justify-content: space-between; font-size: 8px; font-weight: 900; color: #000;">
                       <span>GIF QUALITY</span>
-                      <span id="rec-gif-quality-val" style="color: #0071BD;">50% (MID)</span>
+                      <span id="rec-gif-quality-val" style="color: var(--accent-blue, #0071BD);">50% (MID)</span>
                     </div>
                     <input type="range" id="rec-gif-quality-slider" min="0" max="100" step="5" value="50" class="brutal-range" style="width: 100%; height: 12px; cursor: pointer;" title="Adjust showcase GIF quality vs file weight (0% lowest, 50% ~2x mid, 100% ~4x high)">
                   </div>
@@ -1301,7 +1302,7 @@
                      </div>
 
                      <button id="btn-apply-static-settings" class="brutal-btn full-width" style="font-size: 10px; padding: 6px; font-weight: 900; background: #000; color: #fff; cursor: pointer;">APPLY CANVAS SETTINGS</button>
-                     <p style="font-size: 8px; color: #F15B85; margin-top: 6px; font-weight: bold; line-height: 1.2; text-transform: uppercase;">Note: Changing canvas dimensions clears undo/redo history.</p>
+                     <p style="font-size: 8px; color: var(--accent-red, #F15B85); margin-top: 6px; font-weight: bold; line-height: 1.2; text-transform: uppercase;">Note: Changing canvas dimensions clears undo/redo history.</p>
                   </div>
               </div>
 
@@ -1384,7 +1385,7 @@
                  </div>
 
                  <div class="settings-divider"></div>
-                 <button id="btn-clear-storage" class="brutal-btn full-width" style="background: #F15B85; color: white;">RESET SYSTEM</button>
+                 <button id="btn-clear-storage" class="brutal-btn full-width" style="background: var(--accent-red, #F15B85); color: white;">RESET SYSTEM</button>
                  <p style="font-size: 8px; margin-top: 8px; opacity: 0.6; line-height: 1.2;">WARNING: Reset deletes all projects and data forever.</p>
              </div>
 
@@ -1531,7 +1532,7 @@
                  <label class="settings-label">BRUSH TEXTURES &amp; PROCEDURAL TIPS</label>
                  <div class="info-guide-card">
                     <div class="info-guide-title">TIP EDITOR BUTTONS (SNAP / E / R / I)</div>
-                    <div class="info-guide-text"><b>SNAP</b>: Arms canvas capture — click anywhere on your painting to snap that area into the active brush tip.<br><b>E</b>: Toggles Eraser mode inside the 128×128 tip pad.<br><b>R</b>: Resets the selected main tip slot back to default.<br><b>I</b>: Imports an image as the brush tip.</div>
+                    <div class="info-guide-text"><b>SNAP</b>: Arms canvas capture — click anywhere on your painting to snap that area into the active brush tip.<br><b>E</b>: Toggles Eraser mode inside the 128×128 tip pad.<br><b>R</b>: Resets the selected main tip slot back to default.</div>
                     <div class="info-guide-title">BRUSH TEXTURE CELLS &amp; DUPLICATE BRUSH</div>
                     <div class="info-guide-text">Below the editor, the grid holds regular brush texture cells (15 built-in slots); tap any cell to make it the active tip. Press <b>DUPLICATE BRUSH</b> at the bottom of the window to copy the active tip texture and its settings into a new cell appended to the grid. The window scrolls vertically as you add more brushes.</div>
                  </div>
@@ -2810,7 +2811,7 @@
                         </div>
                     </div>
 
-                    <button id="btn-cs-reset-defaults" class="brutal-btn full-width" style="background: #F15B85; color: #ffffff; padding: 8px;">RESET COLOR STUDIO TO DEFAULTS</button>
+                    <button id="btn-cs-reset-defaults" class="brutal-btn full-width" style="background: var(--accent-red, #F15B85); color: #ffffff; padding: 8px;">RESET COLOR STUDIO TO DEFAULTS</button>
                 </div>
             </div>
         </div>

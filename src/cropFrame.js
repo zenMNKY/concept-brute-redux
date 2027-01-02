@@ -6,6 +6,8 @@ const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-
 const NS = 'http://www.w3.org/2000/svg';
 const MIN = 16;
 
+const token = (c) => `var(--accent-${c === '#F15B85' ? 'red' : 'blue'}, ${c})`;
+
 export function installCropFrame(app) {
   const row = document.querySelector('#panel-images .ref-bw-row');
   if (!row) return { bounds: () => null };
@@ -37,13 +39,11 @@ export function installCropFrame(app) {
     b.onclick = (e) => { e.stopPropagation(); onclick(); };
     return b;
   };
-  const openBtn = button('CROP FRAME', () => { load(); if (editing) done(); else edit(); }, 'layer-drawer-toggle-btn ref-bw-btn');
-  openBtn.title = 'Choose the region Quick Export saves';
-  row.append(openBtn);
   // ON/OFF row like the camera one, then the frame colour.
   const switchRow = document.createElement('div');
   switchRow.className = 'ref-camera-slot crop-slot';
-  switchRow.title = 'Show the crop frame (Shift+F)';
+  switchRow.title = 'Click row to open crop frame options. ON/OFF shows the frame (Shift+F)';
+  switchRow.onclick = () => { load(); if (editing) done(); else edit(); };
   switchRow.innerHTML = '<span class="ref-camera-label"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2v16h16M2 6h16v16"/></svg><span>FRAME</span></span>';
   const eyeBtn = button('OFF', () => toggle(), 'gi-toggle-btn ref-camera-toggle-btn');
   switchRow.appendChild(eyeBtn);
@@ -51,17 +51,19 @@ export function installCropFrame(app) {
   colours.className = 'crop-colours';
   const swatches = ['#F15B85', '#0071BD'].map((c) => {
     const b = button('', () => { colour = c; try { localStorage.setItem('brute_crop_colour', c); } catch (_) {} paint(); }, 'crop-colour');
-    b.style.background = c;
+    b.style.background = token(c);
     b.title = c === '#F15B85' ? 'Red frame' : 'Blue frame';
     b.setAttribute('aria-label', b.title);
     colours.appendChild(b);
     return b;
   });
-  row.after(switchRow, colours);
+  const separator = document.createElement('hr');
+  separator.style.cssText = 'border:0;border-top:2px solid var(--win-border,#5a5a5a);margin:5px 2px;';
+  row.after(switchRow, separator);
   let colour = '#0071BD';
   try { colour = localStorage.getItem('brute_crop_colour') || colour; } catch (_) {}
   function paint() {
-    document.documentElement.style.setProperty('--crop-colour', colour);
+    document.documentElement.style.setProperty('--crop-colour', token(colour));
     swatches.forEach((b, i) => b.classList.toggle('picked', ['#F15B85', '#0071BD'][i] === colour));
   }
   function toggle() {
@@ -208,7 +210,7 @@ export function installCropFrame(app) {
 
   function update() {
     const visible = !!state && (editing || state.show);
-    openBtn.classList.toggle('active-btn', editing);
+    switchRow.classList.toggle('is-on', editing);
     const on = !!state?.show;
     eyeBtn.textContent = on ? 'ON' : 'OFF';
     eyeBtn.classList.toggle('active', on);
@@ -218,6 +220,7 @@ export function installCropFrame(app) {
     if (!visible) { if (svg) svg.style.display = 'none'; return; }
     build();
     buildBar();
+    if (colours.parentNode !== bar) bar.appendChild(colours);
     bar.style.display = editing ? 'flex' : 'none';
     svg.style.display = '';
     svg.classList.toggle('editing', editing);
@@ -232,10 +235,15 @@ export function installCropFrame(app) {
 
   // The project id is known only after start-up.
   setTimeout(load, 1500);
-  row.addEventListener('pointerenter', load);
+  switchRow.addEventListener('pointerenter', load);
 
   return {
     toggle,
+    // The frame while it is on screen, else null.
+    shown() {
+      load();
+      return state && (state.show || editing) ? { x: state.x, y: state.y, w: state.w, h: state.h } : null;
+    },
     // Region for Quick Export, or null for the whole document.
     bounds() {
       load();

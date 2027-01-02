@@ -353,7 +353,7 @@ export function setupUI(app) {
             if (resetClicks < 3) {
                 resetClicks = 0;
                 e.target.innerText = 'RESET SYSTEM';
-                e.target.style.background = '#F15B85';
+                e.target.style.background = 'var(--accent-red, #F15B85)';
             }
         }, 3000);
     };
@@ -1525,7 +1525,23 @@ export function setupUI(app) {
     };
     const doFitView = () => {
         if (!app.engine) return;
-        app.engine.fitZoom();
+        const engine = app.engine;
+        const frame = app.cropFrame?.shown?.();
+        if (!frame) {
+            engine.fitZoom();
+        } else {
+            // Fit the crop frame, allowing for canvas rotation and mirroring.
+            const view = engine.getContainerRect();
+            const cos = Math.cos(engine.rotation), sin = Math.sin(engine.rotation);
+            const w = Math.abs(frame.w * cos) + Math.abs(frame.h * sin);
+            const h = Math.abs(frame.w * sin) + Math.abs(frame.h * cos);
+            engine.setZoom(0.95 * Math.min(view.width / w, view.height / h), null, null, true);
+            const x = (frame.x + frame.w / 2) * (engine.isMirrored ? -1 : 1), y = frame.y + frame.h / 2;
+            engine.pan.x = -(x * cos - y * sin) * engine.zoom;
+            engine.pan.y = -(x * sin + y * cos) * engine.zoom;
+            engine.refresh();
+            engine.saveViewport();
+        }
         app._updateZoomUI?.();
     };
 

@@ -2,6 +2,7 @@
 // Red dot rotates; either blue dot squeezes. Works for both brush kinds.
 import { setTipShape, shapedTip } from './tipShape.js';
 import { getMyPaintSetting } from './myPaintBrushes.js';
+import { gradientOn } from './gradientData.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -29,8 +30,8 @@ export function installTipWidget(app) {
   make('line', { x1: 50, y1: 0, x2: 50, y2: 100, ...line });
   const ring = make('ellipse', { cx: 50, cy: 50, rx: 42, ry: 42, ...line, 'stroke-width': 0.9 });
   const label = make('text', { x: 97, y: 9, 'text-anchor': 'end', 'font-size': 7, 'font-weight': 700, fill: '#8a8a8a' });
-  const dot = (fill) => make('circle', { r: 4, fill, stroke: '#fff', 'stroke-width': 1.4, style: 'pointer-events:all;cursor:grab;touch-action:none' });
-  const rotator = dot('#F15B85'), blueA = dot('#0071BD'), blueB = dot('#0071BD');
+  const dot = (fill) => make('circle', { r: 4, stroke: '#fff', 'stroke-width': 1.4, style: `fill:${fill};pointer-events:all;cursor:grab;touch-action:none` });
+  const rotator = dot('var(--accent-red, #F15B85)'), blueA = dot('var(--accent-blue, #0071BD)'), blueB = dot('var(--accent-blue, #0071BD)');
   box.append(preview, svg);
 
   const activeMyb = () => {
@@ -41,13 +42,14 @@ export function installTipWidget(app) {
     const myb = activeMyb();
     if (myb) {
       const a = getMyPaintSetting(myb, 'elliptical_dab_angle', 90);
-      return { angle: (180 - (a % 180)) % 180, round: 1 / Math.max(1, getMyPaintSetting(myb, 'elliptical_dab_ratio', 1)) };
+      return { angle: ((180 - (a % 180)) % 180) + (myb.tipFlip ? 180 : 0), round: 1 / Math.max(1, getMyPaintSetting(myb, 'elliptical_dab_ratio', 1)) };
     }
     const t = app.tipManager?.getActiveTip?.();
     return { angle: t?.tipAngle || 0, round: t?.tipRound ?? 1 };
   };
 
   let drag = null;
+  let frame = 0;
   const draw = (v) => {
     if (app.tipManager?.isEraser) { // erasing works on the plain tip
       svg.style.display = preview.style.display = 'none';
@@ -55,6 +57,8 @@ export function installTipWidget(app) {
       return;
     }
     svg.style.display = '';
+    const m = activeMyb();
+    if (m) editor.classList.toggle('color-tip', gradientOn(m));
     const rad = (v.angle * Math.PI) / 180, R = 42;
     const ax = Math.cos(rad), ay = -Math.sin(rad);
     ring.setAttribute('ry', String(R * v.round));
@@ -80,12 +84,17 @@ export function installTipWidget(app) {
   const apply = (v, done) => {
     const myb = activeMyb();
     if (myb) {
-      if (done) {
+      // Live, at most once per frame, so the gradient turns with the widget.
+      cancelAnimationFrame(frame);
+      const commit = () => {
         const s = app.myPaintSettings;
-        s._setSetting(myb, 'elliptical_dab_angle', (180 - v.angle % 180) % 180);
+        myb.tipFlip = v.angle >= 180;
+        s._setSetting(myb, 'elliptical_dab_angle', (180 - (v.angle % 180)) % 180);
         s._setSetting(myb, 'elliptical_dab_ratio', Math.min(10, 1 / v.round));
+        delete myb._stamp;
         s._apply(myb);
-      }
+      };
+      if (done) commit(); else frame = requestAnimationFrame(commit);
       return;
     }
     const t = app.tipManager?.getActiveTip?.();
@@ -105,7 +114,8 @@ export function installTipWidget(app) {
     const v = drag.value;
     if (drag.rotate) {
       v.angle = Math.round((Math.atan2(-y, x) * 180 / Math.PI + 360) % 360);
-      if (v.angle <= 10 || v.angle >= 350) v.angle = 0; // snap
+      const quarter = Math.round(v.angle / 90) * 90;
+      if (Math.abs(v.angle - quarter) <= 10) v.angle = quarter % 360; // snap
     } else {
       const rad = (v.angle * Math.PI) / 180;
       v.round = Math.max(0.1, Math.min(1, Math.abs(x * Math.sin(rad) + y * Math.cos(rad)) / 42));

@@ -170,8 +170,20 @@ export function installMixPresets(app) {
     return { key, row, buttons };
   });
   anchor.after(...rows.map((r) => r.row));
+  // Only tools that blend paint through the physical mixing can use the presets.
+  const mixes = () => {
+    if (digital()) return false;
+    const type = app.engine?.brush?.type;
+    if (['smudge', 'fluid', 'air_paint', 'sumi', 'dry'].includes(type)) return true;
+    const tips = app.tipManager;
+    if (type !== 'brush' || tips?.isEraser || tips?.activeBrushKind !== 'mypaint') return false;
+    const brush = tips.getActiveMyPaintBrush?.();
+    // MyPaint mixes pigment only with paint_mode above 0, and not with a gradient.
+    const gradient = brush?.gradient && (brush.gradient.on ?? brush.gradient.type > 0);
+    return !!brush && !gradient && (brush.settings?.paint_mode?.value ?? 1) > 0;
+  };
   function paint() {
-    const off = digital();
+    const off = !mixes();
     rows.forEach(({ key, row, buttons }) => {
       row.classList.toggle('mix-off', off);
       buttons.forEach((b, i) => {
@@ -181,5 +193,6 @@ export function installMixPresets(app) {
     });
   }
   document.addEventListener('click', () => setTimeout(paint, 60), true);
+  setInterval(paint, 300); // tools also change by shortcut and pen button
   paint();
 }

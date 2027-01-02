@@ -4,6 +4,8 @@ import { installPressureSettings } from './pressureCurve.js';
 import { installPenButtonSettings } from './penButtons.js';
 import { installFilters } from './filters.js';
 import { installCropFrame } from './cropFrame.js';
+import { installAccents } from './accent.js';
+import { installHistorySlider } from './historySlider.js';
 import { installPenToggles, mybFlowCurve } from './penToggles.js';
 import { installWindowIcons } from './windowIcons.js';
 import { installMixPresets } from './mixTune.js';
@@ -2868,6 +2870,23 @@ class App {
     installPenButtonSettings();
     this.filters = installFilters(this);
     this.cropFrame = installCropFrame(this);
+    installAccents(this);
+    installHistorySlider(this);
+    const btnPlace = document.getElementById('btn-ref-place-image');
+    const placeInput = document.getElementById('file-place-image');
+    if (btnPlace && placeInput) {
+      btnPlace.onclick = () => { placeInput.value = ''; placeInput.click(); };
+      placeInput.onchange = async () => {
+        const file = placeInput.files?.[0];
+        if (!file) return;
+        try {
+          this.engine.placeImage(await createImageBitmap(file), this.cropFrame?.bounds?.());
+        } catch (err) {
+          console.warn('Import failed:', err);
+          this._status?.('IMPORT FAILED');
+        }
+      };
+    }
     installPenToggles(this);
     installWindowIcons(this);
     installMixPresets(this);

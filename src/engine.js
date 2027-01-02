@@ -1,3 +1,4 @@
+import { accent } from './accent.js';
 import { isColorTip } from './colorTip.js';
 import { installTipShape } from './tipShape.js';
 import { selectLayerContent } from './selectLayer.js';
@@ -3160,7 +3161,7 @@ export class Engine {
 
               ctx.setLineDash([5, 5]);
               ctx.lineWidth = 2;
-              ctx.strokeStyle = '#0071BD';
+              ctx.strokeStyle = accent('#0071BD');
               ctx.lineDashOffset = -dashOff;
               ctx.strokeRect(sx, sy, sw, sh);
 
@@ -3187,7 +3188,7 @@ export class Engine {
                   ctx.lineCap = 'butt';
                   ctx.lineJoin = 'round';
                   ctx.setLineDash([5, 5]);
-                  ctx.strokeStyle = '#0071BD';
+                  ctx.strokeStyle = accent('#0071BD');
                   ctx.lineDashOffset = -dashOff;
                   ctx.stroke(this._cachedSelectionPath2D);
 
@@ -3205,9 +3206,9 @@ export class Engine {
               const isAdditive = strokeMode === 'add' || (strokeMode === undefined && this.keys['shift']);
               const isSubtractive = strokeMode === 'subtract' || (strokeMode === undefined && this.keys['alt']);
 
-              let dragColor = '#0071BD';
+              let dragColor = accent('#0071BD');
               if (isSubtractive) {
-                  dragColor = '#F15B85';
+                  dragColor = accent('#F15B85');
               } else if (isAdditive) {
                   dragColor = '#10b981';
               }
@@ -3523,6 +3524,48 @@ export class Engine {
       this._updateSelectionPreview();
       this._status('TRANSFORMING');
       return true;
+  }
+
+  // Puts a picture on the current layer as a live transform. The full-size
+  // pixels are kept; only the transform scale shrinks it.
+  placeImage(image, frame) {
+      if (this.activeLayer === 0) { this._status('SELECT A PAINT LAYER'); return; }
+      if (this.floatingSelection) { this._status('APPLY THE CURRENT TRANSFORM FIRST'); return; }
+      this.flushPendingGpuCommits();
+      this.invalidateLiquifySession();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      let area = frame;
+      if (!area) {
+          const view = this.getContainerRect();
+          const mid = this._screenToWorld(view.width / 2, view.height / 2);
+          const w = view.width / this.zoom, h = view.height / this.zoom;
+          area = { x: mid.wx - w / 2, y: mid.wy - h / 2, w, h };
+      }
+      const scale = Math.min(1, 0.75 * Math.min(area.w / canvas.width, area.h / canvas.height));
+      const x = area.x + area.w / 2 - canvas.width / 2, y = area.y + area.h / 2 - canvas.height / 2;
+      this.transformMode = 'move';
+      this.transformHistory = [];
+      this.transformRedoHistory = [];
+      this.floatingSelection = {
+          canvas, originalCanvas: canvas,
+          x, y, _origX: x, _origY: y, refX: x, refY: y,
+          width: canvas.width, height: canvas.height,
+          opacity: 1, scale, scaleX: scale, scaleY: scale, skewX: 0, skewY: 0,
+          cornerOffsets: null, rotation: 0, mirrorX: false, mirrorY: false,
+          deformMargin: 0, baseOps: null, _transformRev: 0, _geomMode: 'move',
+          sourcePath: null, sumiPoreData: null
+      };
+      this._clearStack(this.redoStack);
+      this._pushHistory({ type: 'transform', chunks: new Map(), path: cloneSelectionPath(this.activeSelectionPath), selection: { ...this.floatingSelection } });
+      this.activeSelectionPath = null;
+      bumpSelectionVersion(this);
+      this._updateSelectionPreview();
+      this.refresh();
+      if (this.onDrawEnd) this.onDrawEnd();
+      this.app?.showTouchKitAtSelection?.();
   }
 
   startTransform() {
@@ -4622,7 +4665,7 @@ export class Engine {
         } else {
             h = s / 2;
             bgColor = 'transparent';
-            border = this.brush.type === TOOLS.ERASER ? '2px solid #F15B85' : '2px solid #0071BD';
+            border = this.brush.type === TOOLS.ERASER ? '2px solid var(--accent-red, #F15B85)' : '2px solid var(--accent-blue, #0071BD)';
         }
     } else if (this.brush.type === TOOLS.REF_MOVE) {
         w = 24;
@@ -4645,13 +4688,13 @@ export class Engine {
             border = '2px solid #ffff00';
             overlayMode = 'lasso-move';
         } else if (isSub) {
-            border = '2px solid #F15B85';
+            border = '2px solid var(--accent-red, #F15B85)';
             overlayMode = 'lasso-sub';
         } else if (isAdd) {
             border = '2px solid #10b981';
             overlayMode = 'lasso-add';
         } else if (selectionSettings.subtool === 'wand') {
-            border = '2px solid #0071BD';
+            border = '2px solid var(--accent-blue, #0071BD)';
             overlayMode = 'lasso-wand';
         } else if (selectionSettings.subtool === 'color') {
             border = '2px solid #a855f7';

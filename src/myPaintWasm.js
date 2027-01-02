@@ -1,3 +1,4 @@
+import { gradientOn, gradientAngle, gradientLut } from './gradientData.js';
 import { mixTuned, tuneMix } from './mixTune.js';
 import { mirrorPoint } from './mirror.js';
 import { mybWithToggles } from './penToggles.js';
@@ -466,17 +467,19 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
     dabs = dabs.slice();
     for (let d = 0; d < dabs.length; d += DAB_FLOATS) { dabs[d + 2] *= taper; dabs[d + 4] *= Math.sqrt(taper); }
   }
+  const graded = !opts.erase && gradientOn(currentBrush) ? currentBrush.gradient : null;
+  const lut = graded && gradientLut(graded);
   for (let d = 0; d < dabs.length; d += DAB_FLOATS) {
     const x = dabs[d], y = dabs[d + 1];
     const radius = Math.max(0.1, dabs[d + 2]);
     const opaque = Math.max(0, Math.min(1, dabs[d + 3] * (opts.strength ?? 1)));
     if (opaque <= 0.001 || !Number.isFinite(x + y + radius)) continue;
     const hardness = Math.max(0.0001, Math.min(1, dabs[d + 4]));
-    const cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
-    const rad = (dabs[d + 8] * Math.PI) / 180;
+    let cr = dabs[d + 5], cg = dabs[d + 6], cb = dabs[d + 7];
+    const rad = ((graded ? gradientAngle(dabs[d + 8], currentBrush.tipFlip) : dabs[d + 8]) * Math.PI) / 180;
     const aspect = Math.max(1, dabs[d + 9] || 1);
     const eraser = opts.erase ? 0 : Math.max(0, Math.min(1, dabs[d + 10]));
-    const paint = Math.max(0, Math.min(1, dabs[d + 11] || 0));
+    const paint = graded ? 0 : Math.max(0, Math.min(1, dabs[d + 11] || 0));
     const flags = dabs[d + 12];
     const colorize = opts.erase ? 0 : Math.floor(flags / 2) / 255;
     let lock = flags - 2 * Math.floor(flags / 2);
@@ -530,7 +533,14 @@ export function drawMyPaintDabs(engine, dabs, opts = {}) {
               const xxr = dy * sin + dx * cos;
               const rr = (yyr * yyr + xxr * xxr) * inv;
               if (rr > 1) continue;
-              const mask = hardness >= 1 ? 1 : rr <= hardness ? 1 + rr * s1 : o2 * (1 - rr);
+              let mask = hardness >= 1 ? 1 : rr <= hardness ? 1 + rr * s1 : o2 * (1 - rr);
+              if (graded) {
+                // Linear runs along the dab angle, radial from the centre out.
+                const at = graded.type === 2 ? Math.sqrt(rr) : 0.5 + (0.5 * xxr) / rpx;
+                const k = 4 * Math.round(255 * Math.max(0, Math.min(1, at)));
+                cr = lut[k]; cg = lut[k + 1]; cb = lut[k + 2];
+                mask = lut[k + 3];
+              }
               if (normal > 0) {
                 const opa = mask * normal;
                 const oa = opa * eraser, ob = 1 - opa;

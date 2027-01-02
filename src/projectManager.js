@@ -1097,7 +1097,7 @@ export async function openProjectDetails(app, projId) {
     const segments = [
         { label: 'PAINT', bytes: bd.canvasBytes, color: '#000000' },
         { label: 'REFS', bytes: bd.refsBytes, color: '#059669' },
-        { label: 'REC', bytes: bd.recordingBytes, color: '#F15B85' },
+        { label: 'REC', bytes: bd.recordingBytes, color: 'var(--accent-red, #F15B85)' },
         { label: 'HISTORY', bytes: bd.historyBytes, color: '#d97706' },
         { label: 'SURFACE', bytes: bd.surfaceBytes, color: '#7c3aed' },
         { label: 'OTHER', bytes: bd.otherBytes, color: '#6b7280' }

@@ -1,49 +1,7 @@
-// Photoshop-style gradient editor for MyPaint brush tips. Opacity stops sit
-// above the bar, colour stops below, diamonds set the midpoint between two stops.
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const hex = (a) => '#' + a.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const sorted = (l) => [...l].sort((a, b) => a.p - b.p);
-const mixValue = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t)));
-
-// Value at position x; each stop's m is where the half-way mix to the next one falls.
-function sample(list, x) {
-  const l = sorted(list);
-  if (x <= l[0].p) return l[0].v;
-  for (let i = 0; i < l.length - 1; i++) {
-    const a = l[i], b = l[i + 1];
-    if (x > b.p) continue;
-    const t = (x - a.p) / Math.max(1e-6, b.p - a.p);
-    const m = a.m ?? 0.5;
-    return mixValue(a.v, b.v, t < m ? (0.5 * t) / m : 0.5 + (0.5 * (t - m)) / (1 - m));
-  }
-  return l[l.length - 1].v;
-}
-
-// Adds the flat colors/stops lists the brush stamp draws from.
-function compile(g) {
-  const at = new Set();
-  for (const list of [g.c, g.a]) {
-    const l = sorted(list);
-    l.forEach((s, i) => {
-      at.add(s.p);
-      if (l[i + 1]) at.add(s.p + (l[i + 1].p - s.p) * (s.m ?? 0.5));
-    });
-  }
-  const stops = [...at].sort((a, b) => a - b);
-  const colors = stops.map((p) => `rgba(${rgb(sample(g.c, p)).join(',')},${sample(g.a, p).toFixed(3)})`);
-  return { ...g, stops, colors };
-}
-
-function load(src) {
-  if (src && src.c && src.a) return JSON.parse(JSON.stringify(src));
-  const cols = src?.colors?.length >= 2 ? src.colors : ['#000000', '#ffffff'];
-  return {
-    type: src?.type || 2,
-    c: cols.map((v, i) => ({ p: src?.stops?.[i] ?? i / (cols.length - 1), v: String(v).startsWith('#') ? v : '#000000' })),
-    a: [{ p: 0, v: 1 }, { p: 1, v: 1 }],
-  };
-}
+// Photoshop-style gradient editor for MyPaint brushes, in the app's theme.
+import { rgb, clamp, sorted, sample, compile, load } from './gradientData.js';
+import { normalizeHex, hexToRgb } from './colorUtils.js';
+import { getSliderDescriptors } from './paletteManager.js';
 
 const solid = [[0, 1], [1, 1]];
 const PRESETS = [
@@ -55,69 +13,126 @@ const PRESETS = [
 ];
 
 const CSS = `
-.ge-shade{position:fixed;inset:0;z-index:20000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:8px}
-.ge-win{width:min(360px,100%);max-height:100%;overflow:auto;background:#fff;color:#000;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:10px;font-size:10px;font-weight:900}
+.ge-shade{position:fixed;inset:0;z-index:20000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:8px}
+.ge-win{width:min(360px,100%);max-height:100%;overflow:auto;background:var(--win-bg,#333);color:var(--win-fg,#e8e8e8);border:1px solid var(--win-border,#5a5a5a);box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:10px;font-weight:700}
+.ge-title{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid var(--win-border,#5a5a5a)}
+.ge-body{padding:8px}
 .ge-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
-.ge-row button,.ge-row select,.ge-row input{font:inherit;color:#000;background:#fff;border:2px solid #000;min-height:28px}
-.ge-row input[type=number]{width:56px}
-.ge-preset{width:52px;height:28px}
-.ge-track{position:relative;height:104px;margin:10px 9px 0;touch-action:none;cursor:copy}
-.ge-bar{position:absolute;left:0;right:0;top:28px;height:44px;border:2px solid #000;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px}
+.ge-win button,.ge-win select,.ge-win input{font:inherit;color:inherit;background:var(--win-bg,#333);border:1px solid var(--win-border,#5a5a5a);min-height:26px}
+.ge-win input[type=number]{width:54px}
+.ge-win button:disabled{opacity:.4}
+.ge-win .ge-swatch{width:44px;height:26px}
+.ge-track{position:relative;height:96px;margin:10px 9px 0;touch-action:none;cursor:copy}
+.ge-bar{position:absolute;left:0;right:0;top:24px;height:40px;border:1px solid var(--win-border,#5a5a5a);background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px}
 .ge-bar div{width:100%;height:100%}
-.ge-stop{position:absolute;width:18px;height:22px;margin-left:-9px;border:2px solid #000;cursor:grab;box-sizing:border-box}
-.ge-stop.sel{outline:3px solid #F15B85}
-.ge-mid{position:absolute;width:9px;height:9px;margin-left:-5px;background:#000;transform:rotate(45deg);cursor:ew-resize}
+.ge-stop{position:absolute;width:16px;height:22px;margin-left:-8px;cursor:grab;filter:drop-shadow(0 0 1px var(--win-fg,#e8e8e8)) drop-shadow(0 0 1px var(--win-fg,#e8e8e8))}
+.ge-stop.a{top:1px;clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%)}
+.ge-stop.c{top:65px;clip-path:polygon(50% 0,100% 35%,100% 100%,0 100%,0 35%)}
+.ge-stop.sel{filter:drop-shadow(0 0 2px var(--accent-red, #F15B85)) drop-shadow(0 0 2px var(--accent-red, #F15B85))}
+.ge-mid{position:absolute;width:8px;height:8px;margin-left:-4px;background:var(--win-fg,#e8e8e8);transform:rotate(45deg);cursor:ew-resize}
+.ge-pick{width:min(220px,100%)}
+.ge-pick .cs-bar-row{margin-bottom:5px}
+.ge-pick .swatch-cell{width:22px;height:22px;min-height:22px}
 `;
 
-export function openGradientEditor(source, onChange) {
+function windowShell(title, body) {
   if (!document.getElementById('ge-style')) {
     const st = document.createElement('style');
     st.id = 'ge-style';
     st.textContent = CSS;
     document.head.appendChild(st);
   }
+  const shade = document.createElement('div');
+  shade.className = 'ge-shade';
+  shade.innerHTML = `<div class="ge-win" role="dialog" aria-label="${title}"><div class="ge-title"><span>${title}</span></div><div class="ge-body">${body}</div></div>`;
+  document.body.appendChild(shade);
+  return shade;
+}
+
+// Same layout as the canvas colour window: HSV bars, brush colour, swatches.
+export function pickColour(app, start, onPick, title = 'STOP COLOR') {
+  const shade = windowShell(title, `<div data-bars></div><div class="ge-row" data-swatches></div>
+    <div class="ge-row" style="justify-content:flex-end"><button type="button" data-cancel>CANCEL</button><button type="button" data-ok>OK</button></div>`);
+  shade.querySelector('.ge-win').classList.add('ge-pick');
+  const bars = shade.querySelector('[data-bars]');
+  let hex = start;
+  const set = (next) => { hex = normalizeHex(next, hex); onPick(hex); draw(); };
+  const draw = () => {
+    getSliderDescriptors('hsv', hex).forEach((d, i) => {
+      let track = bars.children[i]?.firstChild;
+      if (!track) {
+        const row = document.createElement('div');
+        row.className = 'cs-bar-row';
+        row.innerHTML = '<div class="cs-bar-track"><span class="cs-bar-label"></span><span class="cs-bar-val"></span><div class="cs-bar-thumb"></div></div>';
+        bars.appendChild(row);
+        track = row.firstChild;
+        const apply = (e) => {
+          const r = track.getBoundingClientRect();
+          const fresh = getSliderDescriptors('hsv', hex)[i];
+          set(fresh.apply(fresh.min + clamp((e.clientX - r.left) / r.width, 0, 1) * (fresh.max - fresh.min)));
+        };
+        track.onpointerdown = (e) => { e.preventDefault(); track.setPointerCapture(e.pointerId); apply(e); };
+        track.onpointermove = (e) => { if (track.hasPointerCapture(e.pointerId)) apply(e); };
+      }
+      track.style.background = d.grad;
+      track.children[0].textContent = d.label.replace('HSV · ', '');
+      track.children[1].textContent = d.display;
+      track.children[2].style.left = `${clamp((d.value - d.min) / (d.max - d.min || 1), 0, 1) * 100}%`;
+    });
+  };
+  const swatches = shade.querySelector('[data-swatches]');
+  const add = (label, colour, click) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.title = label;
+    if (colour) { b.className = 'swatch-cell'; b.style.background = colour; } else { b.textContent = label; b.style.width = '100%'; }
+    b.onclick = click;
+    swatches.appendChild(b);
+  };
+  add('FROM BRUSH COLOR', null, () => set(app.engine?.brush?.color || hex));
+  (app.swatches?.state?.groups || []).forEach((g) => (g.colors || []).forEach((c) => add(c, c, () => set(c))));
+  shade.querySelector('[data-ok]').onclick = () => shade.remove();
+  shade.querySelector('[data-cancel]').onclick = () => { onPick(start); shade.remove(); };
+  draw();
+}
+
+export function openGradientEditor(app, source, onChange) {
   const before = source ? JSON.parse(JSON.stringify(source)) : undefined;
   let g = load(source);
+  g.on = true;
   let sel = { k: 'c', s: g.c[0] };
   let drag = null;
   let frame = 0;
-  let changed = false;
 
-  const shade = document.createElement('div');
-  shade.className = 'ge-shade';
-  shade.innerHTML = `<div class="ge-win" role="dialog" aria-label="Gradient editor">
-    <div>GRADIENT EDITOR</div>
+  const shade = windowShell('GRADIENT EDITOR', `<div>PRESETS</div>
     <div class="ge-row" data-presets></div>
-    <div class="ge-row">TYPE <select data-type><option value="0">Off</option><option value="1">Linear</option><option value="2">Radial</option></select>
+    <div class="ge-row">TYPE <select data-type><option value="1">Linear</option><option value="2">Radial</option></select>
       <button type="button" data-reverse>REVERSE</button></div>
     <div class="ge-track"><div class="ge-bar"><div></div></div></div>
-    <div class="ge-row"><input type="color" data-colour aria-label="Stop colour">
+    <div class="ge-row">STOP
+      <button type="button" class="ge-swatch" data-colour aria-label="Stop colour"></button>
       <label data-oplabel>OPACITY % <input type="number" data-opacity min="0" max="100"></label>
       <label>LOCATION % <input type="number" data-location min="0" max="100"></label>
-      <button type="button" data-delete>DELETE STOP</button></div>
-    <div class="ge-row" style="justify-content:flex-end"><button type="button" data-cancel>CANCEL</button><button type="button" data-ok>OK</button></div>
-  </div>`;
-  document.body.appendChild(shade);
+      <button type="button" data-delete>DELETE</button></div>
+    <div class="ge-row" style="justify-content:flex-end"><button type="button" data-cancel>CANCEL</button><button type="button" data-ok>OK</button></div>`);
   const q = (s) => shade.querySelector(s);
   const track = q('.ge-track');
 
   const emit = () => {
-    changed = true;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => onChange(compile(g)));
   };
-  const css = (list, colour) => `linear-gradient(90deg,${list.stops.map((p, i) => `${colour(list.colors[i])} ${p * 100}%`).join(',')})`;
+  const css = (g2) => { const c = compile(g2); return `linear-gradient(90deg,${c.stops.map((p, i) => `${c.colors[i]} ${p * 100}%`).join(',')})`; };
 
   const render = () => {
-    q('.ge-bar div').style.background = css(compile(g), (c) => c);
+    q('.ge-bar div').style.background = css(g);
     track.querySelectorAll('.ge-stop,.ge-mid').forEach((e) => e.remove());
     for (const k of ['a', 'c']) {
       const l = sorted(g[k]);
       l.forEach((s, i) => {
         const e = document.createElement('div');
-        e.className = 'ge-stop' + (sel.s === s ? ' sel' : '');
+        e.className = `ge-stop ${k}` + (sel.s === s ? ' sel' : '');
         e.style.left = `${s.p * 100}%`;
-        e.style.top = k === 'a' ? '4px' : '74px';
         const grey = Math.round(255 * (1 - s.v));
         e.style.background = k === 'c' ? s.v : `rgb(${grey},${grey},${grey})`;
         e.stop = { k, s };
@@ -126,7 +141,7 @@ export function openGradientEditor(source, onChange) {
         const d = document.createElement('div');
         d.className = 'ge-mid';
         d.style.left = `${(s.p + (l[i + 1].p - s.p) * (s.m ?? 0.5)) * 100}%`;
-        d.style.top = k === 'a' ? '14px' : '82px';
+        d.style.top = k === 'a' ? '11px' : '73px';
         d.mid = { a: s, b: l[i + 1] };
         track.appendChild(d);
       });
@@ -135,7 +150,7 @@ export function openGradientEditor(source, onChange) {
     q('[data-type]').value = String(g.type);
     q('[data-colour]').style.display = colour ? '' : 'none';
     q('[data-oplabel]').style.display = colour ? 'none' : '';
-    if (colour) q('[data-colour]').value = sel.s.v;
+    if (colour) q('[data-colour]').style.background = sel.s.v;
     else q('[data-opacity]').value = Math.round(sel.s.v * 100);
     q('[data-location]').value = Math.round(sel.s.p * 100);
     q('[data-delete]').disabled = g[sel.k].length <= 2;
@@ -153,7 +168,7 @@ export function openGradientEditor(source, onChange) {
     else {
       if (t.stop) sel = t.stop;
       else {
-        const k = ev.clientY - track.getBoundingClientRect().top < 50 ? 'a' : 'c';
+        const k = ev.clientY - track.getBoundingClientRect().top < 44 ? 'a' : 'c';
         const p = posOf(ev);
         const s = { p, v: sample(g[k], p) };
         g[k].push(s);
@@ -192,7 +207,7 @@ export function openGradientEditor(source, onChange) {
     render();
   };
 
-  q('[data-colour]').oninput = (e) => { sel.s.v = e.target.value; update(); };
+  q('[data-colour]').onclick = () => { const s = sel.s; pickColour(app, s.v, (hex) => { s.v = hex; update(); }); };
   q('[data-opacity]').onchange = (e) => { sel.s.v = clamp(Number(e.target.value) / 100 || 0, 0, 1); update(); };
   q('[data-location]').onchange = (e) => { sel.s.p = clamp(Number(e.target.value) / 100 || 0, 0, 1); update(); };
   q('[data-type]').onchange = (e) => { g.type = Number(e.target.value); update(); };
@@ -211,18 +226,18 @@ export function openGradientEditor(source, onChange) {
   };
   for (const [name, cols, alpha] of PRESETS) {
     const preset = {
-      type: 2,
+      type: 1,
       c: cols.map((v, i) => ({ p: i / (cols.length - 1), v })),
       a: alpha.map(([p, v]) => ({ p, v })),
     };
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ge-preset';
+    b.className = 'ge-swatch';
     b.title = name;
     b.setAttribute('aria-label', name);
-    b.style.background = css(compile(preset), (c) => c);
+    b.style.background = css(preset);
     b.onclick = () => {
-      g = { ...JSON.parse(JSON.stringify(preset)), type: g.type || 2 };
+      g = { ...JSON.parse(JSON.stringify(preset)), type: g.type, on: true };
       sel = { k: 'c', s: g.c[0] };
       update();
     };
@@ -230,7 +245,7 @@ export function openGradientEditor(source, onChange) {
   }
 
   const close = () => { cancelAnimationFrame(frame); shade.remove(); };
-  q('[data-ok]').onclick = () => { close(); if (changed || !before?.type) onChange(compile(g)); };
-  q('[data-cancel]').onclick = () => { close(); if (changed) onChange(before); };
+  q('[data-ok]').onclick = () => { close(); onChange(compile(g)); };
+  q('[data-cancel]').onclick = () => { close(); onChange(before); };
   render();
 }

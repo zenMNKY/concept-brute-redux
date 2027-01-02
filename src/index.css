@@ -346,7 +346,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 
 /* Long-press selection: move .myb brushes between groups */
 .mypaint-group-section .tip-swatch { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.mypaint-group-section .tip-swatch.mp-selected { outline: 3px solid #0071BD; outline-offset: -3px; opacity: 0.7; }
+.mypaint-group-section .tip-swatch.mp-selected { outline: 3px solid var(--accent-blue, #0071BD); outline-offset: -3px; opacity: 0.7; }
 .mypaint-move-bar {
     position: sticky;
     top: 0;
@@ -359,7 +359,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     margin-bottom: 4px;
     font-size: 8px;
     font-weight: 900;
-    background: #0071BD;
+    background: var(--accent-blue, #0071BD);
     color: #ffffff;
 }
 .mypaint-rename-input {
@@ -371,7 +371,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     text-transform: uppercase;
     background: var(--win-bg);
     color: var(--win-fg);
-    border: 2px solid #0071BD;
+    border: 2px solid var(--accent-blue, #0071BD);
 }
 
 #tip-tabs {
@@ -482,8 +482,8 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
     font-weight: 950;
     line-height: 1.1;
     background: #000000;
-    color: #0071BD;
-    border: 1px solid #0071BD;
+    color: var(--accent-blue, #0071BD);
+    border: 1px solid var(--accent-blue, #0071BD);
     padding: 0 2px;
     pointer-events: none;
     z-index: 2;
@@ -672,8 +672,8 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 
 #capture-reticle {
     position: fixed;
-    border: 2px solid #0071BD;
-    background: rgba(0, 113, 189, 0.14);
+    border: 2px solid var(--accent-blue, #0071BD);
+    background: rgba(var(--accent-blue-rgb, 0, 113, 189), 0.14);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
     pointer-events: none;
     display: none;
@@ -730,7 +730,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 
 .hotkey-item span:first-child {
     font-weight: 900;
-    color: #0071BD;
+    color: var(--accent-blue, #0071BD);
 }
 
 #btn-tip-capture {
@@ -1429,7 +1429,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 }
 
 .cs-danger-armed {
-    background: #F15B85 !important;
+    background: var(--accent-red, #F15B85) !important;
     color: #ffffff !important;
     border-color: #000 !important;
     outline: 2px solid #facc15;
@@ -1716,7 +1716,7 @@ button:focus, input:focus, select:focus, .tool-btn:focus, .brutal-btn:focus, .mi
 }
 
 .cs-preset-del {
-    color: #F15B85;
+    color: var(--accent-red, #F15B85);
     font-size: 9px;
     font-weight: 900;
     line-height: 1;
@@ -2166,7 +2166,7 @@ input[type="range"] {
 }
 
 .image-item.drag-over {
-    border-color: #0071BD;
+    border-color: var(--accent-blue, #0071BD);
     background-color: #e6f0ff;
 }
 
@@ -2286,7 +2286,7 @@ input[type="range"] {
 }
 
 .settings-input-check:checked ~ .checkbox-custom {
-    background-color: #0071BD; /* Blue as in image */
+    background-color: var(--accent-blue, #0071BD); /* Blue as in image */
 }
 
 .checkbox-custom:after {
@@ -3272,7 +3272,7 @@ textarea::-moz-selection,
 }
 
 .lasso-mod-badge.lasso-mod-sub {
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
     color: #ffffff;
     font-size: 11px;
     padding: 0 4px;
@@ -3284,7 +3284,7 @@ textarea::-moz-selection,
 }
 
 .lasso-mod-badge.lasso-mod-wand {
-    background: #0071BD;
+    background: var(--accent-blue, #0071BD);
     color: #ffffff;
 }
 
@@ -3805,7 +3805,7 @@ textarea::-moz-selection,
 }
 
 .loading-tool-chip.loading-tool-delete-flash {
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
     border-color: #000000;
     color: #ffffff;
 }
@@ -5002,7 +5002,7 @@ textarea::-moz-selection,
 .cam-ev-meter-fill {
     height: 100%;
     width: 55%;
-    background: linear-gradient(90deg, #0071BD, #facc15, #f97316);
+    background: linear-gradient(90deg, var(--accent-blue, #0071BD), #facc15, #f97316);
     transition: width 0.12s ease;
 }
 
@@ -6115,7 +6115,7 @@ textarea::-moz-selection,
     border: 1.5px solid #000000;
 }
 
-.kb-cbadge-red { background: #F15B85; color: #ffffff; }
+.kb-cbadge-red { background: var(--accent-red, #F15B85); color: #ffffff; }
 .kb-cbadge-amber { background: #facc15; color: #000000; }
 .kb-cbadge-safe { background: #dcfce7; color: #000000; }
 
@@ -6134,13 +6134,13 @@ textarea::-moz-selection,
     cursor: pointer;
 }
 
-.kb-conflict-line.is-hard { border-left-color: #F15B85; }
+.kb-conflict-line.is-hard { border-left-color: var(--accent-red, #F15B85); }
 .kb-conflict-line.is-warn { border-left-color: #d97706; }
 .kb-conflict-line.is-safe { border-left-color: #16a34a; }
 
 .kb-jump-hint {
     font-weight: 950;
-    color: #0071BD;
+    color: var(--accent-blue, #0071BD);
     margin-left: 4px;
 }
 
@@ -6275,9 +6275,9 @@ textarea::-moz-selection,
 }
 
 .kb-tag-mod { background: #facc15; color: #000000; }
-.kb-tag-conflict { background: #F15B85; color: #ffffff; }
+.kb-tag-conflict { background: var(--accent-red, #F15B85); color: #ffffff; }
 .kb-tag-warn { background: #f97316; color: #ffffff; }
-.kb-tag-decoupled { background: #0071BD; color: #ffffff; }
+.kb-tag-decoupled { background: var(--accent-blue, #0071BD); color: #ffffff; }
 
 .kb-col-scope {
     display: flex;
@@ -6351,7 +6351,7 @@ textarea::-moz-selection,
 }
 
 .kb-slot-clear:hover {
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
     color: #ffffff;
 }
 
@@ -7900,7 +7900,7 @@ select {
     align-items: center;
     justify-content: center;
 }
-.layer-clear-btn:hover { background: #F15B85; color: #ffffff; }
+.layer-clear-btn:hover { background: var(--accent-red, #F15B85); color: #ffffff; }
 
 /* Inline layer rename input (double-tap layer name) */
 .layer-name-edit {
@@ -8095,9 +8095,9 @@ select {
     top: 0;
     width: 38px;
     height: 38px;
-    border: 2px solid #0071BD;
+    border: 2px solid var(--accent-blue, #0071BD);
     border-radius: 50%;
-    background: rgba(0, 113, 189, 0.25);
+    background: rgba(var(--accent-blue-rgb, 0, 113, 189), 0.25);
     box-sizing: border-box;
 }
 .lpc-dot {
@@ -8115,7 +8115,7 @@ select {
     top: 38px;
     width: 2px;
     height: 37px;
-    background: #0071BD;
+    background: var(--accent-blue, #0071BD);
 }
 
 /* Long-press eyedropper crosshair: 30% larger ring (38px -> 49px) */
@@ -8348,7 +8348,7 @@ select {
     cursor: pointer;
     flex-shrink: 0;
 }
-.swatch-gbtn.is-danger { color: #F15B85; }
+.swatch-gbtn.is-danger { color: var(--accent-red, #F15B85); }
 .swatch-gbtn:hover { background: var(--win-bg-hover, #3f3f3f); }
 
 .swatches-rename-input {
@@ -8414,9 +8414,9 @@ select {
     outline-offset: -3px;
     box-shadow: inset 0 0 0 2px #000000;
 }
-/* Delete-group button: small #F15B85 square */
+/* Delete-group button: small var(--accent-red, #F15B85) square */
 .swatch-gbtn.swatch-del-square {
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
     color: #000000;
     border-color: #000000;
 }
@@ -8435,7 +8435,7 @@ select {
 /* ===== Swatches refinements + loading shadow + remove popup ===== */
 /* SWATCHES title sits left like other windows */
 #handle-swatches > .panel-title { margin-right: auto; }
-/* Collapse toggle box (#0071BD), placed where the delete button used to be */
+/* Collapse toggle box (var(--accent-blue, #0071BD)), placed where the delete button used to be */
 .swatch-gbtn.swatch-collapse-box {
     background: var(--win-bg, #333333);
     color: var(--win-fg, #e8e8e8);
@@ -8448,12 +8448,12 @@ select {
     position: fixed;
     z-index: 10050;
     background: var(--win-chrome, #262626);
-    border: 2px solid #F15B85;
+    border: 2px solid var(--accent-red, #F15B85);
     padding: 4px;
     box-shadow: none;
 }
 .swatches-remove-btn {
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
     color: #000000;
     border: 1px solid #000000;
     font-family: inherit;
@@ -8489,7 +8489,7 @@ select {
     white-space: nowrap;
 }
 .brute-save-menu-btn.is-alt {
-    background: #0071BD;
+    background: var(--accent-blue, #0071BD);
     color: #ffffff;
     border-color: #000000;
 }
@@ -8650,8 +8650,8 @@ select {
 .layer-merge-row #btn-clear { flex: 1; }
 
 /* Mode button coloured like the layer-row strips: D = dodge red, O = overlay blue */
-#btn-layer-mode-cycle.mode-dodge { background: #F15B85; color: #ffffff; border-color: #F15B85; }
-#btn-layer-mode-cycle.mode-overlay { background: #0071BD; color: #ffffff; border-color: #0071BD; }
+#btn-layer-mode-cycle.mode-dodge { background: var(--accent-red, #F15B85); color: #ffffff; border-color: var(--accent-red, #F15B85); }
+#btn-layer-mode-cycle.mode-overlay { background: var(--accent-blue, #0071BD); color: #ffffff; border-color: var(--accent-blue, #0071BD); }
 
 /* Blend-mode strip on the left edge of layer rows */
 .layer-btn { position: relative; }
@@ -8662,7 +8662,7 @@ select {
     top: 0;
     bottom: 0;
     width: 5px;
-    background: #F15B85;
+    background: var(--accent-red, #F15B85);
 }
 .layer-btn.mode-overlay::before {
     content: '';
@@ -8671,15 +8671,15 @@ select {
     top: 0;
     bottom: 0;
     width: 5px;
-    background: #0071BD;
+    background: var(--accent-blue, #0071BD);
 }
 
 .mini-curve { display: block; width: 100%; max-width: 200px; margin-inline: auto; aspect-ratio: 1 / 1; touch-action: none; margin-top: 3px; border: 1px solid var(--win-border); }
 .gp-row { display: flex; justify-content: space-between; font-size: 9px; font-weight: 900; margin: 4px 0; }
-#mirror-axis-line { position: absolute; left: 50%; top: 0; height: 100%; width: 0; border-left: 1px dashed #0071BD; pointer-events: none; z-index: 20; }
+#mirror-axis-line { position: absolute; left: 50%; top: 0; height: 100%; width: 0; border-left: 1px dashed var(--accent-blue, #0071BD); pointer-events: none; z-index: 20; }
 .tip-grid .tip-swatch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.tip-swatch.tip-dragging { opacity: 0.45; outline: 3px solid #0071BD; outline-offset: -3px; }
-.tip-swatch.tip-drop { outline: 3px solid #F15B85; outline-offset: -3px; }
+.tip-swatch.tip-dragging { opacity: 0.45; outline: 3px solid var(--accent-blue, #0071BD); outline-offset: -3px; }
+.tip-swatch.tip-drop { outline: 3px solid var(--accent-red, #F15B85); outline-offset: -3px; }
 .mypaint-group-head .surface-group-toggle { justify-content: space-between; text-align: left; }
 
 /* Filters drawer (same spot and size as the texture drawer) */
@@ -8693,17 +8693,17 @@ select {
 #filter-settings .flt-hist-handles { display: block; width: 100%; height: 14px; cursor: ew-resize; touch-action: none; }
 #filter-settings .flt-density-radios { display: flex; gap: 6px; margin: 4px 0 2px; }
 #filter-settings .flt-radio { display: inline-flex; align-items: center; gap: 3px; font-size: 8px; font-weight: 900; cursor: pointer; }
-#filter-settings .flt-radio input { margin: 0; accent-color: #0071BD; }
+#filter-settings .flt-radio input { margin: 0; accent-color: var(--accent-blue, #0071BD); }
 #filter-settings input[type=range] { width: 100%; margin-bottom: 6px; height: 12px; cursor: pointer; touch-action: none; }
 
 /* Export crop frame */
 #crop-frame-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; overflow: hidden; }
 #crop-frame-overlay .crop-dim { fill: none; fill-rule: evenodd; }
 #crop-frame-overlay .crop-hole, #crop-frame-overlay .crop-handle { display: none; }
-#crop-frame-overlay.editing .crop-dim { fill: rgba(0, 0, 0, 0.55); pointer-events: visiblePainted; cursor: move; touch-action: none; }
+#crop-frame-overlay.editing .crop-dim { fill: rgba(0, 0, 0, 0.4); pointer-events: visiblePainted; cursor: move; touch-action: none; }
 #crop-frame-overlay.editing .crop-hole { display: inline; fill: transparent; pointer-events: all; touch-action: none; }
-#crop-frame-overlay.editing .crop-handle { display: inline; fill: #ffffff; stroke: #0071BD; stroke-width: 3; pointer-events: all; touch-action: none; }
-#crop-frame-overlay .crop-outline { fill: none; stroke: #0071BD; stroke-width: 2; stroke-dasharray: 8 6; }
+#crop-frame-overlay.editing .crop-handle { display: inline; fill: #ffffff; stroke: var(--accent-blue, #0071BD); stroke-width: 3; pointer-events: all; touch-action: none; }
+#crop-frame-overlay .crop-outline { fill: none; stroke: var(--accent-blue, #0071BD); stroke-width: 1; stroke-dasharray: 8 6; }
 #crop-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; padding: 4px; background: var(--win-bg); color: var(--win-fg); border: 2px solid var(--win-border); pointer-events: auto; z-index: 116; }
 #crop-bar button { font-size: 9px; font-weight: 900; height: 22px; padding: 2px 6px; }
 #crop-bar span { font-size: 9px; font-weight: 900; padding: 0 4px; }
@@ -8715,7 +8715,7 @@ select {
 
 /* Pen pressure: the slider NAME is the toggle. Blue when pen-driven. */
 .slider-label { cursor: default; }
-.slider-label.pen-on { color: #0071BD; }
+.slider-label.pen-on { color: var(--accent-blue, #0071BD); }
 
 /* MyPaint settings: curve button left of each slider name */
 .myb-curve-btn {
@@ -8727,7 +8727,7 @@ select {
     cursor: pointer; flex-shrink: 0;
 }
 .myb-curve-btn:hover { color: var(--win-fg, #e8e8e8); }
-.myb-curve-btn.has-curve { background: #0071BD; border-color: #0071BD; color: #ffffff; }
+.myb-curve-btn.has-curve { background: var(--accent-blue, #0071BD); border-color: var(--accent-blue, #0071BD); color: #ffffff; }
 
 /* Coloured stamps keep their colours in the dark themes */
 canvas.color-tip { filter: none !important; }
@@ -8755,20 +8755,20 @@ canvas.color-tip { filter: none !important; }
 .iconable > .panel-handle { touch-action: none; }
 
 /* Save and Settings stand out on the side toolbar */
-#btn-save.tool-btn { border: 2px solid #0071BD !important; }
-#btn-settings.tool-btn { border: 2px solid #F15B85 !important; }
+#btn-save.tool-btn { border: 2px solid var(--accent-blue, #0071BD) !important; }
+#btn-settings.tool-btn { border: 2px solid var(--accent-red, #F15B85) !important; }
 
 /* Eraser and Smudge stand out on the top toolbar */
-#btn-eraser.tool-btn { border: 2px solid #F15B85 !important; }
-#btn-smudge.tool-btn { border: 2px solid #0071BD !important; }
+#btn-eraser.tool-btn { border: 2px solid var(--accent-red, #F15B85) !important; }
+#btn-smudge.tool-btn { border: 2px solid var(--accent-blue, #0071BD) !important; }
 
 /* Crop frame row, colours and a slightly see-through frame */
 .crop-slot { margin-top: 3px; }
 .crop-colours { display: flex; gap: 4px; margin: 3px 0; }
 .crop-colours .crop-colour { flex: 1; height: 14px; padding: 0; border: 2px solid var(--win-border, #5a5a5a); cursor: pointer; }
 .crop-colours .crop-colour.picked { border-color: var(--win-fg, #ffffff); }
-#crop-frame-overlay .crop-outline { stroke: var(--crop-colour, #0071BD); stroke-opacity: 0.6; }
-#crop-frame-overlay.editing .crop-handle { stroke: var(--crop-colour, #0071BD); fill-opacity: 0.7; stroke-opacity: 0.8; }
+#crop-frame-overlay .crop-outline { stroke: var(--crop-colour, var(--accent-blue, #0071BD)); stroke-opacity: 0.45; }
+#crop-frame-overlay.editing .crop-handle { stroke: var(--crop-colour, var(--accent-blue, #0071BD)); fill-opacity: 0.7; stroke-opacity: 0.8; }
 
 /* Physical mixing presets */
 .mix-preset { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
@@ -8780,5 +8780,5 @@ canvas.color-tip { filter: none !important; }
 .pigment-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
 .pigment-head { font-size: 8px; font-weight: 900; text-align: center; }
 .pigment-swatch { height: 32px; border: 2px solid rgba(128, 128, 128, 0.6); border-radius: 4px; cursor: pointer; padding: 0; }
-.pigment-swatch[aria-pressed="true"] { border: 3px solid #000; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #F15B85; }
+.pigment-swatch[aria-pressed="true"] { border: 3px solid #000; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent-red, #F15B85); }
 .pigment-status { font-size: 8px; font-weight: 900; opacity: 0.78; margin-top: 8px; line-height: 1.4; }

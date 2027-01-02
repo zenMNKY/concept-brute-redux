@@ -1,4 +1,6 @@
+import { accent } from './accent.js';
 import { openGradientEditor } from './gradientEditor.js';
+import { load, compile, gradientOn, gradientAngle } from './gradientData.js';
 import { bezEval } from './curveWidget.js';
 // MyPaint brush support (MyPaint 2.x / libmypaint .myb brush files).
 //
@@ -155,19 +157,16 @@ export function evalCurve(nodes, x, smooth = true) {
     (-2 * t3 + 3 * t2) * by + (t3 - t2) * h * tangent(i + 1);
 }
 
-// libmypaint curves are straight segments (64 points at most).
+// libmypaint curves are straight segments (64 points at most), so sample the
+// same B-spline the editor draws.
 export function sampleAutoBezier(nodes) {
-  const per = Math.max(1, Math.min(8, Math.floor(63 / (nodes.length - 1))));
-  const out = [];
-  for (let i = 0; i < nodes.length - 1; i++) {
-    for (let j = 0; j < per; j++) {
-      const x = nodes[i][0] + ((nodes[i + 1][0] - nodes[i][0]) * j) / per;
-      out.push([x, evalCurve(nodes, x, true)]);
-    }
-  }
-  const last = nodes[nodes.length - 1];
-  out.push([last[0], last[1]]);
-  return out;
+  const n = nodes.length - 1;
+  if (n < 2) return nodes.map((p) => [p[0], p[1]]);
+  const x0 = nodes[0][0], x1 = nodes[n][0];
+  return Array.from({ length: 64 }, (_, i) => {
+    const x = i === 63 ? x1 : x0 + ((x1 - x0) * i) / 63;
+    return [x, bezEval(nodes, x)];
+  });
 }
 
 export function cloneMyPaintBrush(brush) {
@@ -334,13 +333,14 @@ export function buildMyPaintStamp(brush) {
 
   ctx.save();
   ctx.translate(64, 64);
-  ctx.rotate(rad);
+  const graded = gradientOn(brush);
+  ctx.rotate(graded ? (gradientAngle(angleDeg, brush.tipFlip) * Math.PI) / 180 : rad);
   ctx.scale(1, 1 / ratio);
 
   // Get gradient settings
   const gradient = getBrushGradient(brush);
   let grad;
-  if (gradient && gradient.type && gradient.colors && gradient.colors.length >= 2) {
+  if (graded && gradient.colors && gradient.colors.length >= 2) {
     const colors = gradient.colors.map(hexToCanvasColor);
     const stops = gradient.stops && gradient.stops.length >= colors.length
       ? gradient.stops.slice(0, colors.length)
@@ -366,6 +366,8 @@ export function buildMyPaintStamp(brush) {
   ctx.fill();
   ctx.restore();
   c._tipVersion = 1;
+  // A gradient stamp always keeps its own colours, greys included.
+  if (graded) c._colorCheck = { ver: 1, value: true };
   return c;
 }
 
@@ -592,9 +594,52 @@ export class MyPaintSettingsUi {
         this._rows.set(field.key, { slider, val, field, curveBtn });
       });
 
+      // FLOW: the same value as the toolbar slider, kept with the brush.
+      const flowRow = document.createElement('div');
+      flowRow.className = 'settings-group';
+      flowRow.style.cssText = 'margin-bottom:6px;font-size:8px;font-weight:900';
+      flowRow.innerHTML = '<div style="display:flex;justify-content:space-between"><span>FLOW</span><span></span></div><input type="range" class="brutal-range" min="0" max="100" step="1" style="width:100%" aria-label="Flow">';
+      const flowText = flowRow.firstChild.lastChild, flow = flowRow.lastChild;
+      const showFlow = () => {
+        flow.value = String(Math.round((this.app.engine?.brush?.flow ?? 0.8) * 100));
+        flowText.textContent = `${flow.value}%`;
+      };
+      flow.addEventListener('input', () => {
+        const brush = this._activeBrush();
+        const toolbar = document.getElementById('brush-flow');
+        if (!brush || !toolbar) return;
+        flowText.textContent = `${flow.value}%`;
+        toolbar.value = flow.value;
+        toolbar.dispatchEvent(new Event('input'));
+        this._setSetting(brush, 'flow', flow.value / 100);
+        this.app.tipManager?.myPaintStore?.save?.();
+      });
+      this._showFlow = showFlow;
+      showFlow();
+      sectionContent.get('OPACITY & ALPHA')?.appendChild(flowRow);
+
       // ---------------------------------------------------------- GRADIENT
       // Tip gradient, edited in its own window (gradientEditor.js).
       const gradContent = makeSection('GRADIENT', 'mypaint-cat-gradient');
+      const gradLabel = document.createElement('label');
+      gradLabel.className = 'gp-row';
+      gradLabel.textContent = 'USE GRADIENT ';
+      const gradChk = document.createElement('input');
+      gradChk.type = 'checkbox';
+      gradChk.checked = gradientOn(this._activeBrush());
+      gradLabel.appendChild(gradChk);
+      this._gradChk = gradChk;
+      const setGradient = (brush, gradient) => {
+        brush.gradient = gradient;
+        delete brush._stamp;
+        this._apply(brush);
+        gradChk.checked = gradientOn(brush);
+      };
+      gradChk.onchange = () => {
+        const brush = this._activeBrush();
+        if (brush) setGradient(brush, compile({ ...load(brush.gradient), on: gradChk.checked }));
+      };
+      gradContent.appendChild(gradLabel);
       const gradBtn = document.createElement('button');
       gradBtn.type = 'button';
       gradBtn.className = 'brutal-btn';
@@ -602,12 +647,7 @@ export class MyPaintSettingsUi {
       gradBtn.textContent = 'EDIT GRADIENT';
       gradBtn.onclick = () => {
         const brush = this._activeBrush();
-        if (!brush) return;
-        openGradientEditor(getBrushGradient(brush), (gradient) => {
-          brush.gradient = gradient;
-          delete brush._stamp;
-          this._apply(brush);
-        });
+        if (brush) openGradientEditor(this.app, getBrushGradient(brush), (g) => setGradient(brush, g));
       };
       gradContent.appendChild(gradBtn);
     }
@@ -762,19 +802,15 @@ export class MyPaintSettingsUi {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       }
       if (!st) return;
-      // handles (control hull) under the curve
-      st.points.forEach((p) => {
-        const [px, py] = toPx(st, p);
-        const [hx, hy] = toPx(st, [p[0] + (p[2] || 0), p[1] + (p[3] || 0)]);
-        ctx.strokeStyle = 'rgba(241, 91, 133, 0.55)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(hx, hy); ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
-      });
+      // control hull under the curve
+      ctx.strokeStyle = '#8f8fff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      st.points.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...toPx(st, p)));
+      ctx.stroke();
       // curve through the Bézier handles
       const norm = normPoints(st);
-      ctx.strokeStyle = '#0071BD';
+      ctx.strokeStyle = accent('#0071BD');
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let i = 0; i <= 128; i++) {
@@ -787,11 +823,11 @@ export class MyPaintSettingsUi {
       // edit points
       st.points.forEach((p) => {
         const [px, py] = toPx(st, p);
-        ctx.fillStyle = '#F15B85';
+        ctx.fillStyle = accent('#F15B85');
         ctx.strokeStyle = themed('--win-fg', '#e8e8e8');
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.rect(px - 6, py - 6, 12, 12);
+        ctx.rect(px - 3.5, py - 3.5, 7, 7);
         ctx.fill(); ctx.stroke();
       });
     };
@@ -837,18 +873,8 @@ export class MyPaintSettingsUi {
       if (!st) return;
       e.preventDefault();
       const { nx, ny } = at(e);
-      // handle hit first (smaller target)
-      let idx = -1, best = 0.07;
-      st.points.forEach((p, i) => {
-        const hx = (p[0] + (p[2] || 0) - st.x0) / (st.x1 - st.x0);
-        const hy = 0.5 - (p[1] + (p[3] || 0)) / (2 * st.span);
-        const d = Math.hypot(hx - nx, hy - ny);
-        if (d < best) { best = d; idx = i; }
-      });
-      if (idx >= 0) {
-        drag = { inputName, st, idx, handle: true };
-      } else {
-        idx = -1; best = 0.09;
+      let idx = -1, best = 0.09;
+      {
         st.points.forEach((p, i) => {
           const px = (p[0] - st.x0) / (st.x1 - st.x0);
           const py = 0.5 - p[1] / (2 * st.span);
@@ -884,15 +910,7 @@ export class MyPaintSettingsUi {
       const { nx, ny, r } = at(e);
       const last = st.points.length - 1;
       const margin = 24;
-      if (handle) {
-        // hull point drag: arm offset from the edit point
-        const p = st.points[idx];
-        const px = (p[0] - st.x0) / (st.x1 - st.x0);
-        const py = 0.5 - p[1] / (2 * st.span);
-        const dx = (nx - px) * (st.x1 - st.x0);
-        const dy = (py - ny) * 2 * st.span;
-        st.points[idx] = [p[0], p[1], dx, dy];
-      } else {
+      {
         drag.outside = idx > 0 && idx < last &&
           (e.clientX < r.left - margin || e.clientX > r.right + margin ||
             e.clientY < r.top - margin || e.clientY > r.bottom + margin);
@@ -992,6 +1010,8 @@ export class MyPaintSettingsUi {
   }
 
   syncUI() {
+    this._showFlow?.();
+    if (this._gradChk) this._gradChk.checked = gradientOn(this._activeBrush());
     const brush = this._activeBrush();
     const nameEl = document.getElementById('mypaint-settings-name');
     if (nameEl) nameEl.textContent = brush ? brush.name : '—';

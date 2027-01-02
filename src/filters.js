@@ -1,3 +1,4 @@
+import { accent } from './accent.js';
 // Filters drawer in the Colour window: Blur, Sharp, Level, HSV. Previewed live
 // on the active layer (inside the selection, if any); APPLY makes one undo step.
 import { densify } from './mixTune.js';
@@ -404,7 +405,7 @@ export function installFilters(app) {
         ctx.lineTo(px, h);
         ctx.closePath();
         ctx.fillStyle = fill;
-        ctx.strokeStyle = '#0071BD';
+        ctx.strokeStyle = accent('#0071BD');
         ctx.lineWidth = 1;
         ctx.fill();
         ctx.stroke();
